@@ -201,7 +201,7 @@ export const ITENS = {
   [ITEM.BOTAS_DIAMANTE]: { nome: 'Botas de diamante', tile: 201 },
   [ITEM.PEDRA_AZUL]: { nome: 'Pedra-azul', tile: 206 },
   [ITEM.CRISTAL_BRASA]: { nome: 'Cristal de brasa', tile: 205 },
-  [ITEM.PO_LUZITA]: { nome: 'Pó de luzita', tile: 234 },
+  [ITEM.PO_LUZITA]: { nome: 'Pó de luzita', tile: 253 },
   [ITEM.PAPEL]: { nome: 'Papel', tile: 207 },
   [ITEM.LIVRO]: { nome: 'Livro', tile: 208 },
 };
@@ -745,8 +745,8 @@ function pintarCriacao(img) {
     if (Math.abs(v) > 1.5 - Math.abs(u) * 0.12) return var_(hex(0x9a8e84), r, 0.04);
     return var_(v < 0 ? hex(0xfffaf2) : hex(0xe2d8cc), r, 0.05);
   });
-  // 234 pó de luzita: montinho amarelo
-  pintarTile(img, 234, (x, y, r) => {
+  // 253 pó de luzita: montinho amarelo (234..249 é o vidro colorido)
+  pintarTile(img, 253, (x, y, r) => {
     const d = Math.hypot((x - 7.5) / 6, (y - 10) / 3.6);
     if (y > 13 || d > 1) return [0, 0, 0, 0];
     if ((x * 7 + y * 3) % 11 === 0) return var_(hex(0xfff6c0), r, 0.05);

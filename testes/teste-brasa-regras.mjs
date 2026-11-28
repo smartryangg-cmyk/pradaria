@@ -7,6 +7,8 @@ import { tempoQuebrar } from '../public/js/quebra-regras.js';
 import { EMITE } from '../public/js/luz-blocos.js';
 import { mudancaSemMao } from '../public/js/blocos-rede.js';
 import { criarGerador, BIOMA } from '../public/js/gerador.js';
+import { TILES_PINTADOS } from '../public/js/texturas.js';
+import { ITENS } from '../public/js/blocos.js';
 
 let falhas = 0;
 const ok = (c, m) => { console.log((c ? 'ok    ' : 'FALHA ') + m); if (!c) falhas++; };
@@ -17,6 +19,17 @@ ok(R.PORTAL === PORTAL_BRASA && R.PEDRA_BRASA === PEDRA_BRASA && R.LUZITA === LU
 ok(R.ITEM_CRISTAL === ITEM.CRISTAL_BRASA && R.ITEM_PO_LUZ === ITEM.PO_LUZITA, 'ids dos itens iguais');
 ok(BLOCOS[PORTAL_BRASA] && !BLOCOS[PORTAL_BRASA].solido, 'portal não é sólido (dá para entrar)');
 ok(!INVENTARIO.includes(PORTAL_BRASA) && INVENTARIO.includes(PEDRA_BRASA), 'criativo: pedra-de-brasa na lista, portal não (só nasce aceso)');
+
+// ---------- desenhos: cada item no seu quadradinho do atlas ----------
+{
+  // o desenho de um bloco (ou de texturas.js) só pode ser o de um item com o mesmo nome (o bolo item é o bolo bloco)
+  const deBloco = new Map(TILES_PINTADOS.map((t) => [t, null]));
+  for (const b of BLOCOS) if (b) for (const t of [...(b.tiles || []), b.icone]) if (t != null && !deBloco.get(t)) deBloco.set(t, b.nome);
+  const donos = {};
+  for (const k in ITENS) (donos[ITENS[k].tile] ||= []).push(ITENS[k].nome);
+  const choques = Object.entries(donos).filter(([t, n]) => n.length > 1 || (deBloco.has(+t) && deBloco.get(+t) !== n[0]));
+  ok(!choques.length, 'nenhum item divide o desenho com outro item ou bloco' + (choques.length ? ': ' + JSON.stringify(choques) : ''));
+}
 
 // ---------- coordenadas 1:8 ----------
 ok(R.naBrasa(R.BRASA_Z) && !R.naBrasa(R.BRASA_Z - 1), 'naBrasa: começa em BRASA_Z');
