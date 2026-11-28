@@ -1222,6 +1222,7 @@ export class Sala extends DurableObject {
   // do ponto certo e sem passar por cima do que alguém construiu.
   async portal(ws, eu, m) {
     if (!(this.info && this.info.classico) || !this.regras().construcao) return;
+    if (!this.balde(ws, eu, 'pt', 2, 1000)) return; // cada pedido percorre as edições: no máximo 2 por segundo
     const ed = await this.carregarEdicoes();
     const pega = (x, y, z) => { const k = x + ',' + y + ',' + z; return ed.has(k) ? ed.get(k) : -1; }; // -1 = do mundo, a sala não sabe
     const p = eu.pv || eu.p || [0, 0, 0];

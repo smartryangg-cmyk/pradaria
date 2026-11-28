@@ -27,6 +27,16 @@ ok(R.naBrasa(R.BRASA_Z) && !R.naBrasa(R.BRASA_Z - 1), 'naBrasa: começa em BRASA
   ok(cx === 800 && cz === -1600, 'e volta para o mesmo lugar');
   const [, bzLonge] = R.paraBrasa(0, -1e6);
   ok(bzLonge >= R.BRASA_Z + R.PAREDE + 8, 'nunca cai dentro da parede de rocha-mãe');
+  // a faixa tem fim: tudo lá embaixo volta para um lugar válido em cima (antes da Brasa, dentro do LONGE da sala)
+  for (const [x, z] of [[0, 52000], [0, 60000], [13000, 46000], [-99999, 99999], [5000, 50799]]) {
+    const [ux, uz] = R.paraCima(x, z);
+    ok(!R.naBrasa(uz) && Math.abs(ux) <= 100000 && Math.abs(uz) <= 100000, `Brasa (${x},${z}) volta para (${ux},${uz}): fora da Brasa e dentro do mundo`);
+  }
+  for (const [x, z] of [[99999, 39999], [-99999, -99999]]) {
+    const [bx, bz] = R.paraBrasa(x, z);
+    ok(!R.paredeBrasa(bx, bz) && R.naBrasa(bz), `lá em cima (${x},${z}) vai para a parte aberta da Brasa (${bx},${bz})`);
+  }
+  ok(R.paredeBrasa(0, R.FIM_BRASA) && R.paredeBrasa(R.LARG_BRASA, R.MEIO_BRASA) && !R.paredeBrasa(0, R.MEIO_BRASA), 'fim da faixa é parede (em z e em x)');
 }
 
 // ---------- moldura ----------

@@ -20,8 +20,14 @@ export const ITEM_CRISTAL = 1132; // cristal de brasa (cai do minério de brasa)
 export const ITEM_PO_LUZ = 1133;  // pó de luzita (cai da luzita)
 
 // lá em cima -> Brasa e Brasa -> lá em cima (só x e z; y o portal acha)
-export const paraBrasa = (x, z) => [Math.floor(x / ESCALA), Math.max(BRASA_Z + PAREDE + 8, MEIO_BRASA + Math.floor(z / ESCALA))];
-export const paraCima = (x, z) => [x * ESCALA, (z - MEIO_BRASA) * ESCALA];
+// A faixa tem fim: depois de FIM_BRASA (em z) e de ±LARG_BRASA (em x) é parede de rocha-mãe. Assim tudo que se
+// acha lá embaixo volta para um lugar válido lá em cima (antes de BRASA_Z e dentro do LONGE da sala, 100000).
+export const FIM_BRASA = MEIO_BRASA + 4800, LARG_BRASA = 12000;
+const prender = (v, a, b) => Math.max(a, Math.min(b, v));
+export const paraBrasa = (x, z) => [prender(Math.floor(x / ESCALA), -LARG_BRASA + 8, LARG_BRASA - 8), prender(MEIO_BRASA + Math.floor(z / ESCALA), BRASA_Z + PAREDE + 8, FIM_BRASA - 8)];
+export const paraCima = (x, z) => [prender(x * ESCALA, -LARG_BRASA * ESCALA, LARG_BRASA * ESCALA), prender((z - MEIO_BRASA) * ESCALA, -(MEIO_BRASA - BRASA_Z) * ESCALA, BRASA_Z - 1000)];
+// fora da parte aberta da faixa (parede de rocha-mãe)
+export const paredeBrasa = (x, z) => z < BRASA_Z + PAREDE || z >= FIM_BRASA || x < -LARG_BRASA || x >= LARG_BRASA;
 
 // ---------------------------------------------------------------- portal
 // Moldura de obsidiana em pé (como no clássico): vão de 2 de largura e 3 de altura, no eixo x ou no z.
@@ -119,7 +125,7 @@ export function criarBrasa(semente, ALT) {
       const wx = ox + x, wz = oz + z;
       d[idx(x, 0, z)] = ROCHA_MAE;
       for (let y = TETO; y < ALT; y++) d[idx(x, y, z)] = ROCHA_MAE;
-      if (wz < BRASA_Z + PAREDE) { for (let y = 1; y < TETO; y++) d[idx(x, y, z)] = ROCHA_MAE; alturas[x + z * CX] = TETO - 1; continue; }
+      if (paredeBrasa(wx, wz)) { for (let y = 1; y < TETO; y++) d[idx(x, y, z)] = ROCHA_MAE; alturas[x + z * CX] = TETO - 1; continue; }
       let topo = 0;
       for (let y = 1; y < TETO; y++) {
         // grandes salões: aberto onde a densidade é baixa; fecha perto do chão e do teto
@@ -139,7 +145,7 @@ export function criarBrasa(semente, ALT) {
     // em cima das bordas: areia-cinza no chão, luzita no teto, minério de brasa na pedra
     for (let z = 0; z < CZ; z++) for (let x = 0; x < CX; x++) {
       const wx = ox + x, wz = oz + z;
-      if (wz < BRASA_Z + PAREDE) continue;
+      if (paredeBrasa(wx, wz)) continue;
       const mancha = rc.ruido2(wx / 22, wz / 22) > 0.05;
       for (let y = 2; y < TETO - 1; y++) {
         const i = idx(x, y, z), b = d[i];
@@ -158,7 +164,7 @@ export function criarBrasa(semente, ALT) {
 
 // a sala confere o "estava ali" do minério da Brasa como faz com os de cima: só onde o terreno pôs (determinístico)
 export function minerioBrasaPossivel(semente, x, y, z, bloco) {
-  if (bloco !== MINERIO_BRASA || !naBrasa(z) || z < BRASA_Z + PAREDE) return false;
+  if (bloco !== MINERIO_BRASA || !naBrasa(z) || paredeBrasa(x, z)) return false;
   return hash3(x, y, z, semente + 7) > 0.985;
 }
 
