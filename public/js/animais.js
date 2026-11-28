@@ -8,6 +8,7 @@
 //
 // Desempenho (tablet fraco): o "pensar" (olhar em volta, decidir) roda só de 0,3 em 0,3 s por bicho,
 // espalhado entre os quadros; a cada quadro só anda e anima. Longe do jogador fica escondido e parado.
+import { naBrasa } from './brasa-regras.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { ESPECIES, montarBicho, matModelo } from './modelos.js';
 import { texturaIcone, nomeEmote } from './icones.js';
@@ -151,7 +152,7 @@ export class Bichos {
   }
 
   tentarSpawn(px, py, pz, sol) {
-    if (this.lista.length >= MAX) return;
+    if (this.lista.length >= MAX || naBrasa(pz)) return; // no Mundo de Brasa não há bicho daqui de cima
     const domesticos = opcoesMundo.animais, selvagens = opcoesMundo.selvagens;
     if (!domesticos && !selvagens) return;
     const ang = Math.random() * TAU, dist = 18 + Math.random() * 16;
@@ -194,6 +195,7 @@ export class Bichos {
   // monstros da noite (monstros-regras.js): só no jogo clássico, no escuro, longe de luz e do jogador
   tentarMonstro(px, py, pz, sol, forcar = null) {
     if (!classico() && !forcar) return 0;
+    if (naBrasa(pz) && !forcar) return 0; // os monstros de lá vêm no próximo passo (os daqui de cima não descem)
     let n = 0;
     for (const b of this.lista) if (b.I.monstro && !b.caindo) n++;
     if (n >= MAX_MONSTROS) return 0;

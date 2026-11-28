@@ -17,7 +17,7 @@ const d = (v, ids) => { for (const b of ids) DUREZA[b] = v; };
 d(0.6, [1, 31, 65, 145, 137]); // grama (também com neve), terra arada, cascalho, barro
 d(0.5, [2, 4, 33, 138, 225, 226, 227, 228, 229, 230, 231]); // terra, areia, feno, gelo, bolo
 d(0.2, [7, 72, 74, 132, 139, 140, 176, 177, 178, 179]); // folhas, bloco de neve, cama
-d(0.3, [9, 21, 85, 89, 156]); // vidro, lampião
+d(0.3, [9, 21, 85, 89, 156, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 248, 249, 250, 251]); // vidro (e os coloridos), lampião
 d(1, [242, 247]); // abóbora, melancia
 d(4, [245]); // teia: com a mão 20 s; com espada 0,4 s
 d(0.8, [14, 15, 16, 17, 18, 19, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 146, 147]); // lã (16 cores), arenito
@@ -25,12 +25,15 @@ d(1.5, [3, 186, 246]); // pedra, estante, tijolo de pedra
 d(2, [90]); // laje de pedra
 d(2, [6, 8, 10, 20, 71, 73, 131, 80, 81, 82, 84, 95, 96, 97, 98, 157, 153]); // madeira, tijolo, pedrisco
 d(2.5, [34, 223]); // bancada, baú
-d(3, [47, 48, 66, 67, 68, 69, 191, 193]); // porta, minérios, bloco de ouro
+d(3, [47, 48, 66, 67, 68, 69, 191, 193, 198]); // porta, minérios, bloco de ouro
 d(3.5, [188, 189]); // fornalha
 d(5, [190, 192, 194]); // blocos de ferro e de diamante, mesa de encantar
 d(50, [220]); // obsidiana
 d(0.4, [63, 211, 212, 213, 214]); // cacto, escada de mão
-d(Infinity, [70]); // rocha-mãe
+d(Infinity, [70, 195]); // rocha-mãe, portal (apaga quando a moldura quebra)
+d(0.4, [196]); // pedra-de-brasa (quebra rápido, como no clássico)
+d(0.3, [197]); // luzita
+d(0.5, [199]); // areia-cinza
 d(0, [11, 12, 13, 22, 32, 75, 76, 77, 78, 79, 129, 130, 221, 222, 224, 243, 244]); // flores, capim, trigo, mudas, tocha, fogo, cana, cogumelos
 
 export const durezaDe = (b, def = null) => (b in DUREZA ? DUREZA[b] : def && (def.planta || (def.forma && def.forma !== 'esteira' && def.forma !== 'bolo')) && !def.solido ? 0 : 1);

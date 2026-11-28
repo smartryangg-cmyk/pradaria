@@ -82,6 +82,12 @@ def(B.COGUMELO_VERMELHO, 'Cogumelo vermelho', 227, { solido: false, opaco: false
 def(B.TEIA_BLOCO, 'Teia', 228, { solido: false, opaco: false, planta: true, chao: false }); // prende quem passa (jogador.js); com espada sai fio; fica no ar (pendurada no teto)
 def(B.TIJOLO_PEDRA, 'Tijolo de pedra', 229);
 def(B.MELANCIA, 'Melancia', [230, 230, 231]);
+// vidro colorido nas 16 cores do clássico (meio transparente: mundo.js desenha com graf.matTranslucido)
+// blocos 35..46 e 248..251, tiles 234..249, na ordem das lãs (VIDRO_COLORIDO[i] tem a cor de LAS[i])
+export const VIDRO_COLORIDO = [35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 248, 249, 250, 251];
+export const LAS = [14, 15, 16, 17, 18, 19, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241];
+const NOMES_VIDRO = ['branco', 'vermelho', 'azul', 'amarelo', 'verde', 'rosa', 'laranja', 'magenta', 'azul-claro', 'verde-limão', 'cinza', 'cinza-claro', 'ciano', 'roxo', 'marrom', 'preto'];
+VIDRO_COLORIDO.forEach((id, i) => def(id, 'Vidro ' + NOMES_VIDRO[i], 234 + i, { opaco: false, translucido: true }));
 def(B.PEDRISCO, 'Pedrisco', 21);
 def(B.LAMPIAO, 'Lampião', 22);
 def(B.FLOR_AZUL, 'Flor azul', 23, { solido: false, opaco: false, planta: true });
@@ -115,6 +121,13 @@ def(BLOCO_DIAMANTE, 'Bloco de diamante', 172);
 export const MINERIO_AZUL = 193, MESA_ENCANTAR = 194;
 def(MINERIO_AZUL, 'Minério de pedra-azul', 202);
 def(MESA_ENCANTAR, 'Mesa de encantar', [203, 151, 204]);
+// Mundo de Brasa (brasa-regras.js): portal, pedra-de-brasa, luzita (brilha), minério de brasa, areia-cinza
+export const PORTAL_BRASA = 195, PEDRA_BRASA = 196, LUZITA = 197, MINERIO_BRASA = 198, AREIA_CINZA = 199;
+def(PORTAL_BRASA, 'Portal', 210, { solido: false, opaco: false, brilho: 1 });
+def(PEDRA_BRASA, 'Pedra-de-brasa', 209);
+def(LUZITA, 'Luzita', 211, { brilho: 1 });
+def(MINERIO_BRASA, 'Minério de brasa', 212);
+def(AREIA_CINZA, 'Areia-cinza', 213);
 
 // ---------- itens (não são blocos: não vão para o mundo) ----------
 // Números a partir de 1000, longe de todos os blocos (0..255). Receitas e força das ferramentas: receitas.js.
@@ -139,7 +152,7 @@ export const ITEM = {
   CAPACETE_FERRO: 1121, PEITORAL_FERRO: 1122, CALCA_FERRO: 1123, BOTAS_FERRO: 1124,
   CAPACETE_DIAMANTE: 1125, PEITORAL_DIAMANTE: 1126, CALCA_DIAMANTE: 1127, BOTAS_DIAMANTE: 1128,
   // encantar (encantos-regras.js)
-  PEDRA_AZUL: 1129, PAPEL: 1130, LIVRO: 1131,
+  PEDRA_AZUL: 1129, PAPEL: 1130, LIVRO: 1131, CRISTAL_BRASA: 1132, PO_LUZITA: 1133,
 };
 export const ITENS = {
   [ITEM.GRAVETO]: { nome: 'Graveto', tile: 130 },
@@ -187,6 +200,8 @@ export const ITENS = {
   [ITEM.CALCA_DIAMANTE]: { nome: 'Calça de diamante', tile: 200 },
   [ITEM.BOTAS_DIAMANTE]: { nome: 'Botas de diamante', tile: 201 },
   [ITEM.PEDRA_AZUL]: { nome: 'Pedra-azul', tile: 206 },
+  [ITEM.CRISTAL_BRASA]: { nome: 'Cristal de brasa', tile: 205 },
+  [ITEM.PO_LUZITA]: { nome: 'Pó de luzita', tile: 234 },
   [ITEM.PAPEL]: { nome: 'Papel', tile: 207 },
   [ITEM.LIVRO]: { nome: 'Livro', tile: 208 },
 };
@@ -301,9 +316,10 @@ export const INVENTARIO = [
   B.GRAMA, B.TERRA, B.PEDRA, B.PEDRISCO, B.TIJOLO_PEDRA, B.AREIA, B.TRONCO, B.TABUAS, B.FOLHAS, B.VIDRO, B.TIJOLO,
   B.LAMPIAO, TOCHA, ESCADA_MAO, B.FENO, B.BANCADA, B.TERRA_ARADA, B.LA_BRANCA, B.LA_VERMELHA, B.LA_AZUL, B.LA_AMARELA, B.LA_VERDE, B.LA_ROSA,
   B.LA_LARANJA, B.LA_MAGENTA, B.LA_AZUL_CLARO, B.LA_LIMAO, B.LA_CINZA, B.LA_CINZA_CLARO, B.LA_CIANO, B.LA_ROXA, B.LA_MARROM, B.LA_PRETA,
+  ...VIDRO_COLORIDO,
   B.FLOR_VERMELHA, B.FLOR_AMARELA, B.FLOR_AZUL, B.COGUMELO_MARROM, B.COGUMELO_VERMELHO, B.ABOBORA, B.MELANCIA, B.TEIA_BLOCO, B.CAPIM, B.TRIGO, B.MUDA, B.MUDA_PINHEIRO, B.AGUA, LAVA, OBSIDIANA,
   BE.BLOCO_NEVE, BE.GELO, BE.ARENITO, BE.ARENITO_ENTALHADO,
-  B.CACTO, B.CASCALHO, B.CARVAO, B.FERRO, B.OURO, B.DIAMANTE,
+  B.CACTO, B.CASCALHO, B.CARVAO, B.FERRO, B.OURO, B.DIAMANTE, PEDRA_BRASA, AREIA_CINZA, LUZITA, MINERIO_BRASA,
   B.TRONCO_PINHEIRO, B.FOLHAS_PINHEIRO, B.TRONCO_BETULA, B.FOLHAS_SELVA, B.ARBUSTO_SECO,
   M.PORTA, 84, 85, 90, 95, M.FORNO, M.FARINHA, M.PAO,
   MV.CAMA, MV.CADEIRA, MV.MESA, MV.BALCAO, MV.ESTANTE, MV.ESTANTE_PAO,
@@ -721,6 +737,20 @@ function pintarCriacao(img) {
     if (d > 6.2) return [0, 0, 0, 0];
     if (d > 5.3) return var_(hex(0x14306e), r, 0.05);
     return var_((x + y) % 5 === 0 ? hex(0x9cc0ff) : x < y ? hex(0x2a55c0) : hex(0x3d6ee0), r, 0.08);
+  });
+  // 205 cristal de brasa: lasca branca comprida, com brilho
+  pintarTile(img, 205, (x, y, r) => {
+    const a = x - 7.5, b = y - 7.5, u = (a + b) * 0.7071, v = (a - b) * 0.7071;
+    if (Math.abs(u) > 6.2 || Math.abs(v) > 2.2 - Math.abs(u) * 0.18) return [0, 0, 0, 0];
+    if (Math.abs(v) > 1.5 - Math.abs(u) * 0.12) return var_(hex(0x9a8e84), r, 0.04);
+    return var_(v < 0 ? hex(0xfffaf2) : hex(0xe2d8cc), r, 0.05);
+  });
+  // 234 pó de luzita: montinho amarelo
+  pintarTile(img, 234, (x, y, r) => {
+    const d = Math.hypot((x - 7.5) / 6, (y - 10) / 3.6);
+    if (y > 13 || d > 1) return [0, 0, 0, 0];
+    if ((x * 7 + y * 3) % 11 === 0) return var_(hex(0xfff6c0), r, 0.05);
+    return var_(d > 0.8 ? hex(0xb0801e) : hex(0xf0c040), r, 0.08);
   });
   // 207 papel: folha clara com as linhas
   pintarTile(img, 207, (x, y, r) => {

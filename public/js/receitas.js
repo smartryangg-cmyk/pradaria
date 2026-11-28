@@ -40,11 +40,16 @@ export const IDS = {
   CAPACETE_DIAMANTE: 1125, PEITORAL_DIAMANTE: 1126, CALCA_DIAMANTE: 1127, BOTAS_DIAMANTE: 1128,
   // encantar (encantos-regras.js): minério e pedra-azul, papel, livro e a mesa de encantar
   MINERIO_AZUL: 193, MESA_ENCANTAR: 194, OBSIDIANA: 220, CANA: 224, ESTANTE: 186,
-  PEDRA_AZUL: 1129, PAPEL: 1130, LIVRO: 1131,
+  PEDRA_AZUL: 1129, PAPEL: 1130, LIVRO: 1131, CRISTAL_BRASA: 1132, PO_LUZITA: 1133,
+  PEDRA_BRASA: 196, LUZITA: 197, MINERIO_BRASA: 198, AREIA_CINZA: 199, PORTAL_BRASA: 195,
 };
 const I = IDS;
+// vidro colorido (blocos.js VIDRO_COLORIDO), na ordem das lãs que tingem: 8 vidros em volta de 1 lã = 8 vidros da cor
+export const VIDROS_CORES = [35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 248, 249, 250, 251];
+export const LAS_CORES = [14, 15, 16, 17, 18, 19, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241];
+const VIDROS = new Set(VIDROS_CORES);
 export const ULTIMO_ITEM = 1014; // 1010 isqueiro (fogo-regras.js); 1011 açúcar, 1012 bolo (cana-regras.js); 1013 fatia de melancia; 1014 bola de neve
-export const PRIMEIRO_CLASSICO = 1100, ULTIMO_CLASSICO = 1131; // itens do jogo clássico (minérios, fornalha, monstros, espadas, armadura, encantar)
+export const PRIMEIRO_CLASSICO = 1100, ULTIMO_CLASSICO = 1133; // itens do jogo clássico (minérios, fornalha, monstros, espadas, armadura, encantar, Brasa)
 export const MAIOR_ITEM = ULTIMO_CLASSICO;
 export const MAX_BLOCO = 255;
 
@@ -75,7 +80,7 @@ const VIRA = { [I.GRAMA]: I.TERRA, [I.GRAMA_NEVE]: I.TERRA, [I.TERRA_ARADA]: I.T
 // com a mão ou picareta fraca o bloco quebra (devagar) e não dá nada, como no clássico
 export const PRECISA_PICARETA = {
   [I.PEDRA]: 1, [I.PEDRISCO]: 1, [I.TIJOLO]: 1, [I.TIJOLO_PEDRA]: 1, [I.ARENITO]: 1, [I.ARENITO_ENTALHADO]: 1, [I.CARVAO_MINERIO]: 1, [I.FERRO_MINERIO]: 2, [I.OURO_MINERIO]: 3,
-  [I.DIAMANTE_MINERIO]: 3, [I.MINERIO_AZUL]: 2, [I.MESA_ENCANTAR]: 1, [I.FORNALHA]: 1, 189: 1, [I.BLOCO_FERRO]: 2, [I.BLOCO_OURO]: 3, [I.BLOCO_DIAMANTE]: 3,
+  [I.DIAMANTE_MINERIO]: 3, [I.MINERIO_AZUL]: 2, [I.MESA_ENCANTAR]: 1, [I.PEDRA_BRASA]: 1, [I.MINERIO_BRASA]: 1, [I.FORNALHA]: 1, 189: 1, [I.BLOCO_FERRO]: 2, [I.BLOCO_OURO]: 3, [I.BLOCO_DIAMANTE]: 3,
   83: 1, 86: 1, 87: 1, 88: 1, 90: 1, 91: 1, 92: 1, 93: 1, 94: 1, // formas de pedra e tijolo
 };
 export const NOME_NIVEL = ['', 'de madeira', 'de pedra', 'de ferro', 'de diamante'];
@@ -96,7 +101,7 @@ export function oQueCai(b, x = 0, y = 0, z = 0, natural = true, mao = 0, classic
   if (!Number.isInteger(b) || b <= 0 || (b >= 23 && b <= 30) || b > MAX_BLOCO) return [];
   if (classico && nivelFalta(b, mao)) return [];
   // vidro estilhaça: só sai inteiro com picareta na mão (com a mão vazia vira cacos)
-  if (b === I.VIDRO && !(FERRAMENTAS[mao] && FERRAMENTAS[mao][0] === 'picareta')) return [];
+  if ((b === I.VIDRO || VIDROS.has(b)) && !(FERRAMENTAS[mao] && FERRAMENTAS[mao][0] === 'picareta')) return [];
   if (b >= 215 && b <= 219) return []; // lava não se quebra: só sai com balde (lava-regras.js)
   if (b === 222) return []; // fogo (fogo-regras.js)
   if (b === 245) return mao >= 1113 && mao <= 1116 ? [[I.TEIA, 1]] : []; // teia: só a espada tira o fio (com a mão some)
@@ -106,6 +111,9 @@ export function oQueCai(b, x = 0, y = 0, z = 0, natural = true, mao = 0, classic
   if (b >= 225 && b <= 231) return []; // bolo colocado: quebrar não dá nada (como no clássico)
   if (b === 220 && !(FERRAMENTAS[mao] && FERRAMENTAS[mao][0] === 'picareta')) return []; // obsidiana: só com picareta
   if (b === I.MINERIO_AZUL) return [[I.PEDRA_AZUL, 4 + (sorteio(x, y, z) % 6)]]; // como no clássico: 4 a 9 pedras-azuis
+  if (b === I.PORTAL_BRASA) return []; // o portal some (apaga) e não vira item
+  if (b === I.MINERIO_BRASA) return [[I.CRISTAL_BRASA, 1]]; // Mundo de Brasa (brasa-regras.js)
+  if (b === I.LUZITA) return [[I.PO_LUZITA, 2 + (sorteio(x, y, z) % 3)]]; // 2 a 4 pós, como no clássico
   const r = [[VIRA[b] ?? baseDe(b), 1]];
   // o extra só vem de bloco do mundo (colocar e quebrar não multiplica nada), menos o trigo maduro e as folhas:
   // eles também nascem crescendo (trigo plantado, muda que virou árvore; a sala confere), e render é o motivo de plantar
@@ -137,6 +145,8 @@ TIPO_DO_BLOCO[223] = 'machado'; // baú
 TIPO_DO_BLOCO[242] = 'machado'; // abóbora (como no clássico)
 TIPO_DO_BLOCO[247] = 'machado'; // melancia
 TIPO_DO_BLOCO[246] = 'picareta'; // tijolo de pedra
+for (const b of [196, 198]) TIPO_DO_BLOCO[b] = 'picareta'; // pedra-de-brasa e minério de brasa
+TIPO_DO_BLOCO[199] = 'pa'; // areia-cinza
 for (const b of [51, 52, 55, 56]) TIPO_DO_BLOCO[b] = 'picareta';
 for (const b of [I.TERRA, I.GRAMA, I.AREIA, I.TERRA_ARADA]) TIPO_DO_BLOCO[b] = 'pa';
 // formas (80..99): madeira com machado, pedra/vidro com picareta
@@ -147,7 +157,7 @@ for (const b of [71, 72, 73, 74, 131, 132]) TIPO_DO_BLOCO[b] = 'machado';
 for (const b of [66, 67, 68, 69, 220, 188, 189, 190, 191, 192, 193, 194]) TIPO_DO_BLOCO[b] = 'picareta'; // 220 obsidiana, 188 fornalha
 TIPO_DO_BLOCO[65] = 'pa';
 for (const b of [I.GRAMA_NEVE, I.BLOCO_NEVE]) TIPO_DO_BLOCO[b] = 'pa';
-for (const b of [I.GELO, I.ARENITO, I.ARENITO_ENTALHADO]) TIPO_DO_BLOCO[b] = 'picareta';
+for (const b of [I.GELO, I.ARENITO, I.ARENITO_ENTALHADO, ...VIDROS_CORES]) TIPO_DO_BLOCO[b] = 'picareta';
 
 // quantos toques o bloco b precisa com `naMao` na mão (base = toques sem ferramenta)
 export function toquesCom(base, b, naMao) {
@@ -214,6 +224,23 @@ export const RECEITAS = [
   { id: 'melancia', faz: [I.MELANCIA, 1], usa: [[I.FATIA_MELANCIA, 9]], bancada: true, grupo: 'construir', forma: ['LLL', 'LLL', 'LLL'] }, // 9 fatias = 1 melancia
   { id: 'arenito', faz: [I.ARENITO, 1], usa: [[I.AREIA, 4]], grupo: 'construir', forma: ['LL', 'LL'] }, // como no clássico: 4 areias = 1 arenito
   { id: 'bloco-neve', faz: [I.BLOCO_NEVE, 1], usa: [[I.BOLA_NEVE, 4]], grupo: 'construir', forma: ['LL', 'LL'] }, // 4 bolas de neve = 1 bloco
+  // vidro colorido: 8 vidros em volta de 1 lã da cor (a lã tinge, como a tinta no clássico)
+  { id: 'vidro-branco', faz: [35, 8], usa: [[14, 1], [I.VIDRO, 8]], bancada: true, grupo: 'cores', forma: ['VVV', 'VLV', 'VVV'] },
+  { id: 'vidro-vermelho', faz: [36, 8], usa: [[15, 1], [I.VIDRO, 8]], bancada: true, grupo: 'cores', forma: ['VVV', 'VLV', 'VVV'] },
+  { id: 'vidro-azul', faz: [37, 8], usa: [[16, 1], [I.VIDRO, 8]], bancada: true, grupo: 'cores', forma: ['VVV', 'VLV', 'VVV'] },
+  { id: 'vidro-amarelo', faz: [38, 8], usa: [[17, 1], [I.VIDRO, 8]], bancada: true, grupo: 'cores', forma: ['VVV', 'VLV', 'VVV'] },
+  { id: 'vidro-verde', faz: [39, 8], usa: [[18, 1], [I.VIDRO, 8]], bancada: true, grupo: 'cores', forma: ['VVV', 'VLV', 'VVV'] },
+  { id: 'vidro-rosa', faz: [40, 8], usa: [[19, 1], [I.VIDRO, 8]], bancada: true, grupo: 'cores', forma: ['VVV', 'VLV', 'VVV'] },
+  { id: 'vidro-laranja', faz: [41, 8], usa: [[232, 1], [I.VIDRO, 8]], bancada: true, grupo: 'cores', forma: ['VVV', 'VLV', 'VVV'] },
+  { id: 'vidro-magenta', faz: [42, 8], usa: [[233, 1], [I.VIDRO, 8]], bancada: true, grupo: 'cores', forma: ['VVV', 'VLV', 'VVV'] },
+  { id: 'vidro-azul-claro', faz: [43, 8], usa: [[234, 1], [I.VIDRO, 8]], bancada: true, grupo: 'cores', forma: ['VVV', 'VLV', 'VVV'] },
+  { id: 'vidro-verde-limao', faz: [44, 8], usa: [[235, 1], [I.VIDRO, 8]], bancada: true, grupo: 'cores', forma: ['VVV', 'VLV', 'VVV'] },
+  { id: 'vidro-cinza', faz: [45, 8], usa: [[236, 1], [I.VIDRO, 8]], bancada: true, grupo: 'cores', forma: ['VVV', 'VLV', 'VVV'] },
+  { id: 'vidro-cinza-claro', faz: [46, 8], usa: [[237, 1], [I.VIDRO, 8]], bancada: true, grupo: 'cores', forma: ['VVV', 'VLV', 'VVV'] },
+  { id: 'vidro-ciano', faz: [248, 8], usa: [[238, 1], [I.VIDRO, 8]], bancada: true, grupo: 'cores', forma: ['VVV', 'VLV', 'VVV'] },
+  { id: 'vidro-roxo', faz: [249, 8], usa: [[239, 1], [I.VIDRO, 8]], bancada: true, grupo: 'cores', forma: ['VVV', 'VLV', 'VVV'] },
+  { id: 'vidro-marrom', faz: [250, 8], usa: [[240, 1], [I.VIDRO, 8]], bancada: true, grupo: 'cores', forma: ['VVV', 'VLV', 'VVV'] },
+  { id: 'vidro-preto', faz: [251, 8], usa: [[241, 1], [I.VIDRO, 8]], bancada: true, grupo: 'cores', forma: ['VVV', 'VLV', 'VVV'] },
   { id: 'pedrisco', faz: [I.PEDRISCO, 2], usa: [[I.PEDRA, 2]], grupo: 'construir', forma: ['P.', '.P'] },
   { id: 'terra-arada', faz: [I.TERRA_ARADA, 1], usa: [[I.TERRA, 1]], grupo: 'construir' },
   { id: 'tijolo', faz: [I.TIJOLO, 2], usa: [[I.TERRA, 1], [I.AREIA, 1]], bancada: true, grupo: 'construir' },
@@ -372,7 +399,7 @@ function cabeDepois(itens, r) {
 // sem `forma`: as coisas podem estar em qualquer lugar (uma por espaço). Cada espaço gasta 1.
 // Letras: T tábuas, G graveto, P pedra, R pedrisco, W trigo, F barra de ferro, D diamante, O barra de ouro,
 // C carvão, L = o único ingrediente da receita.
-const LETRAS = { T: I.TABUAS, G: I.GRAVETO, P: I.PEDRA, R: I.PEDRISCO, W: I.TRIGO, F: I.BARRA_FERRO, D: I.DIAMANTE, O: I.BARRA_OURO, C: I.CARVAO, I: I.TEIA, K: I.CANA, B: I.LIVRO, X: I.OBSIDIANA };
+const LETRAS = { V: I.VIDRO, T: I.TABUAS, G: I.GRAVETO, P: I.PEDRA, R: I.PEDRISCO, W: I.TRIGO, F: I.BARRA_FERRO, D: I.DIAMANTE, O: I.BARRA_OURO, C: I.CARVAO, I: I.TEIA, K: I.CANA, B: I.LIVRO, X: I.OBSIDIANA };
 const letra = (r, c) => (c === '.' ? 0 : c === 'L' ? r.usa[0][0] : LETRAS[c]);
 export function desenhoDe(r) {
   if (r.forma) return r.forma.map((l) => [...l].map((c) => letra(r, c)));

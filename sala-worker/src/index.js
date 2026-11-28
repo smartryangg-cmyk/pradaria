@@ -10,6 +10,10 @@ import { normalizarForno, avancar, conteudo, fornoPublico } from '../../public/j
 import { BAU, normalizarBau, conteudoBau, vazioBau } from '../../public/js/bau-regras.js';
 import { MINERIOS, minerioPossivel } from '../../public/js/gerador.js';
 import { contarEstantes } from '../../public/js/encantos-regras.js';
+import {
+  PORTAL, PEDRA_BRASA, LUZITA, MINERIO_BRASA, AREIA_CINZA, acharVao, molduraNova, paraBrasa, paraCima, naBrasa, minerioBrasaPossivel,
+  RAIO_BUSCA_BRASA, RAIO_BUSCA_CIMA,
+} from '../../public/js/brasa-regras.js';
 const MESA_ENCANTAR = 194;
 const FORNALHA = 188;
 import { Chao, publico, podePegar, pertoParaPegar, podeNoChao, MAX_LARGAR } from '../../public/js/regras-chao.js';
@@ -557,6 +561,7 @@ export class Sala extends DurableObject {
       const { x, y, z, b } = m;
       if (![x, y, z].every(Number.isInteger) || y < 1 || y > ALTURA_MAX || !blocoOk(b)) return;
       if (Math.abs(x) > LONGE || Math.abs(z) > LONGE) return;
+      if (b === PORTAL) return; // o portal só nasce aceso pelo isqueiro ou pela viagem ('portal-acender', 'portal-criar')
       // mundo sem construção: ninguém coloca nem quebra blocos com as mãos
       if (m.j && !this.regras().construcao) return;
       const op = this.op();
@@ -967,6 +972,8 @@ export class Sala extends DurableObject {
       if (Number.isInteger(m.xp)) econ.xp = m.xp;
       await this.ctx.storage.put('e:' + eu.uid, econ);
       ws.send(JSON.stringify({ t: 'econ', s: econ }));
+    } else if (m.t === 'portal-acender' || m.t === 'portal-ir' || m.t === 'portal-criar') {
+      await this.portal(ws, eu, m);
     } else if (m.t === 'encantar') {
       // mesa de encantar (encantos-regras.js): a mesa tem que estar ali (colocada por alguém) e a pessoa perto;
       // as estantes contam só as que a sala vê em volta (o aparelho não ganha oferta mais forte dizendo que tem mais)
@@ -1210,11 +1217,75 @@ export class Sala extends DurableObject {
     return false;
   }
 
+  // portal do Mundo de Brasa (brasa-regras.js, portal.js). A sala só conhece as edições: a moldura tem que ter sido
+  // posta por alguém; o lugar do portal de chegada quem acha é o aparelho (ele conhece o terreno), dentro do raio
+  // do ponto certo e sem passar por cima do que alguém construiu.
+  async portal(ws, eu, m) {
+    if (!(this.info && this.info.classico) || !this.regras().construcao) return;
+    if (!this.balde(ws, eu, 'pt', 2, 1000)) return; // cada pedido percorre as edições: no máximo 2 por segundo
+    const ed = await this.carregarEdicoes();
+    const pega = (x, y, z) => { const k = x + ',' + y + ',' + z; return ed.has(k) ? ed.get(k) : -1; }; // -1 = do mundo, a sala não sabe
+    const p = eu.pv || eu.p || [0, 0, 0];
+    const gravar = async (x, y, z, b) => {
+      const k = x + ',' + y + ',' + z;
+      if (!ed.has(k) && ed.size >= MAX_EDICOES) return;
+      ed.set(k, b); await this.ctx.storage.put('b:' + k, b);
+      this.enviarTodos({ t: 'bloco', x, y, z, b });
+    };
+    if (m.t === 'portal-acender') {
+      const { x, y, z } = m;
+      if (![x, y, z].every(Number.isInteger) || Math.hypot(x + 0.5 - p[0], y - p[1], z + 0.5 - p[2]) > 9) return;
+      const op = this.op();
+      if (econLigada(op) && op.sobrevivencia && !((await this.econDe(eu.uid)).itens[ISQUEIRO] > 0)) return;
+      // o vão: ar (do mundo ou de alguém), fogo; a moldura: obsidiana que alguém pôs
+      const v = acharVao(pega, x, y, z, (b) => b === -1 || b === 0 || b === FOGO);
+      if (!v) return;
+      for (const [cx, cy, cz] of v.celulas) await gravar(cx, cy, cz, PORTAL);
+      return;
+    }
+    if (m.t === 'portal-ir') {
+      const { x, y, z } = m;
+      if (![x, y, z].every(Number.isInteger) || pega(x, y, z) !== PORTAL || Math.hypot(x + 0.5 - p[0], z + 0.5 - p[2]) > 4) return;
+      const brasa = !naBrasa(z);
+      const [tx, tz] = brasa ? paraBrasa(x, z) : paraCima(x, z);
+      const raio = brasa ? RAIO_BUSCA_BRASA : RAIO_BUSCA_CIMA;
+      let achou = null, dm = Infinity;
+      for (const [k, b] of ed) {
+        if (b !== PORTAL) continue;
+        const [px, py, pz] = k.split(',').map(Number);
+        if (Math.abs(px - tx) > raio || Math.abs(pz - tz) > raio || ed.get(px + ',' + (py - 1) + ',' + pz) === PORTAL) continue;
+        const d = Math.hypot(px - tx, pz - tz);
+        if (d <= raio && d < dm) { dm = d; achou = [px, py, pz]; }
+      }
+      eu.portal = achou ? null : { tx, tz, ate: Date.now() + 60000 };
+      const alvo = achou || [tx, 40, tz];
+      eu.p = eu.pv = [alvo[0] + 0.5, alvo[1], alvo[2] + 0.5]; eu.pvEm = Date.now(); // atravessou: não é andar
+      ws.serializeAttachment(eu);
+      ws.send(JSON.stringify(achou ? { t: 'portal-vai', p: achou, brasa } : { t: 'portal-vai', alvo: [tx, tz], brasa }));
+      return;
+    }
+    // portal-criar: o portal de chegada que o aparelho escolheu
+    const P = eu.portal;
+    const { x0, y0, z0 } = m;
+    if (!P || Date.now() > P.ate || ![x0, y0, z0].every(Number.isInteger) || (m.eixo !== 'x' && m.eixo !== 'z')) return;
+    if (Math.abs(x0 - P.tx) > 16 || Math.abs(z0 - P.tz) > 16 || y0 < 2 || y0 > ALTURA_MAX - 6) return;
+    const blocos = molduraNova(m.eixo, x0, y0, z0);
+    // nada construído por alguém no caminho (só ar ou o mundo original)
+    if (blocos.some(([x, y, z, b]) => { const a = pega(x, y, z); return a > 0 && a !== b; })) return;
+    eu.portal = null; ws.serializeAttachment(eu);
+    for (const [x, y, z, b] of blocos) await gravar(x, y, z, b);
+  }
+
   // moedas, coleta e objetivos de cada jogador (por conta), guardados aqui na sala
   // bloco do mundo original que o aparelho diz ter quebrado: fornalha, baú, mesa de encantar e blocos de metal só existem feitos por alguém
   // (aí já estão nas edições); minério só no terreno clássico e só onde passou um veio dele (gerador.js)
   podeSerDoMundo(x, y, z, de) {
-    if ((de >= FORNALHA && de <= 192) || de === BAU || de === MESA_ENCANTAR) return false;
+    if ((de >= FORNALHA && de <= 192) || de === BAU || de === MESA_ENCANTAR || de === PORTAL) return false;
+    // Mundo de Brasa (brasa-regras.js): os blocos de lá só existem na faixa da Brasa de um mundo clássico
+    if (de === PEDRA_BRASA || de === LUZITA || de === MINERIO_BRASA || de === AREIA_CINZA) {
+      if (!(this.info && this.info.classico) || !naBrasa(z)) return false;
+      return de !== MINERIO_BRASA || minerioBrasaPossivel(this.info.semente, x, y, z, de);
+    }
     if (!MINERIOS.has(de)) return true;
     return !!(this.info && this.info.classico) && minerioPossivel(this.info.semente, ALTURA_MAX + 1, x, y, z, de, (this.veios ??= new Map()));
   }

@@ -5,6 +5,7 @@ import { hash3, rngSemente } from './ruido.js';
 import { AR, B, E, M, PLANTA } from './blocos.js';
 import { BE } from './blocos-eras.js';
 import { BIOMA } from './gerador.js';
+import { BRASA_Z } from './brasa-regras.js';
 import { opcoesMundo } from './opcoes-mundo.js';
 import { BLOCOS_EXTRAS } from './blocos.js';
 // mod "Blocos extras" (moinho, padaria, loja, forno de pão, móveis): desligado, a vila só tem o que existe no clássico
@@ -49,6 +50,7 @@ export class Vilas {
 
   // vila da região (ou null)
   regiao(rx, rz) {
+    if ((rz + 1) * REGIAO >= BRASA_Z - REGIAO) return null; // nada de vila no Mundo de Brasa nem encostada nele
     const k = rx + ',' + rz;
     if (!this.cache.has(k)) this.cache.set(k, this.planejar(rx, rz));
     return this.cache.get(k);

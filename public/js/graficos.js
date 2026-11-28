@@ -1,6 +1,7 @@
 // Visual "com shaders": céu de verdade, sol que faz sombra, água que brilha, folhas que balançam,
 // lampiões que acendem de noite. Tudo em três níveis de qualidade para rodar até em tablet fraco.
 import * as THREE from '../vendor/three.module.min.js';
+import { naBrasa } from './brasa-regras.js';
 
 // sombra: tamanho do mapa de sombra · area: metros cobertos · luzes: lampiões acesos · pular: quadros entre atualizações da sombra
 // vento: folhas balançando · ondas: água com ondinhas e reflexo · nuvens · vinheta · fov: campo de visão
@@ -618,6 +619,15 @@ float ruidoLiso(vec2 p) {
     }
     for (const l of lampioes) l.intensity = l.userData.ligada ? 0.9 + noite * 2.3 : 0;
 
+    // Mundo de Brasa (brasa-regras.js): teto de rocha, sem sol nem céu; névoa vermelha e luz quente que vem da lava
+    if (foco && naBrasa(foco.z)) {
+      U.uZenite.value.setRGB(0.22, 0.04, 0.03); U.uHorizonte.value.setRGB(0.42, 0.09, 0.05);
+      nev.h.copy(U.uHorizonte.value); nev.sol.setRGB(0, 0, 0); UF.uFogPor.value = 0; nev.gmax = 0.2;
+      sol.intensity = 0.25; sol.color.setRGB(1, 0.55, 0.3);
+      hemi.color.setRGB(1, 0.62, 0.45); hemi.groundColor.setRGB(0.7, 0.28, 0.16); hemi.intensity = 1.05;
+      renderer.toneMappingExposure = 0.95 * brilhoUsuario;
+      for (const l of lampioes) l.intensity = l.userData.ligada ? 2.4 : 0;
+    }
     return U.uHorizonte.value;
   }
 
