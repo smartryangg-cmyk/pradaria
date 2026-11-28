@@ -14,10 +14,9 @@ const VEL = [1, 2, 4, 6, 8]; // por nível de ferramenta (0 = mão)
 // dureza de cada bloco (quem não está aqui: 1; planta e coisa fina: 0)
 const DUREZA = {};
 const d = (v, ids) => { for (const b of ids) DUREZA[b] = v; };
-d(0.6, [1, 31, 65, 145]); // grama, terra arada, cascalho, barro
+d(0.6, [1, 31, 65, 145, 137]); // grama (também com neve), terra arada, cascalho, barro
 d(0.5, [2, 4, 33, 138, 225, 226, 227, 228, 229, 230, 231]); // terra, areia, feno, gelo, bolo
 d(0.2, [7, 72, 74, 132, 139, 140, 176, 177, 178, 179]); // folhas, bloco de neve, cama
-d(0.1, [137]); // camada de neve
 d(0.3, [9, 21, 85, 89, 156]); // vidro, lampião
 d(1, [242, 247]); // abóbora, melancia
 d(4, [245]); // teia: com a mão 20 s; com espada 0,4 s
