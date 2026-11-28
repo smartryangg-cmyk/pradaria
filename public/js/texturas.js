@@ -2208,9 +2208,25 @@ function filtroDesenho(t) {
 }
 
 // ---------- gera o atlas ----------
+// vidro colorido (blocos 35..46 e 248..251; tiles 234..249): moldura da cor, miolo meio transparente
+// (o alfa do tile vira a transparência na malha translúcida de mundo.js) e um reflexo mais claro
+const CORES_VIDRO = [0xf2f2f0, 0xc8302a, 0x3450b8, 0xf0d030, 0x5a8a2c, 0xf08cb0, 0xe8822a, 0xc050c0, 0x70b0e8, 0x90d038, 0x505058, 0xa0a0a0, 0x2898a8, 0x8040c0, 0x7a5030, 0x1e1e24];
+function vidroCor(t, cor) {
+  const c = hex(cor), claro = mix(c, hex(0xffffff), 0.45), escuro = esc(c, 0.7);
+  t.cada((u, v) => {
+    const b = Math.min(u, v, 16 - u, 16 - v);
+    if (b < 0.9) return [...escuro, 0.95];
+    if (b < 1.3) return [...esc(c, 0.85), 0.8];
+    const dg = u - v;
+    if ((dg > -1 && dg < 0.9 && u > 3 && u < 9.5) || (dg > 1.8 && dg < 2.3 && u > 5 && u < 10)) return [...claro, 0.7];
+    return [...c, 0.45];
+  });
+}
+CORES_VIDRO.forEach((cor, i) => { PINT[234 + i] = (t) => vidroCor(t, cor); });
+for (let k = 234; k < 250; k++) DESENHADOS.add(k); // vidro já é liso: o filtro "desenho" geral não mexe (ele deixava o miolo opaco)
 export const TILES_PINTADOS = Object.keys(PINT).map(Number);
 export const TEMPOS = {}; // ms por tile na última geração (para medir)
-const PARCIAL = new Set([10, 97, 105, 112]); // tiles com transparência parcial (o resto é recorte 0/1)
+const PARCIAL = new Set([10, 97, 105, 112, ...Array.from({ length: 16 }, (_, i) => 234 + i)]); // tiles com transparência parcial (o resto é recorte 0/1); 234..249 vidro colorido
 
 // devolve os bytes RGBA do atlas com tiles de T pixels (T = 32 ou 64; 16 sai de reduzir(32))
 // lista = só esses tiles (para dividir o trabalho entre workers); o resto fica transparente

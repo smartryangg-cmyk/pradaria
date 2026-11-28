@@ -17,7 +17,7 @@ const d = (v, ids) => { for (const b of ids) DUREZA[b] = v; };
 d(0.6, [1, 31, 65, 145, 137]); // grama (também com neve), terra arada, cascalho, barro
 d(0.5, [2, 4, 33, 138, 225, 226, 227, 228, 229, 230, 231]); // terra, areia, feno, gelo, bolo
 d(0.2, [7, 72, 74, 132, 139, 140, 176, 177, 178, 179]); // folhas, bloco de neve, cama
-d(0.3, [9, 21, 85, 89, 156]); // vidro, lampião
+d(0.3, [9, 21, 85, 89, 156, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 248, 249, 250, 251]); // vidro (e os coloridos), lampião
 d(1, [242, 247]); // abóbora, melancia
 d(4, [245]); // teia: com a mão 20 s; com espada 0,4 s
 d(0.8, [14, 15, 16, 17, 18, 19, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 146, 147]); // lã (16 cores), arenito

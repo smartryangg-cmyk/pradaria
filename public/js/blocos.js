@@ -82,6 +82,12 @@ def(B.COGUMELO_VERMELHO, 'Cogumelo vermelho', 227, { solido: false, opaco: false
 def(B.TEIA_BLOCO, 'Teia', 228, { solido: false, opaco: false, planta: true, chao: false }); // prende quem passa (jogador.js); com espada sai fio; fica no ar (pendurada no teto)
 def(B.TIJOLO_PEDRA, 'Tijolo de pedra', 229);
 def(B.MELANCIA, 'Melancia', [230, 230, 231]);
+// vidro colorido nas 16 cores do clássico (meio transparente: mundo.js desenha com graf.matTranslucido)
+// blocos 35..46 e 248..251, tiles 234..249, na ordem das lãs (VIDRO_COLORIDO[i] tem a cor de LAS[i])
+export const VIDRO_COLORIDO = [35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 248, 249, 250, 251];
+export const LAS = [14, 15, 16, 17, 18, 19, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241];
+const NOMES_VIDRO = ['branco', 'vermelho', 'azul', 'amarelo', 'verde', 'rosa', 'laranja', 'magenta', 'azul-claro', 'verde-limão', 'cinza', 'cinza-claro', 'ciano', 'roxo', 'marrom', 'preto'];
+VIDRO_COLORIDO.forEach((id, i) => def(id, 'Vidro ' + NOMES_VIDRO[i], 234 + i, { opaco: false, translucido: true }));
 def(B.PEDRISCO, 'Pedrisco', 21);
 def(B.LAMPIAO, 'Lampião', 22);
 def(B.FLOR_AZUL, 'Flor azul', 23, { solido: false, opaco: false, planta: true });
@@ -301,6 +307,7 @@ export const INVENTARIO = [
   B.GRAMA, B.TERRA, B.PEDRA, B.PEDRISCO, B.TIJOLO_PEDRA, B.AREIA, B.TRONCO, B.TABUAS, B.FOLHAS, B.VIDRO, B.TIJOLO,
   B.LAMPIAO, TOCHA, ESCADA_MAO, B.FENO, B.BANCADA, B.TERRA_ARADA, B.LA_BRANCA, B.LA_VERMELHA, B.LA_AZUL, B.LA_AMARELA, B.LA_VERDE, B.LA_ROSA,
   B.LA_LARANJA, B.LA_MAGENTA, B.LA_AZUL_CLARO, B.LA_LIMAO, B.LA_CINZA, B.LA_CINZA_CLARO, B.LA_CIANO, B.LA_ROXA, B.LA_MARROM, B.LA_PRETA,
+  ...VIDRO_COLORIDO,
   B.FLOR_VERMELHA, B.FLOR_AMARELA, B.FLOR_AZUL, B.COGUMELO_MARROM, B.COGUMELO_VERMELHO, B.ABOBORA, B.MELANCIA, B.TEIA_BLOCO, B.CAPIM, B.TRIGO, B.MUDA, B.MUDA_PINHEIRO, B.AGUA, LAVA, OBSIDIANA,
   BE.BLOCO_NEVE, BE.GELO, BE.ARENITO, BE.ARENITO_ENTALHADO,
   B.CACTO, B.CASCALHO, B.CARVAO, B.FERRO, B.OURO, B.DIAMANTE,
