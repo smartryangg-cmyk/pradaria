@@ -42,7 +42,7 @@ export default async function online(prefixo, perfis = ['pc', 'tablet']) {
     if (alvo) {
       ana.passo(`vai quebrar o bloco ${alvo.b} em ${alvo.x},${alvo.y},${alvo.z}`);
       await irAte(ana, alvo.x, alvo.z, { perto: 2.5, ms: 10000 });
-      const ms = await quebrarBloco(ana, alvo.x, alvo.y, alvo.z, { max: 9000 });
+      const ms = await quebrarBloco(ana, alvo.x, alvo.y, alvo.z, { max: 20000 });
       if (ms === -2) ana.passo('não conseguiu mirar no bloco; pula esta parte');
       else if (await ana.espera(ms >= 0, 'Ana quebra o bloco no mundo online')) {
         await beto.p.waitForTimeout(1500);

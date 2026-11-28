@@ -64,7 +64,7 @@ export default async function sobrevivente(j) {
   await mirarEmCima(j, chao.x, chao.y, chao.z);
   await j.usar(); await j.p.waitForTimeout(700);
   const colocou = (await bloco(j, chao.x, chao.y + 1, chao.z)) === BANCADA || (await acharBloco(j, [BANCADA], 5, { acimaDoChao: false }));
-  if (!(await j.espera(!!colocou, 'botão direito / toque põe a bancada no chão'))) return;
+  if (!(await j.espera(!!colocou, 'botão direito / toque põe a bancada no chão', { visto: 'mira: ' + JSON.stringify(await mirando(j)) + ', na mão: ' + (await j.p.evaluate(() => { const g = window.__jogo; return g.barra ? g.barra[g.slot] : null; })) }))) return;
   const ban = await acharBloco(j, [BANCADA], 5, { acimaDoChao: false });
   await mirarBloco(j, ban.x, ban.y, ban.z);
   await j.usar(); await j.p.waitForTimeout(600);
