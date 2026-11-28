@@ -1,0 +1,168 @@
+// Mundo de Brasa: a dimensão quente do jogo clássico (algoritmo e nomes nossos).
+// Não é um mundo separado: é uma faixa bem longe do mesmo mundo (z >= BRASA_Z). Assim os pedaços, as edições,
+// a sala e os amigos online funcionam igual, sem nada novo no servidor para guardar. A faixa só existe nos mundos
+// do gerador clássico; o caminho até ela é fechado por rocha-mãe (só se chega pelo portal).
+// Escala como no clássico: 1 bloco na Brasa = 8 blocos lá em cima.
+// Regras puras (sem DOM nem Three.js): rodam no jogo, no worker do terreno, na sala e nos testes do node.
+import { criarRuido, hash3 } from './ruido.js';
+
+export const BRASA_Z = 40000;          // daqui para frente (em z) é o Mundo de Brasa
+export const MEIO_BRASA = BRASA_Z + 6000; // onde cai o z = 0 de lá de cima
+export const ESCALA = 8;
+export const PAREDE = 32;              // os primeiros blocos da faixa são rocha-mãe (fecha o caminho a pé)
+export const NIVEL_LAVA_BRASA = 22;    // mar de lava até esta altura
+export const naBrasa = (z) => z >= BRASA_Z;
+
+// blocos (ids iguais aos de blocos.js; o teste confere)
+export const PORTAL = 195, PEDRA_BRASA = 196, LUZITA = 197, MINERIO_BRASA = 198, AREIA_CINZA = 199;
+const ROCHA_MAE = 70, LAVA = 215, OBSIDIANA = 220;
+export const ITEM_CRISTAL = 1132; // cristal de brasa (cai do minério de brasa)
+export const ITEM_PO_LUZ = 1133;  // pó de luzita (cai da luzita)
+
+// lá em cima -> Brasa e Brasa -> lá em cima (só x e z; y o portal acha)
+export const paraBrasa = (x, z) => [Math.floor(x / ESCALA), Math.max(BRASA_Z + PAREDE + 8, MEIO_BRASA + Math.floor(z / ESCALA))];
+export const paraCima = (x, z) => [x * ESCALA, (z - MEIO_BRASA) * ESCALA];
+
+// ---------------------------------------------------------------- portal
+// Moldura de obsidiana em pé (como no clássico): vão de 2 de largura e 3 de altura, no eixo x ou no z.
+// Os cantos não precisam ter obsidiana. Acende com o isqueiro dentro do vão.
+export const LARG = 2, ALTURA_VAO = 3;
+// procura um vão de portal que contém (x,y,z); devolve { eixo, x0, y0, z0, celulas: [[x,y,z]...] } ou null.
+// bloco(x,y,z) -> id; vazio(id) -> true se o vão pode ser aceso ali (ar, fogo...).
+export function acharVao(bloco, x, y, z, vazio = (b) => b === 0) {
+  for (const eixo of ['x', 'z']) {
+    for (let dy = 0; dy < ALTURA_VAO; dy++) for (let dl = 0; dl < LARG; dl++) {
+      const y0 = y - dy, x0 = eixo === 'x' ? x - dl : x, z0 = eixo === 'z' ? z - dl : z;
+      const v = vaoEm(bloco, eixo, x0, y0, z0, vazio);
+      if (v) return v;
+    }
+  }
+  return null;
+}
+// confere a moldura com o canto de baixo do vão em (x0,y0,z0)
+export function vaoEm(bloco, eixo, x0, y0, z0, vazio = (b) => b === 0) {
+  const p = (l, h) => (eixo === 'x' ? [x0 + l, y0 + h, z0] : [x0, y0 + h, z0 + l]);
+  const celulas = [];
+  for (let h = 0; h < ALTURA_VAO; h++) for (let l = 0; l < LARG; l++) {
+    const c = p(l, h);
+    if (!vazio(bloco(...c))) return null;
+    celulas.push(c);
+  }
+  for (let l = 0; l < LARG; l++) { if (bloco(...p(l, -1)) !== OBSIDIANA || bloco(...p(l, ALTURA_VAO)) !== OBSIDIANA) return null; }
+  for (let h = 0; h < ALTURA_VAO; h++) { if (bloco(...p(-1, h)) !== OBSIDIANA || bloco(...p(LARG, h)) !== OBSIDIANA) return null; }
+  return { eixo, x0, y0, z0, celulas };
+}
+// os blocos de uma moldura nova (portal de chegada): obsidiana em volta + portal no vão + chão firme dos dois lados
+export function molduraNova(eixo, x0, y0, z0) {
+  const p = (l, h, f = 0) => (eixo === 'x' ? [x0 + l, y0 + h, z0 + f] : [x0 + f, y0 + h, z0 + l]);
+  const out = [];
+  for (let l = -1; l <= LARG; l++) for (let h = -1; h <= ALTURA_VAO; h++) {
+    const borda = l === -1 || l === LARG || h === -1 || h === ALTURA_VAO;
+    out.push([...p(l, h), borda ? OBSIDIANA : PORTAL]);
+  }
+  // degrau dos dois lados (quem sai do portal não cai na lava) e ar para passar
+  for (const f of [-1, 1]) for (let l = 0; l < LARG; l++) {
+    out.push([...p(l, -1, f), OBSIDIANA]);
+    for (let h = 0; h < ALTURA_VAO; h++) out.push([...p(l, h, f), 0]);
+  }
+  return out;
+}
+// onde pôr o portal de chegada: perto de (x,z), num lugar com ar para a moldura e chão embaixo.
+// bloco(x,y,z) -> id. Na Brasa procura entre o mar de lava e o teto; lá em cima, perto do chão.
+export function lugarDeChegada(bloco, x, z, brasa, alt) {
+  const livre = (b) => b === 0;
+  const yMin = brasa ? NIVEL_LAVA_BRASA + 2 : 4, yMax = brasa ? alt - 8 : alt - 6;
+  for (let r = 0; r <= 12; r += 2) {
+    for (let dx = -r; dx <= r; dx += 2) for (let dz = -r; dz <= r; dz += 2) {
+      if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+      const cx = x + dx, cz = z + dz;
+      for (let y = yMax; y >= yMin; y--) {
+        if (!SOLIDO_SIMPLES(bloco(cx, y - 1, cz))) continue;
+        let ok = true;
+        for (let h = 0; h < ALTURA_VAO + 2 && ok; h++) for (let l = -1; l <= LARG && ok; l++) if (!livre(bloco(cx + l, y + h, cz))) ok = false;
+        if (ok) return [cx, y, cz];
+      }
+    }
+  }
+  return null; // nenhum lugar bom: o portal é posto no ar com degrau (molduraNova já faz o chão)
+}
+// chão firme para a moldura de chegada: nada de ar, água (5, 23-30), lava (215-219) ou portal
+const SOLIDO_SIMPLES = (b) => b !== 0 && b !== 5 && b !== PORTAL && !(b >= 215 && b <= 219) && !(b >= 23 && b <= 30);
+
+// ---------------------------------------------------------------- terreno
+const CX = 16, CZ = 16;
+const idx = (x, y, z) => x + z * CX + y * CX * CZ;
+
+export function criarBrasa(semente, ALT) {
+  const r1 = criarRuido(semente + 401), r2 = criarRuido(semente + 409), r3 = criarRuido(semente + 419), rc = criarRuido(semente + 431);
+  const TETO = ALT - 3; // rocha-mãe do teto: 2 camadas em cima
+  // terreno de um pedaço (cx, cz) da faixa da Brasa
+  function terreno(cx, cz) {
+    const d = new Uint8Array(CX * CZ * ALT);
+    const ox = cx * CX, oz = cz * CZ;
+    const alturas = new Int16Array(CX * CZ), biomas = new Uint8Array(CX * CZ);
+    // densidade numa grade grossa (a cada 4 blocos) e interpolada: barato no tablet
+    const GY = Math.ceil(ALT / 4) + 1;
+    const N = new Float32Array(5 * 5 * GY);
+    for (let gy = 0; gy < GY; gy++) for (let gz = 0; gz < 5; gz++) for (let gx = 0; gx < 5; gx++) {
+      const wx = ox + gx * 4, wy = gy * 4, wz = oz + gz * 4;
+      N[gx + gz * 5 + gy * 25] = r1.ruido3(wx / 46, wy / 24, wz / 46) * 0.75 + r2.ruido3(wx / 17, wy / 11, wz / 17) * 0.25;
+    }
+    const interp = (x, y, z) => {
+      const gx = x >> 2, gy = y >> 2, gz = z >> 2, fx = (x & 3) / 4, fy = (y & 3) / 4, fz = (z & 3) / 4, k = gx + gz * 5 + gy * 25;
+      const a = N[k] + (N[k + 1] - N[k]) * fx, b = N[k + 5] + (N[k + 6] - N[k + 5]) * fx;
+      const c = N[k + 25] + (N[k + 26] - N[k + 25]) * fx, e = N[k + 30] + (N[k + 31] - N[k + 30]) * fx;
+      const ab = a + (b - a) * fz, ce = c + (e - c) * fz;
+      return ab + (ce - ab) * fy;
+    };
+    for (let z = 0; z < CZ; z++) for (let x = 0; x < CX; x++) {
+      const wx = ox + x, wz = oz + z;
+      d[idx(x, 0, z)] = ROCHA_MAE;
+      for (let y = TETO; y < ALT; y++) d[idx(x, y, z)] = ROCHA_MAE;
+      if (wz < BRASA_Z + PAREDE) { for (let y = 1; y < TETO; y++) d[idx(x, y, z)] = ROCHA_MAE; alturas[x + z * CX] = TETO - 1; continue; }
+      let topo = 0;
+      for (let y = 1; y < TETO; y++) {
+        // grandes salões: aberto onde a densidade é baixa; fecha perto do chão e do teto
+        // perfil: fechado no fundo e no teto, salões grandes no meio; logo acima do mar de lava fica mais aberto
+        const bordaBaixo = Math.max(0, (12 - y) / 12), bordaCima = Math.max(0, (y - (TETO - 12)) / 12);
+        const meio = y > NIVEL_LAVA_BRASA - 6 && y < NIVEL_LAVA_BRASA + 30 ? -0.12 : 0;
+        const dens = interp(x, y, z) + bordaBaixo * 1.1 + bordaCima * 1.1 + meio;
+        let b = dens > 0 ? PEDRA_BRASA : 0;
+        if (y === 1 && hash3(wx, y, wz, semente) < 0.5) b = ROCHA_MAE;
+        if (!b && y <= NIVEL_LAVA_BRASA) b = LAVA;
+        d[idx(x, y, z)] = b;
+        if (b === PEDRA_BRASA && y < TETO - 6) topo = y;
+      }
+      alturas[x + z * CX] = TETO - 1; // para a sobra de cima (mundo.js): a Brasa toda é "debaixo da terra"
+      void topo;
+    }
+    // em cima das bordas: areia-cinza no chão, luzita no teto, minério de brasa na pedra
+    for (let z = 0; z < CZ; z++) for (let x = 0; x < CX; x++) {
+      const wx = ox + x, wz = oz + z;
+      if (wz < BRASA_Z + PAREDE) continue;
+      const mancha = rc.ruido2(wx / 22, wz / 22) > 0.05;
+      for (let y = 2; y < TETO - 1; y++) {
+        const i = idx(x, y, z), b = d[i];
+        if (b !== PEDRA_BRASA) continue;
+        const cima = d[idx(x, y + 1, z)], baixo = d[idx(x, y - 1, z)];
+        if (mancha && cima === 0 && y > NIVEL_LAVA_BRASA && y < NIVEL_LAVA_BRASA + 16) { d[i] = AREIA_CINZA; continue; }
+        const h = hash3(wx, y, wz, semente + 7);
+        if (baixo === 0 && y > NIVEL_LAVA_BRASA + 12 && h < 0.35 && r3.ruido3(wx / 9, y / 9, wz / 9) > 0.35) { d[i] = LUZITA; continue; }
+        if (h > 0.985) d[i] = MINERIO_BRASA;
+      }
+    }
+    return { dados: d, alturas, biomas };
+  }
+  return { terreno, teto: TETO };
+}
+
+// a sala confere o "estava ali" do minério da Brasa como faz com os de cima: só onde o terreno pôs (determinístico)
+export function minerioBrasaPossivel(semente, x, y, z, bloco) {
+  if (bloco !== MINERIO_BRASA || !naBrasa(z) || z < BRASA_Z + PAREDE) return false;
+  return hash3(x, y, z, semente + 7) > 0.985;
+}
+
+// tempo que fica dentro do portal até atravessar (s); no criativo seria na hora, aqui é como no clássico
+export const ESPERA_PORTAL = 4;
+// do outro lado, usa um portal que já existe até esta distância do ponto certo (como no clássico)
+export const RAIO_BUSCA_BRASA = 16, RAIO_BUSCA_CIMA = 128;

@@ -371,7 +371,7 @@ function la(t, cor, sem = 1500) {
 
 // minério: cristais/pepitas facetados sobre a pedra
 function minerio(t, sem, cores, o = {}) {
-  pedraD(t, 400, o.tomPedra || 1);
+  if (o.base) o.base(t); else pedraD(t, 400, o.tomPedra || 1);
   const r = rngSemente(sem);
   const [c1, c2, c3] = cores.map(hex);
   const grupos = o.grupos || 4;
@@ -910,6 +910,57 @@ PINT[32] = (t) => minerio(t, 3201, [0xa0684a, 0xd4a07a, 0xf0ccaa]);
 PINT[33] = (t) => minerio(t, 3301, [0xb07e22, 0xe8bc44, 0xfff0b0], { tam: 1.2 });
 PINT[34] = (t) => minerio(t, 3401, [0x2a9aa8, 0x6ae0e4, 0xe0ffff], { tam: 1.1, grupos: 4 });
 PINT[202] = (t) => minerio(t, 20201, [0x1f3f9c, 0x3a64d8, 0x9cc0ff], { tam: 1.2, grupos: 5 }); // pedra-azul (encantar)
+// Mundo de Brasa (brasa-regras.js), tiles 209..213
+// pedra-de-brasa: rocha vermelho-escura, porosa, com veios mais claros
+function pedraBrasa(t, sem = 20901) {
+  const pc = voronoi(sem, 6, 6, 0.9), n = fbm(sem + 1, 4, 4, 4), nf = fbm(sem + 2, 14, 14, 2);
+  const cor = rampa(0x3a1212, 0x5e1c18, 0x7e2a22, 0x9c3c2c);
+  t.cada((u, v, i) => {
+    const q = pc(u + (n(u, v) - 0.5) * 2, v + (n(v, u) - 0.5) * 2);
+    const e = sst(0, 0.5, q.borda), furo = nf(u, v) > 0.72;
+    t.H[i] = e * 0.9 + n(u, v) * 0.9 - (furo ? 0.5 : 0);
+    return furo ? hex(0x2a0c0c) : cor(cl(e * 0.35 + q.val * 0.4 + nf(u, v) * 0.35 - 0.05));
+  });
+  t.relevo(0.9, 1.1, 1); t.grao(0.07);
+}
+PINT[209] = (t) => pedraBrasa(t);
+// portal: redemoinho violeta com faíscas laranja
+PINT[210] = (t) => {
+  const n = fbm(21001, 3, 3, 4);
+  t.cada((u, v, i) => {
+    const dx = u - 7.5, dy = v - 7.5, a = Math.atan2(dy, dx), d = Math.hypot(dx, dy);
+    const giro = Math.sin(a * 3 + d * 0.9 + n(u, v) * 5);
+    t.H[i] = 0;
+    if (n(v, u) > 0.8) return hex(0xffa040);
+    return mix(hex(0x3c1466), hex(0xb05ae0), cl(giro * 0.5 + 0.5));
+  });
+};
+// luzita: cristais amarelos que brilham
+PINT[211] = (t) => {
+  const pc = voronoi(21101, 5, 5, 0.9), n = fbm(21102, 6, 6, 3);
+  const cor = rampa(0x8a5a14, 0xd8a030, 0xffe070, 0xfff6c0);
+  t.cada((u, v, i) => {
+    const q = pc(u, v), e = sst(0, 0.45, q.borda);
+    t.H[i] = e * 1.1 + n(u, v) * 0.4;
+    return cor(cl(e * 0.6 + q.val * 0.35 + n(u, v) * 0.2));
+  });
+  t.relevo(0.8, 0.6, 1);
+};
+// minério de brasa: cristais brancos na pedra-de-brasa
+PINT[212] = (t) => minerio(t, 21201, [0xd8d0c8, 0xf4eee6, 0xffffff], { tam: 1.1, grupos: 5, base: pedraBrasa });
+// areia-cinza: cinza escura, fofa, com brasinhas
+PINT[213] = (t) => {
+  const n = fbm(21301, 4, 4, 3), gr = voronoi(21302, 20, 20, 0.9);
+  const c0 = rampa(0x2e2622, 0x4a3c34, 0x625046);
+  t.cada((u, v, i) => {
+    const q = gr(u, v);
+    let c = c0(cl(n(u, v) * 0.9 + 0.05));
+    if (q.d1 < 0.14 && q.val < 0.08) c = hex(0xe8642a);
+    t.H[i] = n(u, v) * 0.6 + (q.d1 < 0.2 ? 0.1 : 0);
+    return c;
+  });
+  t.relevo(0.5, 0.6, 1); t.grao(0.05);
+};
 // rocha-mãe: escura, caótica e bem funda
 PINT[35] = (t) => {
   const pc = voronoi(3501, 5, 5, 1), n = fbm(3502, 4, 4, 4), nf = fbm(3503, 12, 12, 2);

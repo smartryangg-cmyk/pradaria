@@ -1,4 +1,5 @@
 // Física do jogador: andar, pular, voar, nadar e colisão com blocos.
+import { naBrasa, MEIO_BRASA } from './brasa-regras.js';
 import { SOLIDO, AGUA, B, E, ESTEIRA_DIRS } from './blocos.js';
 import { FORMA_NOVA, colideForma } from './formas.js';
 import { ehEscadaMao, SOBE, DESCE } from './escada-mao.js';
@@ -194,9 +195,9 @@ export class Jogador {
     // borda do mundo pequeno/médio: dá para nadar um pouquinho no mar, mas não passar
     const L = this.mundo.limite;
     if (L) {
-      const M = L + 6;
-      if (Math.abs(p.x) > M || Math.abs(p.z) > M) {
-        p.x = Math.max(-M, Math.min(M, p.x)); p.z = Math.max(-M, Math.min(M, p.z));
+      const M = L + 6, z0 = naBrasa(p.z) ? MEIO_BRASA : 0; // no Mundo de Brasa a ilha fica em volta do meio da faixa
+      if (Math.abs(p.x) > M || Math.abs(p.z - z0) > M) {
+        p.x = Math.max(-M, Math.min(M, p.x)); p.z = Math.max(z0 - M, Math.min(z0 + M, p.z));
         if (this.aoBorda) this.aoBorda();
       }
     }
