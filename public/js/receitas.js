@@ -40,7 +40,8 @@ export const IDS = {
   CAPACETE_DIAMANTE: 1125, PEITORAL_DIAMANTE: 1126, CALCA_DIAMANTE: 1127, BOTAS_DIAMANTE: 1128,
   // encantar (encantos-regras.js): minério e pedra-azul, papel, livro e a mesa de encantar
   MINERIO_AZUL: 193, MESA_ENCANTAR: 194, OBSIDIANA: 220, CANA: 224, ESTANTE: 186,
-  PEDRA_AZUL: 1129, PAPEL: 1130, LIVRO: 1131,
+  PEDRA_AZUL: 1129, PAPEL: 1130, LIVRO: 1131, CRISTAL_BRASA: 1132, PO_LUZITA: 1133,
+  PEDRA_BRASA: 196, LUZITA: 197, MINERIO_BRASA: 198, AREIA_CINZA: 199, PORTAL_BRASA: 195,
 };
 const I = IDS;
 // vidro colorido (blocos.js VIDRO_COLORIDO), na ordem das lãs que tingem: 8 vidros em volta de 1 lã = 8 vidros da cor
@@ -48,7 +49,7 @@ export const VIDROS_CORES = [35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 248
 export const LAS_CORES = [14, 15, 16, 17, 18, 19, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241];
 const VIDROS = new Set(VIDROS_CORES);
 export const ULTIMO_ITEM = 1014; // 1010 isqueiro (fogo-regras.js); 1011 açúcar, 1012 bolo (cana-regras.js); 1013 fatia de melancia; 1014 bola de neve
-export const PRIMEIRO_CLASSICO = 1100, ULTIMO_CLASSICO = 1131; // itens do jogo clássico (minérios, fornalha, monstros, espadas, armadura, encantar)
+export const PRIMEIRO_CLASSICO = 1100, ULTIMO_CLASSICO = 1133; // itens do jogo clássico (minérios, fornalha, monstros, espadas, armadura, encantar, Brasa)
 export const MAIOR_ITEM = ULTIMO_CLASSICO;
 export const MAX_BLOCO = 255;
 
@@ -79,7 +80,7 @@ const VIRA = { [I.GRAMA]: I.TERRA, [I.GRAMA_NEVE]: I.TERRA, [I.TERRA_ARADA]: I.T
 // com a mão ou picareta fraca o bloco quebra (devagar) e não dá nada, como no clássico
 export const PRECISA_PICARETA = {
   [I.PEDRA]: 1, [I.PEDRISCO]: 1, [I.TIJOLO]: 1, [I.TIJOLO_PEDRA]: 1, [I.ARENITO]: 1, [I.ARENITO_ENTALHADO]: 1, [I.CARVAO_MINERIO]: 1, [I.FERRO_MINERIO]: 2, [I.OURO_MINERIO]: 3,
-  [I.DIAMANTE_MINERIO]: 3, [I.MINERIO_AZUL]: 2, [I.MESA_ENCANTAR]: 1, [I.FORNALHA]: 1, 189: 1, [I.BLOCO_FERRO]: 2, [I.BLOCO_OURO]: 3, [I.BLOCO_DIAMANTE]: 3,
+  [I.DIAMANTE_MINERIO]: 3, [I.MINERIO_AZUL]: 2, [I.MESA_ENCANTAR]: 1, [I.PEDRA_BRASA]: 1, [I.MINERIO_BRASA]: 1, [I.FORNALHA]: 1, 189: 1, [I.BLOCO_FERRO]: 2, [I.BLOCO_OURO]: 3, [I.BLOCO_DIAMANTE]: 3,
   83: 1, 86: 1, 87: 1, 88: 1, 90: 1, 91: 1, 92: 1, 93: 1, 94: 1, // formas de pedra e tijolo
 };
 export const NOME_NIVEL = ['', 'de madeira', 'de pedra', 'de ferro', 'de diamante'];
@@ -110,6 +111,9 @@ export function oQueCai(b, x = 0, y = 0, z = 0, natural = true, mao = 0, classic
   if (b >= 225 && b <= 231) return []; // bolo colocado: quebrar não dá nada (como no clássico)
   if (b === 220 && !(FERRAMENTAS[mao] && FERRAMENTAS[mao][0] === 'picareta')) return []; // obsidiana: só com picareta
   if (b === I.MINERIO_AZUL) return [[I.PEDRA_AZUL, 4 + (sorteio(x, y, z) % 6)]]; // como no clássico: 4 a 9 pedras-azuis
+  if (b === I.PORTAL_BRASA) return []; // o portal some (apaga) e não vira item
+  if (b === I.MINERIO_BRASA) return [[I.CRISTAL_BRASA, 1]]; // Mundo de Brasa (brasa-regras.js)
+  if (b === I.LUZITA) return [[I.PO_LUZITA, 2 + (sorteio(x, y, z) % 3)]]; // 2 a 4 pós, como no clássico
   const r = [[VIRA[b] ?? baseDe(b), 1]];
   // o extra só vem de bloco do mundo (colocar e quebrar não multiplica nada), menos o trigo maduro e as folhas:
   // eles também nascem crescendo (trigo plantado, muda que virou árvore; a sala confere), e render é o motivo de plantar
@@ -141,6 +145,8 @@ TIPO_DO_BLOCO[223] = 'machado'; // baú
 TIPO_DO_BLOCO[242] = 'machado'; // abóbora (como no clássico)
 TIPO_DO_BLOCO[247] = 'machado'; // melancia
 TIPO_DO_BLOCO[246] = 'picareta'; // tijolo de pedra
+for (const b of [196, 198]) TIPO_DO_BLOCO[b] = 'picareta'; // pedra-de-brasa e minério de brasa
+TIPO_DO_BLOCO[199] = 'pa'; // areia-cinza
 for (const b of [51, 52, 55, 56]) TIPO_DO_BLOCO[b] = 'picareta';
 for (const b of [I.TERRA, I.GRAMA, I.AREIA, I.TERRA_ARADA]) TIPO_DO_BLOCO[b] = 'pa';
 // formas (80..99): madeira com machado, pedra/vidro com picareta

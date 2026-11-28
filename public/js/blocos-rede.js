@@ -21,6 +21,7 @@ export function mudancaSemMao(atual, b, construcao = true) {
   if (atual !== b && PAR.has(atual) && PAR.get(atual) === PAR.get(b)) return true; // abrir porta, acender forno, ligar alavanca
   // bolo (bolo-regras.js): comer tira uma fatia por vez; a última some com o bolo
   if (atual >= 225 && atual <= 231 && b === (atual === 231 ? 0 : atual + 1)) return true;
+  if (atual === 195 && b === 0) return true; // portal do Mundo de Brasa apaga quando a moldura quebra (portal.js)
   if (!construcao) return false; // mundo sem Construção: só os toques acima
   if (atual === b) return true;
   if (b === 0) return CAI.has(atual) || FOLHA.has(atual) || PRECISA_CHAO.has(atual);

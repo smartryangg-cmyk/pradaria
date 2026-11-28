@@ -204,6 +204,8 @@ body.com-vida #dica-toque { margin-bottom: 28px; }
 
 /* vinheta suave (efeito de câmera, de graça) */
 #vinheta { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(10,20,40,.28) 100%); }
+#portal-vinheta { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(140,60,210,.35) 20%, rgba(70,10,120,.9) 100%); opacity: 0; transition: opacity .2s; }
+#portal-vinheta[hidden] { display: none; }
 
 /* da outra conversa: tela cheia, opções avançadas, instalar */
 a.bt { display: flex; text-align: center; text-decoration: none; justify-content: center; }
