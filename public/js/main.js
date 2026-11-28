@@ -2753,7 +2753,18 @@ async function abrirMundos() {
       ed.type = 'button'; ed.className = 'bt-editar'; ed.innerHTML = icone('lapis', 'ic-svg');
       ed.setAttribute('aria-label', 'Editar ' + m.nome); ed.title = 'Editar o mundo';
       ed.addEventListener('click', () => { som.iniciar(); som.clique(); abrirEditarMundo({ mundo: m, opcoes: m.opcoes, som: () => som.clique(), aoSalvar: () => abrirMundos(), aoApagar: () => abrirMundos() }); });
-      linha.append(b, ed);
+      // lixeira ao lado do lápis: apagar sem precisar abrir a edição (pergunta antes)
+      const ap = document.createElement('button');
+      ap.type = 'button'; ap.className = 'bt-apagar-mundo'; ap.innerHTML = icone('lixeira', 'ic-svg');
+      ap.setAttribute('aria-label', 'Apagar ' + m.nome); ap.title = 'Apagar o mundo';
+      ap.addEventListener('click', async () => {
+        som.iniciar(); som.clique();
+        if (!confirm(`Apagar "${m.nome}" para sempre? Tudo o que foi construído some e não dá para desfazer. Se quiser guardar, toque no lápis e em Exportar antes.`)) return;
+        ap.disabled = true;
+        try { await api('mundos/apagar', { codigo: m.codigo }); $('#mundos-erro').textContent = ''; aviso(`"${m.nome}" foi apagado.`, 2500, 'lixeira'); abrirMundos(); }
+        catch (err) { ap.disabled = false; $('#mundos-erro').textContent = err.message; }
+      });
+      linha.append(b, ed, ap);
       l.appendChild(linha);
     }
     mostrarMenu('m-mundos');
