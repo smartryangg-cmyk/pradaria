@@ -2326,6 +2326,7 @@ function iniciarMundo({ semente, edicoes = [], pos = null, yaw = 0, opcoes = nul
   mundo.raio = raioVisao();
   mundo.suaveSimples = opcoesGraficas().sombra === 0; // gráfico Leve: arredondado simples (monta mais rápido)
   detalheRedondo(mundo.suaveSimples); // e bonecos e bichos redondos com menos lados
+  mundo.matTrans = graf.matTranslucido; // vidro colorido e outros blocos meio transparentes
   mundo.matSuave = mundo.suave ? graf.matSuave : null; // Natural 3D: chão e árvores com cor lisa de desenho (graficos.js)
   escav = new Escavacao(cena, mundo, matBlocos, atlasCanvas);
   mundo.cuboProvisorio = (x, y, z, b) => escav.cubo(x, y, z, b);
