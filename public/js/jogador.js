@@ -3,6 +3,7 @@ import { SOLIDO, AGUA, B, E, ESTEIRA_DIRS } from './blocos.js';
 import { FORMA_NOVA, colideForma } from './formas.js';
 import { ehEscadaMao, SOBE, DESCE } from './escada-mao.js';
 import { ehLava } from './lava-regras.js';
+const GELO = 138; // gelo escorrega (blocos-eras.js)
 const TEIA = 245; // bloco de teia (blocos.js)
 import { vida } from './vida.js';
 import { superficieAgua } from './agua.js';
@@ -119,10 +120,12 @@ export class Jogador {
     this.correndo = !!ent.correr && vida.podeCorrer() && !this.agachado && !this.naAgua && !this.voando && this.noChao && len > 0.1;
     // aceleração: no chão pega velocidade rápido e para mais rápido ainda; no ar tem pouco controle
     const parado = len < 0.1;
-    const acel = this.voando ? 14 : this.naAgua ? (this.noChao ? 14 : 5) : this.noChao ? (parado ? 22 : 14) : (parado ? 3 : 5);
     // esteira: leva quem está em cima
     let ex = 0, ez = 0;
     const pe = this.mundo.bloco(bx, Math.floor(p.y - 0.05), bz);
+    // gelo escorrega (como no clássico): no chão de gelo demora para pegar velocidade e mais ainda para parar
+    this.noGelo = this.noChao && !this.voando && pe === GELO;
+    const acel = this.voando ? 14 : this.naAgua ? (this.noChao ? 14 : 5) : this.noGelo ? (parado ? 0.9 : 2.2) : this.noChao ? (parado ? 22 : 14) : (parado ? 3 : 5);
     if (this.noChao && pe >= E.ESTEIRA && pe < E.ESTEIRA + 4) [ex, ez] = ESTEIRA_DIRS[pe - E.ESTEIRA].map((d) => d * 3.2);
     this.naEsteira = !!(ex || ez);
     if (!this.naAgua || this.voando) { // na água quem cuida é nadar()
