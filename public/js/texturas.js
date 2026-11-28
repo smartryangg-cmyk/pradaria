@@ -2148,7 +2148,68 @@ PINT[21] = (t) => pedrinhas(t, voronoi(2101, 4, 4, 0.75), [0x8f949c, 0x9ea3aa, 0
 // cascalho: pedrinhas menores de cores variadas
 PINT[30] = (t) => pedrinhas(t, voronoi(3001, 7, 7, 0.95), [0x9a958e, 0x857f78, 0xaaa49a, 0x8e8478, 0x9d958a].map(hex), { junta: 0.12, contorno: 0.3, fundo: 0x5e5852 });
 [[15, 0xf0ece4], [16, 0xd8443a], [17, 0x3e6cc8], [18, 0xf2c23a], [19, 0x6cb83e], [20, 0xf09ab8]].forEach(([k, c]) => { PINT[k] = (t) => laD(t, c); });
-for (const k of [0, 1, 2, 3, 4, 6, 7, 8, 9, 11, 15, 16, 17, 18, 19, 20, 21, 30, 65, 76]) DESENHADOS.add(k);
+// lã nas outras 10 cores, no mesmo jeito liso (preta e cinza um tiquinho mais claras, para ver o desenho)
+[[214, 0xe8842c], [215, 0xc458bc], [216, 0x7ab4ec], [217, 0x98d040], [218, 0x5e5e66], [219, 0xadada8], [220, 0x2a9cac], [221, 0x8446bc], [222, 0x8a5c36], [223, 0x2e2c34]].forEach(([k, c]) => { PINT[k] = (t) => laD(t, c); });
+// melancia de cima: verde liso, listras escuras retinhas saindo do cabinho
+PINT[230] = (t) => {
+  const c0 = hex(0x62a832), c1 = hex(0x2f6a1e);
+  t.cada((u, v) => {
+    const du = u - 8, dv = v - 8, rad = Math.hypot(du, dv);
+    const g = Math.abs(fr(Math.atan2(dv, du) / TAU * 10) - 0.5) * 2;
+    return g < 0.3 + Math.min(0.15, rad * 0.015) && rad > 1.6 ? c1 : c0;
+  });
+  t.elipse(8, 8, 1.6, 1.6, 0, (i, a, b, d) => t.set(i, d > 0.7 ? hex(0x6a5a24) : hex(0x9a8a42)));
+};
+// melancia do lado: faixas onduladas em pé, dois verdes
+PINT[231] = (t) => {
+  const c0 = hex(0x62a832), c1 = hex(0x2f6a1e), cl = hex(0x7cc040);
+  t.cada((u, v) => {
+    const f = fr(u / 16 * 5 + Math.sin(v * 0.7) * 0.06);
+    if (f < 0.32) return c1;
+    return f > 0.42 && f < 0.5 ? cl : c0;
+  });
+};
+// mesa de encantar, topo: pano vermelho com barrado dourado e livro aberto no meio
+PINT[203] = (t) => {
+  const pano = hex(0xc0303c), panoE = hex(0x962430), ouro = hex(0xe8c24a), borda = hex(0x2c1c3c);
+  t.cada((u, v) => {
+    const b = Math.min(u, v, 16 - u, 16 - v);
+    if (b < 1) return borda;
+    if (b < 1.9) return ouro;
+    if (b < 2.4) return panoE;
+    return pano;
+  });
+  // livro aberto: duas páginas arredondadas, sombra e lombada
+  t.elipse(8, 9.4, 5.2, 1.2, 0, (i) => t.set(i, panoE));
+  for (const lado of [-1, 1]) {
+    t.cada((u, v, i) => {
+      const lu = (u - 8) * lado;
+      if (lu < 0.3 || lu > 4.6 || v < 4.6 - Math.sin(lu / 4.6 * Math.PI) * 0.6 || v > 10.6 - Math.sin(lu / 4.6 * Math.PI) * 0.6) return null;
+      const linha = Math.abs(fr((v - 5.6) / 1.4) - 0.5) < 0.12 && lu > 1.1 && lu < 3.9 && v < 9.8;
+      return linha ? hex(0xb8a888) : lu > 3.9 ? hex(0xe2d6b8) : hex(0xf8f0dc);
+    });
+  }
+  t.traco(8, 4.4, 8, 10.4, 0.35, 0.35, (i) => t.set(i, hex(0x7a4a2a)));
+};
+// mesa de encantar, lado: pedra escura roxa, barrado vermelho com fio dourado e runas azuis que brilham
+PINT[204] = (t) => {
+  const r = rngSemente(20401), base = hex(0x261a36), claro = hex(0x3a2a52);
+  t.cada((u, v) => (v < 3.2 ? hex(0xc0303c) : v < 4 ? hex(0xe8c24a) : base));
+  for (let k = 0; k < 6; k++) {
+    const cu = r() * 16, cv = 6 + r() * 9, ra = 1 + r() * 1.2;
+    t.elipse(cu, cv, ra, ra * 0.6, r(), (i) => t.set(i, claro));
+  }
+  // três runas: um arco, um traço e um pontinho, com auréola clarinha
+  const azul = hex(0x6cc4ff), aura = hex(0x3a5a9c);
+  const runa = (fn) => { fn(0.75, aura); fn(0.35, azul); };
+  runa((w, c) => { t.traco(2.6, 12.5, 3.4, 7.4, w, w, (i) => t.set(i, c)); t.traco(3.4, 7.4, 5.2, 9, w, w, (i) => t.set(i, c)); });
+  const losango = [[8.2, 7.2], [10, 9.8], [8.2, 12.4], [6.4, 9.8]];
+  runa((w, c) => losango.forEach(([u0, v0], k) => { const [u1, v1] = losango[(k + 1) % 4]; t.traco(u0, v0, u1, v1, w, w, (i) => t.set(i, c)); }));
+  runa((w, c) => { t.traco(12.6, 12.6, 12.6, 9.6, w, w, (i) => t.set(i, c)); t.traco(12.6, 9.6, 11.2, 7.4, w, w, (i) => t.set(i, c)); t.traco(12.6, 9.6, 14, 7.4, w, w, (i) => t.set(i, c)); });
+  t.elipse(8.2, 9.8, 0.7, 0.7, 0, (i) => t.set(i, hex(0xc8ecff)));
+  t.traco(0, 15.6, 16, 15.6, 0.45, 0.45, (i) => t.set(i, hex(0x140c1e)));
+};
+for (const k of [0, 1, 2, 3, 4, 6, 7, 8, 9, 11, 15, 16, 17, 18, 19, 20, 21, 30, 65, 76, 203, 204, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 230, 231]) DESENHADOS.add(k);
 
 // ---------- filtro "desenho" para os outros tiles ----------
 // Achata o ruído (filtro de Kuwahara: média do quadrante mais liso, mantém as bordas), junta os tons em
