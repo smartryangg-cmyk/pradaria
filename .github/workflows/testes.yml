@@ -27,7 +27,7 @@ jobs:
       - run: npm ci
       - name: Navegador (Playwright + Chromium)
         run: |
-          npm install --no-save playwright@1.63.0
+          npm install --no-save playwright@1.63.0 jsqr@1.4.0
           npx playwright install --with-deps chromium
       - name: Conferir sintaxe
         run: for f in public/js/*.js sala-worker/src/*.js functions/api/*.js "functions/api/sala/[codigo].js" lib/*.js; do node --experimental-default-type=module --check "$f" || exit 1; done

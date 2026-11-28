@@ -2669,7 +2669,7 @@ $('#m-conta').addEventListener('submit', async (e) => {
     conta.salvar(r.token); conta.usuario = r.usuario;
     levarSkinLocal(); levarModelosLocal();
     $('#c-senha').value = '';
-    abrirJogos();
+    abrirJogos().then(() => entrarNoPedido());
   } catch (err) { $('#c-erro').textContent = err instanceof TypeError || !navigator.onLine ? 'Sem internet agora. Para entrar na conta precisa de internet; sem ela, dá para jogar em "Jogar sem conta".' : err.message; }
   $('#c-ok').disabled = false;
 });
@@ -2679,6 +2679,7 @@ $('#bt-sair-conta2').addEventListener('click', sairDaConta);
 $('#bt-personagem4').addEventListener('click', () => abrirPersonagem());
 // ---------- amigos da plataforma: quem está online e convites (lobby.js, amigos.js) ----------
 const lobby = new Lobby('hub');
+let entrarNoPedido = async () => {}; // QR code / link de convite (definida no fim)
 async function entrarPorCodigo(codigo) {
   const entrar = () => api('mundos/entrar', { codigo });
   let r;
@@ -2710,7 +2711,7 @@ const amigos = criarAmigos({
 $('#bt-amigos').addEventListener('click', () => { som.iniciar(); som.clique(); amigos.abrir(); });
 $('#bt-chamar-amigos').addEventListener('click', () => {
   som.clique(); $('#pausa').hidden = true;
-  amigos.abrir({ jogo: 'pradaria', sala: mundoAtual.codigo, titulo: mundoAtual.nome }, () => { if (jogando) abrirPausa(); });
+  amigos.abrir({ jogo: 'pradaria', sala: mundoAtual.codigo, titulo: mundoAtual.nome, link: location.origin + '/?mundo=' + encodeURIComponent(mundoAtual.codigo) }, () => { if (jogando) abrirPausa(); });
 });
 ligarHub({ lobby, amigos, mostrarMenu, abrirMundos, semRede, som: () => { som.iniciar(); som.clique(); }, abrirConta: (m, msg) => { abrirConta(m); if (msg) $('#c-erro').textContent = msg; } });
 ligarApagarConta(() => mostrarMenu('m-inicio'));
@@ -3141,9 +3142,27 @@ void edicoesPendentes;
 // início: se já tem sessão, vai direto para a escolha do jogo
 camera.position.set(0, 40, 0);
 // convite aceito em outra página (xadrez, dama...): /?mundo=CODIGO entra direto no mundo do amigo
-const mundoPedido = new URLSearchParams(location.search).get('mundo');
-if (mundoPedido) history.replaceState(null, '', location.pathname + location.hash);
-if (conta.token) abrirJogos().then(() => { if (mundoPedido && conta.usuario) entrarPorCodigo(mundoPedido.toUpperCase()).catch((err) => aviso(err.message, 3000, 'relogio')); });
+// (também o QR code do "Chamar amigos para cá"): sem conta, guarda o pedido e entra depois de entrar/criar a conta
+const CHAVE_PEDIDO = 'pradaria.mundoPedido';
+const mundoPedidoUrl = (new URLSearchParams(location.search).get('mundo') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+if (new URLSearchParams(location.search).has('mundo')) history.replaceState(null, '', location.pathname + location.hash);
+try { if (mundoPedidoUrl) sessionStorage.setItem(CHAVE_PEDIDO, mundoPedidoUrl); } catch {}
+function avisoPedido() {
+  let c = ''; try { c = sessionStorage.getItem(CHAVE_PEDIDO) || ''; } catch {}
+  $('#inicio-convite').hidden = !c;
+  return c;
+}
+entrarNoPedido = async () => {
+  const c = avisoPedido();
+  if (!c || !conta.token || !conta.usuario) return;
+  try { sessionStorage.removeItem(CHAVE_PEDIDO); } catch {}
+  avisoPedido();
+  if (jogando && mundoAtual && mundoAtual.codigo === c) return;
+  if (jogando) sairDoMundo({ semMenu: true });
+  try { await entrarPorCodigo(c); } catch (err) { aviso(err.message, 3500, 'relogio'); }
+};
+avisoPedido();
+if (conta.token) abrirJogos().then(() => entrarNoPedido());
 else mostrarMenu('m-inicio');
 
 // modo de teste automatizado

@@ -1070,3 +1070,9 @@ body.morto #aviso, body.morto #dica-toque { display: none !important; }
 @keyframes brilhoEnc { from { background-position: 120% 0; } to { background-position: -120% 0; } }
 @media (prefers-reduced-motion: reduce) { .slot-inv.encantado::after { animation: none; background-position: 50% 0; } }
 @media (max-width: 480px) { #grade .mesa-oferta { font-size: 12px; padding: 4px 8px; gap: 6px; } #grade .mesa-lado .slot-inv { width: 40px; } }
+/* QR code do "Chamar amigos para cá" */
+#amigos-qr-caixa { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 4px 0; }
+#amigos-qr { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+#amigos-qr[hidden], #amigos-qr-caixa[hidden] { display: none; }
+.qr-convite { width: min(240px, 62vw, 42vh); height: auto; aspect-ratio: 1; display: block; border: 4px solid var(--txt); border-radius: 14px; background: #fff; }
+.convite-qr { font-weight: 800; color: var(--verde-esc, #2e7d32); }
