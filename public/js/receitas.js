@@ -32,6 +32,8 @@ export const IDS = {
   TEIA: 1111, CARNE_ESTRAGADA: 1112, ESPADA_MADEIRA: 1113, ESPADA_PEDRA: 1114, ESPADA_FERRO: 1115, ESPADA_DIAMANTE: 1116,
   // blocos do clássico (blocos.js): tijolo de pedra e melancia; a fatia é item
   TIJOLO_PEDRA: 246, MELANCIA: 247, FATIA_MELANCIA: 1013,
+  // neve, gelo e arenito (blocos-eras.js; o mundo clássico também tem)
+  GRAMA_NEVE: 137, GELO: 138, BLOCO_NEVE: 140, ARENITO: 146, ARENITO_ENTALHADO: 147, BOLA_NEVE: 1014,
   // armadura (armadura-regras.js): capacete, peitoral, calça e botas de couro, ferro e diamante
   CAPACETE_COURO: 1117, PEITORAL_COURO: 1118, CALCA_COURO: 1119, BOTAS_COURO: 1120,
   CAPACETE_FERRO: 1121, PEITORAL_FERRO: 1122, CALCA_FERRO: 1123, BOTAS_FERRO: 1124,
@@ -42,7 +44,7 @@ export const IDS = {
   PEDRA_BRASA: 196, LUZITA: 197, MINERIO_BRASA: 198, AREIA_CINZA: 199, PORTAL_BRASA: 195,
 };
 const I = IDS;
-export const ULTIMO_ITEM = 1013; // 1010 isqueiro (fogo-regras.js); 1011 açúcar, 1012 bolo (cana-regras.js); 1013 fatia de melancia
+export const ULTIMO_ITEM = 1014; // 1010 isqueiro (fogo-regras.js); 1011 açúcar, 1012 bolo (cana-regras.js); 1013 fatia de melancia; 1014 bola de neve
 export const PRIMEIRO_CLASSICO = 1100, ULTIMO_CLASSICO = 1133; // itens do jogo clássico (minérios, fornalha, monstros, espadas, armadura, encantar, Brasa)
 export const MAIOR_ITEM = ULTIMO_CLASSICO;
 export const MAX_BLOCO = 255;
@@ -68,12 +70,12 @@ export function baseDe(b) {
 }
 // o tronco redondo das árvores dá o tronco comum (dá para refazer o redondo no livro, 1 por 1)
 // carvão e diamante saem prontos do minério (ferro e ouro saem como minério: vão para a fornalha)
-const VIRA = { [I.GRAMA]: I.TERRA, [I.TERRA_ARADA]: I.TERRA, 80: I.TRONCO, 81: 71, 82: 73, [I.CARVAO_MINERIO]: I.CARVAO, [I.DIAMANTE_MINERIO]: I.DIAMANTE };
+const VIRA = { [I.GRAMA]: I.TERRA, [I.GRAMA_NEVE]: I.TERRA, [I.TERRA_ARADA]: I.TERRA, 80: I.TRONCO, 81: 71, 82: 73, [I.CARVAO_MINERIO]: I.CARVAO, [I.DIAMANTE_MINERIO]: I.DIAMANTE };
 
 // jogo clássico: pedra e minério só caem com a picareta certa (1 madeira, 2 pedra, 3 ferro, 4 diamante);
 // com a mão ou picareta fraca o bloco quebra (devagar) e não dá nada, como no clássico
 export const PRECISA_PICARETA = {
-  [I.PEDRA]: 1, [I.PEDRISCO]: 1, [I.TIJOLO]: 1, [I.TIJOLO_PEDRA]: 1, [I.CARVAO_MINERIO]: 1, [I.FERRO_MINERIO]: 2, [I.OURO_MINERIO]: 3,
+  [I.PEDRA]: 1, [I.PEDRISCO]: 1, [I.TIJOLO]: 1, [I.TIJOLO_PEDRA]: 1, [I.ARENITO]: 1, [I.ARENITO_ENTALHADO]: 1, [I.CARVAO_MINERIO]: 1, [I.FERRO_MINERIO]: 2, [I.OURO_MINERIO]: 3,
   [I.DIAMANTE_MINERIO]: 3, [I.MINERIO_AZUL]: 2, [I.MESA_ENCANTAR]: 1, [I.PEDRA_BRASA]: 1, [I.MINERIO_BRASA]: 1, [I.FORNALHA]: 1, 189: 1, [I.BLOCO_FERRO]: 2, [I.BLOCO_OURO]: 3, [I.BLOCO_DIAMANTE]: 3,
   83: 1, 86: 1, 87: 1, 88: 1, 90: 1, 91: 1, 92: 1, 93: 1, 94: 1, // formas de pedra e tijolo
 };
@@ -99,6 +101,8 @@ export function oQueCai(b, x = 0, y = 0, z = 0, natural = true, mao = 0, classic
   if (b >= 215 && b <= 219) return []; // lava não se quebra: só sai com balde (lava-regras.js)
   if (b === 222) return []; // fogo (fogo-regras.js)
   if (b === 245) return mao >= 1113 && mao <= 1116 ? [[I.TEIA, 1]] : []; // teia: só a espada tira o fio (com a mão some)
+  if (b === I.GELO) return []; // gelo quebrado não dá nada (como no clássico)
+  if (b === I.BLOCO_NEVE) return FERRAMENTAS[mao] && FERRAMENTAS[mao][0] === 'pa' ? [[I.BOLA_NEVE, 4]] : []; // só com pá: 4 bolas de neve
   if (b === I.MELANCIA) return [[I.FATIA_MELANCIA, 3 + (sorteio(x, y, z) % 5)]]; // melancia: 3 a 7 fatias (como no clássico)
   if (b >= 225 && b <= 231) return []; // bolo colocado: quebrar não dá nada (como no clássico)
   if (b === 220 && !(FERRAMENTAS[mao] && FERRAMENTAS[mao][0] === 'picareta')) return []; // obsidiana: só com picareta
@@ -148,6 +152,8 @@ for (const b of [83, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94]) TIPO_DO_BLOCO[b] =
 for (const b of [71, 72, 73, 74, 131, 132]) TIPO_DO_BLOCO[b] = 'machado';
 for (const b of [66, 67, 68, 69, 220, 188, 189, 190, 191, 192, 193, 194]) TIPO_DO_BLOCO[b] = 'picareta'; // 220 obsidiana, 188 fornalha
 TIPO_DO_BLOCO[65] = 'pa';
+for (const b of [I.GRAMA_NEVE, I.BLOCO_NEVE]) TIPO_DO_BLOCO[b] = 'pa';
+for (const b of [I.GELO, I.ARENITO, I.ARENITO_ENTALHADO]) TIPO_DO_BLOCO[b] = 'picareta';
 
 // quantos toques o bloco b precisa com `naMao` na mão (base = toques sem ferramenta)
 export function toquesCom(base, b, naMao) {
@@ -212,6 +218,8 @@ export const RECEITAS = [
   // construção
   { id: 'tijolo-pedra', faz: [I.TIJOLO_PEDRA, 4], usa: [[I.PEDRA, 4]], grupo: 'construir', forma: ['LL', 'LL'] }, // como no clássico: 4 pedras = 4 tijolos
   { id: 'melancia', faz: [I.MELANCIA, 1], usa: [[I.FATIA_MELANCIA, 9]], bancada: true, grupo: 'construir', forma: ['LLL', 'LLL', 'LLL'] }, // 9 fatias = 1 melancia
+  { id: 'arenito', faz: [I.ARENITO, 1], usa: [[I.AREIA, 4]], grupo: 'construir', forma: ['LL', 'LL'] }, // como no clássico: 4 areias = 1 arenito
+  { id: 'bloco-neve', faz: [I.BLOCO_NEVE, 1], usa: [[I.BOLA_NEVE, 4]], grupo: 'construir', forma: ['LL', 'LL'] }, // 4 bolas de neve = 1 bloco
   { id: 'pedrisco', faz: [I.PEDRISCO, 2], usa: [[I.PEDRA, 2]], grupo: 'construir', forma: ['P.', '.P'] },
   { id: 'terra-arada', faz: [I.TERRA_ARADA, 1], usa: [[I.TERRA, 1]], grupo: 'construir' },
   { id: 'tijolo', faz: [I.TIJOLO, 2], usa: [[I.TERRA, 1], [I.AREIA, 1]], bancada: true, grupo: 'construir' },

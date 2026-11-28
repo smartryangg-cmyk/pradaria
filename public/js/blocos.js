@@ -1,7 +1,7 @@
 // Definição dos blocos e geração procedural do atlas de texturas (arte original, feita em código).
 import * as THREE from '../vendor/three.module.min.js';
 import { rngSemente } from './ruido.js';
-import { DEFS_ERAS, PINTORES } from './blocos-eras.js';
+import { DEFS_ERAS, PINTORES, BE } from './blocos-eras.js';
 import { pintarAtlas, reduzir, TILES_PINTADOS } from './texturas.js';
 import { M, DEFS_MEC, PINTORES_MEC } from './blocos-mecanismos.js';
 import { MV, DEFS_MOVEIS, PINTORES_MOVEIS } from './moveis.js';
@@ -134,6 +134,7 @@ export const ITEM = {
   ISQUEIRO, // 1010: acende fogo (fogo-regras.js)
   ACUCAR: 1011, BOLO: 1012, // cana-regras.js
   FATIA_MELANCIA: 1013, // cai da melancia (receitas.js); 9 fatias fazem a melancia de volta
+  BOLA_NEVE: 1014, // cai do bloco de neve quebrado com pá; 4 bolas fazem o bloco de volta
   BALDE: 1009, // balde vazio: pega a água parada (fonte). Cheio, é a Água na mão; colocar a água devolve o balde
   // jogo clássico (receitas.js IDS): minérios, fornalha, ferramentas de ferro e diamante
   CARVAO: 1100, BARRA_FERRO: 1101, BARRA_OURO: 1102, DIAMANTE: 1103, CARNE_ASSADA: 1104,
@@ -162,6 +163,7 @@ export const ITENS = {
   [1011]: { nome: 'Açúcar', tile: 157 },
   [1012]: { nome: 'Bolo', tile: 158 },
   [1013]: { nome: 'Fatia de melancia', tile: 232 },
+  [1014]: { nome: 'Bola de neve', tile: 233 },
   [ITEM.CARVAO]: { nome: 'Carvão', tile: 173 },
   [ITEM.BARRA_FERRO]: { nome: 'Barra de ferro', tile: 174 },
   [ITEM.BARRA_OURO]: { nome: 'Barra de ouro', tile: 175 },
@@ -193,7 +195,7 @@ export const ITENS = {
   [ITEM.BOTAS_DIAMANTE]: { nome: 'Botas de diamante', tile: 201 },
   [ITEM.PEDRA_AZUL]: { nome: 'Pedra-azul', tile: 206 },
   [ITEM.CRISTAL_BRASA]: { nome: 'Cristal de brasa', tile: 205 },
-  [ITEM.PO_LUZITA]: { nome: 'Pó de luzita', tile: 233 },
+  [ITEM.PO_LUZITA]: { nome: 'Pó de luzita', tile: 234 },
   [ITEM.PAPEL]: { nome: 'Papel', tile: 207 },
   [ITEM.LIVRO]: { nome: 'Livro', tile: 208 },
 };
@@ -309,6 +311,7 @@ export const INVENTARIO = [
   B.LAMPIAO, TOCHA, ESCADA_MAO, B.FENO, B.BANCADA, B.TERRA_ARADA, B.LA_BRANCA, B.LA_VERMELHA, B.LA_AZUL, B.LA_AMARELA, B.LA_VERDE, B.LA_ROSA,
   B.LA_LARANJA, B.LA_MAGENTA, B.LA_AZUL_CLARO, B.LA_LIMAO, B.LA_CINZA, B.LA_CINZA_CLARO, B.LA_CIANO, B.LA_ROXA, B.LA_MARROM, B.LA_PRETA,
   B.FLOR_VERMELHA, B.FLOR_AMARELA, B.FLOR_AZUL, B.COGUMELO_MARROM, B.COGUMELO_VERMELHO, B.ABOBORA, B.MELANCIA, B.TEIA_BLOCO, B.CAPIM, B.TRIGO, B.MUDA, B.MUDA_PINHEIRO, B.AGUA, LAVA, OBSIDIANA,
+  BE.BLOCO_NEVE, BE.GELO, BE.ARENITO, BE.ARENITO_ENTALHADO,
   B.CACTO, B.CASCALHO, B.CARVAO, B.FERRO, B.OURO, B.DIAMANTE, PEDRA_BRASA, AREIA_CINZA, LUZITA, MINERIO_BRASA,
   B.TRONCO_PINHEIRO, B.FOLHAS_PINHEIRO, B.TRONCO_BETULA, B.FOLHAS_SELVA, B.ARBUSTO_SECO,
   M.PORTA, 84, 85, 90, 95, M.FORNO, M.FARINHA, M.PAO,
@@ -549,6 +552,13 @@ function pintarCriacao(img) {
     if ((x * 5 + y * 3) % 13 === 0 && d < 6.5) return var_(hex(0x2a1a14), r, 0.04); // semente
     return var_(hex(0xe03a3a), r, 0.07);
   });
+  // 233 bola de neve: bolinha branca com sombra azulada embaixo
+  pintarTile(img, 233, (x, y, r) => {
+    const d = Math.hypot(x - 7.5, y - 8);
+    if (d > 5.2) return [0, 0, 0, 0];
+    if (d > 4.4) return var_(hex(0xa9bccd), r, 0.04);
+    return var_(x - y > 2 ? hex(0xd5e1ec) : x + y < 11 ? hex(0xffffff) : hex(0xf0f5fa), r, 0.03);
+  });
   // 158 bolo: massa com cobertura branca e pontinhos vermelhos
   pintarTile(img, 158, (x, y, r) => {
     if (x < 2 || x > 13 || y < 5 || y > 13) return [0, 0, 0, 0];
@@ -728,8 +738,8 @@ function pintarCriacao(img) {
     if (Math.abs(v) > 1.5 - Math.abs(u) * 0.12) return var_(hex(0x9a8e84), r, 0.04);
     return var_(v < 0 ? hex(0xfffaf2) : hex(0xe2d8cc), r, 0.05);
   });
-  // 233 pó de luzita: montinho amarelo
-  pintarTile(img, 233, (x, y, r) => {
+  // 234 pó de luzita: montinho amarelo
+  pintarTile(img, 234, (x, y, r) => {
     const d = Math.hypot((x - 7.5) / 6, (y - 10) / 3.6);
     if (y > 13 || d > 1) return [0, 0, 0, 0];
     if ((x * 7 + y * 3) % 11 === 0) return var_(hex(0xfff6c0), r, 0.05);

@@ -14,5 +14,5 @@ adb logcat -c
 SAIDA="$SAIDA" node testes/teste-app-apk.mjs || falhou=1
 adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1
 adb logcat -d > "$SAIDA/logcat.txt"
-grep -E "PradariaPacote|chromium.*(Uncaught|Error)|AndroidRuntime" "$SAIDA/logcat.txt" | tail -60
+grep -E "PradariaPacote|chromium.*(Uncaught|Error)|AndroidRuntime|lowmemorykiller|ActivityManager.*(Kill|died)|dev.pradaria.jogo.*(died|crash)" "$SAIDA/logcat.txt" | tail -60
 exit $falhou

@@ -34,7 +34,7 @@ export const DEFS_ERAS = [
   [BE.PEDRA_LAVA, 'Pedra de lava', 72, { brilho: 1 }],
   [BE.OVO_DINO, 'Ovo de dinossauro', 73, { solido: false, opaco: false, planta: true }],
   [BE.FOSSIL, 'Fóssil', 74],
-  [BE.NEVE, 'Neve', [75, 2, 76]],
+  [BE.NEVE, 'Grama com neve', [75, 2, 76]],
   [BE.GELO, 'Gelo', 77],
   [BE.FOLHAS_NEVE, 'Folhas com neve', 78],
   [BE.BLOCO_NEVE, 'Bloco de neve', 75],
