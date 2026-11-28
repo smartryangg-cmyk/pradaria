@@ -185,6 +185,11 @@ vec3 gDirBorda = vec3(0.0);`)
 #endif`);
     };
   }
+  // vidro colorido e outros blocos meio transparentes (def.translucido): mesma luz e atlas dos blocos,
+  // mas misturado com o que está atrás (sem escrever profundidade, desenhado depois dos sólidos)
+  const matTranslucido = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, transparent: true, depthWrite: false, alphaTest: 0.02 });
+  matTranslucido.onBeforeCompile = matBlocos.onBeforeCompile;
+  matTranslucido.defines = { ...matBlocos.defines };
   // ---------- Natural 3D "de desenho": chão, copas, troncos e plantinhas com cor lisa (sem textura de pixel) ----------
   // Cada vértice traz duas cores (corTopo: chão plano, corLado: barranco) e a luz (color = AO/céu, como nos blocos).
   // O shader mistura topo/lado pela inclinação e varia o tom com ruído grande e pequeno (manchas de grama mais
@@ -507,6 +512,7 @@ float ruidoLiso(vec2 p) {
     // força recompilar os materiais (sombra liga/desliga, nº de luzes)
     cena.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
     matBlocos.needsUpdate = true;
+    matTranslucido.needsUpdate = true;
     matSuave.needsUpdate = true;
     return q;
   }
@@ -585,8 +591,11 @@ float ruidoLiso(vec2 p) {
     const rica = !!q.sombra;
     ligarDefine(matAgua, 'AGUA_RICA', rica);
     ligarDefine(matBlocos, 'BORDA', rica);
+    ligarDefine(matTranslucido, 'BORDA', rica);
     ligarDefine(matBlocos, 'BORDA_LUZ', rica);
+    ligarDefine(matTranslucido, 'BORDA_LUZ', rica);
     ligarDefine(matBlocos, 'FOG_SOL', rica);
+    ligarDefine(matTranslucido, 'FOG_SOL', rica);
     ligarDefine(matSuave, 'FOG_SOL', rica);
     // texturas: 16px no Leve, 32px na Bonita, 64px na Linda/Ultra
     if (atlas.userData && atlas.userData.definirResolucao) atlas.userData.definirResolucao(!q.sombra ? 16 : q.sombra < 2048 ? 32 : 64);
@@ -637,5 +646,5 @@ float ruidoLiso(vec2 p) {
     }
   }
 
-  return { matBlocos, matSuave, matAgua, atualizar, aplicar, ajustarNevoa, submerso, pisar, U, get q() { return q; }, get embaixoDagua() { return sub.ativo; } };
+  return { matBlocos, matTranslucido, matSuave, matAgua, atualizar, aplicar, ajustarNevoa, submerso, pisar, U, get q() { return q; }, get embaixoDagua() { return sub.ativo; } };
 }
