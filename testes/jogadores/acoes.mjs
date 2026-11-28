@@ -175,9 +175,13 @@ export function lugarParaPor(j) {
   return j.p.evaluate(() => {
     const g = window.__jogo, m = g.mundo, p = g.jog.pos, px = Math.floor(p.x), py = Math.floor(p.y), pz = Math.floor(p.z);
     let melhor = null;
+    // como uma pessoa: não mira através de morador ou bicho (o toque neles conversa ou bate em vez de pôr o bloco)
+    const gente = [...(g.aldeoes?.lista || []), ...(g.bichos?.lista || [])].map((a) => [a.x ?? a.grupo?.position.x, a.z ?? a.grupo?.position.z]).filter(([x]) => x !== undefined);
+    const noCaminho = (x, z) => gente.some(([ax, az]) => { const vx = x + 0.5 - p.x, vz = z + 0.5 - p.z, L = vx * vx + vz * vz || 1, t = Math.max(0, Math.min(1, ((ax - p.x) * vx + (az - p.z) * vz) / L)); return Math.hypot(p.x + vx * t - ax, p.z + vz * t - az) < 1.2; });
     for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) for (let dy = -2; dy <= 0; dy++) {
       const d = Math.hypot(dx, dz);
       if (d < 1.5 || d > 3.2) continue;
+      if (noCaminho(px + dx, pz + dz)) continue;
       const x = px + dx, y = py + dy, z = pz + dz, b = m.bloco(x, y, z);
       if (!b || b === 5 || (b >= 215 && b <= 219) || m.bloco(x, y + 1, z) || m.bloco(x, y + 2, z)) continue;
       if (!melhor || Math.abs(dy + 1) < Math.abs(melhor.dy + 1)) melhor = { x, y, z, dy };
