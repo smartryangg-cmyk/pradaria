@@ -622,6 +622,104 @@ PINT[17] = (t) => la(t, 0x3d5c98);
 PINT[18] = (t) => la(t, 0xd2a634);
 PINT[19] = (t) => la(t, 0x5a8638);
 PINT[20] = (t) => la(t, 0xd38ca6);
+// lã nas outras 10 cores do clássico (blocos 232..241)
+PINT[214] = (t) => la(t, 0xd0702a);
+PINT[215] = (t) => la(t, 0xb04aa8);
+PINT[216] = (t) => la(t, 0x6a9ed4);
+PINT[217] = (t) => la(t, 0x86c23a);
+PINT[218] = (t) => la(t, 0x4a4a4e);
+PINT[219] = (t) => la(t, 0x9a9a96);
+PINT[220] = (t) => la(t, 0x2a8a96);
+PINT[221] = (t) => la(t, 0x7438a4);
+PINT[222] = (t) => la(t, 0x6e4a2c);
+PINT[223] = (t) => la(t, 0x1e1c22);
+// abóbora (bloco 242): gomos em pé nos lados, cabinho no meio do topo
+function gomos(t, sem, n) {
+  const r = rngSemente(sem), c0 = hex(0xc8701c), c1 = hex(0xe08a2a), sulco = hex(0x8a4612);
+  t.cada((u, v, i) => {
+    const g = fr(u / 16 * n + 0.5), d = Math.abs(g - 0.5) * 2; // 0 no meio do gomo, 1 no sulco
+    t.H[i] = (1 - d * d) * 0.6;
+    const k = 0.94 + r() * 0.08;
+    return esc(d > 0.86 ? mix(c0, sulco, (d - 0.86) / 0.14) : mix(c1, c0, d), k);
+  });
+}
+PINT[224] = (t) => {
+  const c0 = hex(0xc8701c), c1 = hex(0xe08a2a), sulco = hex(0x8a4612);
+  t.cada((u, v, i) => {
+    const du = u - 8, dv = v - 8, ang = Math.atan2(dv, du), rad = Math.hypot(du, dv);
+    const g = fr(ang / TAU * 8 + 0.5), d = Math.abs(g - 0.5) * 2;
+    t.H[i] = (1 - d * d) * 0.5 * Math.min(1, rad / 3);
+    return d > 0.86 && rad > 2 ? mix(c0, sulco, 0.6) : mix(c1, c0, d * 0.8);
+  });
+  t.elipse(8, 8, 1.5, 1.5, 0, (i, du, dv, d) => { t.H[i] = 1.2 - d * 0.4; t.set(i, esc(hex(0x5a6a2a), 1.05 - d * 0.3)); });
+  t.relevo(0.7, 0.6, 1); t.grao(0.04);
+};
+PINT[225] = (t) => { gomos(t, 2251, 4); t.relevo(0.8, 0.7, 1); t.grao(0.04); };
+// cogumelos (blocos 243, 244): plantinha com pé e chapéu
+function cogumelo(t, chapeu, pintas) {
+  planta(t);
+  caule(t, 8, 16, 8, 10, 0.9, 0xd8ccb0);
+  t.elipse(8, 9.2, 4.6, 2.6, 0, (i, du, dv, d) => {
+    if (dv > 0.55) return;
+    t.H[i] = 1.6 + (1 - d) * 0.6;
+    t.set(i, esc(hex(chapeu), 1.12 - d * 0.35 - Math.max(0, dv) * 0.2), 1);
+  });
+  if (pintas) for (const [u, v, rr] of [[6, 8, 0.7], [9.6, 7.6, 0.8], [8, 10, 0.55], [11.4, 9.4, 0.5], [4.6, 9.6, 0.5]]) {
+    t.elipse(u, v, rr, rr * 0.8, 0, (i) => { if (t.A[i] > 0) t.set(i, hex(0xf0ece0)); });
+  }
+  t.relevo(0.7, 0.5, 0.8);
+}
+PINT[226] = (t) => cogumelo(t, 0x8a6040, false);
+PINT[227] = (t) => cogumelo(t, 0xb02a22, true);
+// teia: fios saindo do meio até as bordas e voltas tortinhas ligando os fios
+PINT[228] = (t) => {
+  planta(t);
+  const fio = (u0, v0, u1, v1, w) => t.traco(u0, v0, u1, v1, w, w, (i, s, d) => { t.H[i] = 0.6; t.set(i, esc(hex(0xe8e8ec), 1.05 - d * 0.25), 0.9); });
+  const cx = 8.3, cy = 7.6, N = 8, raio = [], ang = [];
+  for (let k = 0; k < N; k++) { ang.push(k / N * TAU + 0.2 + (k % 3) * 0.07); raio.push(11.5); }
+  ang.forEach((a) => fio(cx, cy, cx + Math.cos(a) * 11.5, cy + Math.sin(a) * 11.5, 0.42));
+  for (const r of [2.2, 4.4, 6.6]) for (let k = 0; k < N; k++) {
+    const a0 = ang[k], a1 = ang[(k + 1) % N], r0 = r * (1 + ((k * 7) % 5) * 0.04), r1 = r * (1 + (((k + 1) * 7) % 5) * 0.04);
+    fio(cx + Math.cos(a0) * r0, cy + Math.sin(a0) * r0, cx + Math.cos(a1) * r1, cy + Math.sin(a1) * r1, 0.34);
+  }
+};
+// tijolo de pedra (bloco 246): 4 tijolos grandes em 2 fileiras desencontradas, junta funda e cantinho lascado
+PINT[229] = (t) => {
+  const r = rngSemente(2291), tons = Array.from({ length: 8 }, () => 0.9 + r() * 0.14);
+  const nf = fbm(2292, 16, 16, 2);
+  t.cada((u, v, i) => {
+    const lin = Math.floor(v / 8), uu = (u + (lin ? 4 : 0)) % 16, col = Math.floor(uu / 8);
+    const lu = uu - col * 8, lv = v - lin * 8, b = Math.min(lu, lv, 8 - lu, 8 - lv);
+    if (b < 0.7) { t.H[i] = 0; return esc(hex(0x5c6068), 0.95 + nf(u, v) * 0.1); }
+    t.H[i] = 0.7 + Math.min(1, b / 2) * 0.5 + nf(u, v) * 0.15;
+    const base = lv < 1.6 || lu < 1.6 ? hex(0xb3b8bf) : lv > 6.2 || lu > 6.2 ? hex(0x7e838b) : hex(0x9ea3aa);
+    return esc(base, tons[lin * 2 + col] + (nf(u, v) - 0.5) * 0.12);
+  });
+  t.traco(3, 10.5, 5.2, 12.4, 0.2, 0.16, (i) => t.set(i, hex(0x6a6e76))); // rachadinha
+  t.relevo(0.6, 0.9, 0.8); t.grao(0.05);
+};
+// melancia (bloco 247): verde com listras escuras em pé nos lados; no topo as listras saem do cabinho
+const MEL_C = hex(0x5c9a2e), MEL_E = hex(0x2f5e1a);
+PINT[230] = (t) => {
+  const nf = fbm(2301, 8, 8, 2);
+  t.cada((u, v, i) => {
+    const du = u - 8, dv = v - 8, ang = Math.atan2(dv, du), rad = Math.hypot(du, dv);
+    const g = Math.abs(fr(ang / TAU * 10 + nf(u, v) * 0.3) - 0.5) * 2;
+    t.H[i] = 0.5 + nf(u, v) * 0.3;
+    return g < 0.35 && rad > 1.8 ? esc(MEL_E, 0.95 + nf(u, v) * 0.1) : esc(MEL_C, 0.95 + nf(u, v) * 0.12);
+  });
+  t.elipse(8, 8, 1.4, 1.4, 0, (i, du, dv, d) => { t.H[i] = 1.1 - d * 0.4; t.set(i, esc(hex(0x8a7a3a), 1.05 - d * 0.3)); });
+  t.relevo(0.6, 0.5, 1); t.grao(0.04);
+};
+PINT[231] = (t) => {
+  const nf = fbm(2311, 4, 8, 2);
+  t.cada((u, v, i) => {
+    const g = Math.abs(fr(u / 16 * 5 + (nf(u, v) - 0.5) * 0.35) - 0.5) * 2;
+    t.H[i] = 0.5 + nf(u, v) * 0.3;
+    return g < 0.38 ? esc(MEL_E, 0.95 + nf(u, v) * 0.1) : esc(MEL_C, 0.93 + nf(u, v) * 0.14);
+  });
+  t.relevo(0.6, 0.5, 1); t.grao(0.04);
+};
 // pedrisco: pedras arredondadas com argamassa
 PINT[21] = (t) => {
   const pc = voronoi(2101, 4, 4, 0.75), n = fbm(2102, 4, 4, 3), nf = fbm(2103, 16, 16, 2), arg = fbm(2104, 10, 10, 2);
@@ -811,6 +909,7 @@ PINT[31] = (t) => minerio(t, 3101, [0x2c2c34, 0x45444c, 0x6a6872], { tam: 1.5 })
 PINT[32] = (t) => minerio(t, 3201, [0xa0684a, 0xd4a07a, 0xf0ccaa]);
 PINT[33] = (t) => minerio(t, 3301, [0xb07e22, 0xe8bc44, 0xfff0b0], { tam: 1.2 });
 PINT[34] = (t) => minerio(t, 3401, [0x2a9aa8, 0x6ae0e4, 0xe0ffff], { tam: 1.1, grupos: 4 });
+PINT[202] = (t) => minerio(t, 20201, [0x1f3f9c, 0x3a64d8, 0x9cc0ff], { tam: 1.2, grupos: 5 }); // pedra-azul (encantar)
 // rocha-mãe: escura, caótica e bem funda
 PINT[35] = (t) => {
   const pc = voronoi(3501, 5, 5, 1), n = fbm(3502, 4, 4, 4), nf = fbm(3503, 12, 12, 2);

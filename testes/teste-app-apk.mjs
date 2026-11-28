@@ -31,11 +31,22 @@ async function abrirApp(como) {
   if (como === 'icone') adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1');
   else adb('shell', 'am', 'start', '-n', PKG + '/.Principal');
   const t0 = Date.now();
-  const wv = await dev.webView({ pkg: PKG }, { timeout: 60000 });
-  const p = await wv.page();
+  // no emulador do CI a página do WebView às vezes é trocada logo ao abrir ("Target page... closed"): pega a nova (até 3 vezes)
+  let p;
+  for (let vez = 1; ; vez++) {
+    const wv = await dev.webView({ pkg: PKG }, { timeout: 60000 });
+    p = await wv.page();
+    try {
+      await p.waitForSelector('#m-inicio:not([hidden]), #m-jogos:not([hidden])', { timeout: 60000 });
+      break;
+    } catch (e) {
+      if (vez >= 3 || !/closed/i.test(String(e && e.message))) throw e;
+      info(`a página do app foi trocada ao abrir (${vez}ª vez); pegando a nova`);
+      await espera(1500);
+    }
+  }
   p.on('pageerror', (e) => erros.push(e.message));
   p.on('console', (m) => { if (m.type() === 'error') erros.push('console: ' + m.text()); });
-  await p.waitForSelector('#m-inicio:not([hidden]), #m-jogos:not([hidden])', { timeout: 60000 });
   info(`tela inicial em ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   return p;
 }
@@ -66,6 +77,11 @@ try {
   ok(await p.evaluate(() => document.querySelector('#bt-tela').hidden), 'sem botão de tela cheia (o app já é tela cheia)');
   ok(await p.evaluate(() => !navigator.serviceWorker || navigator.serviceWorker.getRegistrations().then((l) => l.length === 0)), 'sem service worker (o jogo já está no app)');
   ok(await p.evaluate(() => document.querySelector('#versao-inicio').textContent.includes('App Android')), 'versão: ' + await p.textContent('#versao-inicio'));
+  // os arquivos saem do aparelho, não do Cloudflare: o app tem de pôr a mesma Content-Security-Policy do site (public/_headers)
+  // (o eval do DevTools passa por cima da CSP; um <script> posto na página não)
+  const errosAntes = erros.length;
+  ok(await p.evaluate(() => new Promise((res) => { window.__cspX = 0; const s = document.createElement('script'); s.textContent = 'window.__cspX = 1'; document.head.appendChild(s); setTimeout(() => { s.remove(); res(window.__cspX === 0); }, 300); })), 'proteção do site também no app (Content-Security-Policy barra script posto na página)');
+  await espera(500); erros.push(...erros.splice(errosAntes).filter((e) => !/Content Security Policy/.test(e))); // o aviso da CSP que o próprio teste provocou
 
   // entra na conta (o online usa a internet)
   await toque(p, '#bt-entrar');

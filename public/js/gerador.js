@@ -8,10 +8,11 @@ import { criarRuido, hash3, rngSemente } from './ruido.js';
 export const G = {
   AR: 0, GRAMA: 1, TERRA: 2, PEDRA: 3, AREIA: 4, AGUA: 5, TRONCO: 6, FOLHAS: 7,
   FLOR_VERMELHA: 11, FLOR_AMARELA: 12, CAPIM: 13, FLOR_AZUL: 22,
+  ABOBORA: 242, COGUMELO_MARROM: 243, COGUMELO_VERMELHO: 244, TEIA: 245, MELANCIA: 247, // natureza do clássico (blocos.js)
   // neve, grama com neve, gelo e arenito: blocos das eras (blocos-eras.js)
   NEVE: 140, GRAMA_NEVE: 137, GELO: 138, ARENITO: 146, CACTO: 63, CASCALHO: 65,
   CANA: 224, // cana-regras.js
-  CARVAO: 66, FERRO: 67, OURO: 68, DIAMANTE: 69, ROCHA_MAE: 70,
+  CARVAO: 66, FERRO: 67, OURO: 68, DIAMANTE: 69, ROCHA_MAE: 70, AZUL: 193,
   TRONCO_PINHEIRO: 71, FOLHAS_PINHEIRO: 72, TRONCO_BETULA: 73, FOLHAS_SELVA: 74, ARBUSTO_SECO: 75,
   // troncos redondos das árvores (formas-defs.js)
   TRONCO_R: 80, TRONCO_R_PINHEIRO: 81, TRONCO_R_BETULA: 82,
@@ -67,11 +68,12 @@ function veios(semente, cx, cz, ALT, cada) {
   veio(G.FERRO, 10, 4, S + 10, 4, 8);
   veio(G.OURO, 3, 3, 26, 3, 7);
   veio(G.DIAMANTE, rnd() < 0.6 ? 1 : 2, 2, 14, 2, 6);
+  veio(G.AZUL, 1, 2, 30, 3, 7); // pedra-azul (encantar); por último, para não mexer onde os outros caem
 }
 
 // a sala confere o "estava ali" que o aparelho manda ao quebrar um bloco do mundo original: minério só pode
 // estar onde passou um veio daquele minério (senão um aparelho modificado tirava diamante de qualquer pedra)
-export const MINERIOS = new Set([G.CARVAO, G.FERRO, G.OURO, G.DIAMANTE]);
+export const MINERIOS = new Set([G.CARVAO, G.FERRO, G.OURO, G.DIAMANTE, G.AZUL]);
 export function minerioPossivel(semente, alt, x, y, z, bloco, cache = null) {
   if (!MINERIOS.has(bloco) || ![x, y, z].every(Number.isInteger)) return false;
   const cx = Math.floor(x / CX), cz = Math.floor(z / CZ), ck = cx + ',' + cz;
@@ -241,8 +243,10 @@ export function criarGerador(semente, alt, limite = null) {
   }
 
   // ---------- decoração (árvores, plantas, cactos): leve, roda na página ----------
-  function decorar(d, cx, cz, alturas, biomas, semArvore) {
+  // natureza = abóboras e cogumelos do clássico (só nos mundos novos: nos antigos o terreno fica como era)
+  function decorar(d, cx, cz, alturas, biomas, semArvore, natureza = false) {
     const ox = cx * CX, oz = cz * CZ;
+    if (natureza) cogumelosDaCaverna(d, ox, oz, alturas);
     for (let z = 0; z < CZ; z++) for (let x = 0; x < CX; x++) {
       const h = alturas[x + z * CX];
       if (h + 1 >= ALT - 14) continue;
@@ -270,6 +274,10 @@ export function criarGerador(semente, alt, limite = null) {
         continue;
       }
       if (chao !== G.GRAMA && chao !== G.GRAMA_NEVE) continue;
+      // abóboras: canteirinho raro na grama (como no clássico, umas 6 juntas)
+      if (natureza && chao === G.GRAMA && bio !== BIOMA.SELVA && hash3(wx, 31, wz, semente) < 0.00025 && cabe(2) && abobora(d, x, h, z, wx, wz, G.ABOBORA)) continue;
+      // melancias: canteirinho na selva (como no clássico)
+      if (natureza && chao === G.GRAMA && bio === BIOMA.SELVA && hash3(wx, 33, wz, semente) < 0.0012 && cabe(2) && abobora(d, x, h, z, wx, wz, G.MELANCIA)) continue;
       // árvores conforme o bioma
       let arv = null, chance = 0;
       switch (bio) {
@@ -287,12 +295,47 @@ export function criarGerador(semente, alt, limite = null) {
       }
       // plantinhas
       if (chao === G.GRAMA_NEVE) continue;
+      // cogumelos na sombra da floresta e da taiga
+      if (natureza && (bio === BIOMA.FLORESTA || bio === BIOMA.TAIGA) && hash3(wx, 37, wz, semente) < 0.004) {
+        d[idx(x, h + 1, z)] = hash3(wx, 41, wz, semente) < 0.5 ? G.COGUMELO_MARROM : G.COGUMELO_VERMELHO; continue;
+      }
       const flores = bio === BIOMA.PLANICIE ? 0.06 : bio === BIOMA.FLORESTA || bio === BIOMA.SELVA ? 0.025 : 0.004;
       const capim = bio === BIOMA.SAVANA || bio === BIOMA.SELVA ? 0.3 : bio === BIOMA.PLANICIE ? 0.2 : bio === BIOMA.MONTANHA ? 0.05 : 0.12;
       if (r2 < flores) {
         const t = hash3(wx, 19, wz, semente);
         d[idx(x, h + 1, z)] = t < 0.4 ? G.FLOR_VERMELHA : t < 0.75 ? G.FLOR_AMARELA : G.FLOR_AZUL;
       } else if (r2 < flores + capim) d[idx(x, h + 1, z)] = G.CAPIM;
+    }
+  }
+
+  // canteiro de abóboras (ou melancias) em volta de (x, h+1, z): só em grama com ar em cima. Devolve se pôs alguma
+  function abobora(d, x, h, z, wx, wz, bloco) {
+    let n = 0;
+    for (let k = 0; k < 10 && n < 6; k++) {
+      const dx = Math.floor(hash3(wx + k, 43, wz, semente) * 5) - 2, dz = Math.floor(hash3(wx, 47, wz + k, semente) * 5) - 2;
+      const xx = x + dx, zz = z + dz;
+      for (let y = h + 1; y >= h - 1; y--) {
+        if (d[idx(xx, y, zz)] === G.GRAMA && d[idx(xx, y + 1, zz)] === G.AR) { d[idx(xx, y + 1, zz)] = bloco; n++; break; }
+      }
+    }
+    return n > 0;
+  }
+  // cogumelos no chão das cavernas (escuro): em cima de pedra, com ar em cima
+  function cogumelosDaCaverna(d, ox, oz, alturas) {
+    for (let z = 0; z < CZ; z++) for (let x = 0; x < CX; x++) {
+      const topo = alturas[x + z * CX] - 8;
+      for (let y = 6; y < topo; y++) {
+        const i = idx(x, y, z);
+        if (d[i] !== G.AR || d[idx(x, y - 1, z)] !== G.PEDRA) continue;
+        const r = hash3(ox + x, y * 3 + 53, oz + z, semente);
+        if (r < 0.006) d[i] = r < 0.003 ? G.COGUMELO_MARROM : G.COGUMELO_VERMELHO;
+      }
+      // teia de aranha no canto do teto da caverna (rara, em cachinho)
+      for (let y = 6; y < topo; y++) {
+        const i = idx(x, y, z);
+        if (d[i] !== G.AR || d[idx(x, y + 1, z)] !== G.PEDRA) continue;
+        if (hash3(ox + x, y * 5 + 71, oz + z, semente) < 0.0025) d[i] = G.TEIA;
+      }
     }
   }
 

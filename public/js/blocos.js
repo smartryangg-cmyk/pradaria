@@ -28,6 +28,12 @@ export const B = {
   TRIGO_BROTO: 76, TRIGO_VERDE: 77,
   // muda que vira árvore (arvores-regras.js): cai das folhas
   MUDA: 78, MUDA_PINHEIRO: 79,
+  // lã nas 16 cores do clássico (as 6 primeiras são 14..19): 232..241, tiles 214..223
+  LA_LARANJA: 232, LA_MAGENTA: 233, LA_AZUL_CLARO: 234, LA_LIMAO: 235, LA_CINZA: 236, LA_CINZA_CLARO: 237, LA_CIANO: 238, LA_ROXA: 239, LA_MARROM: 240, LA_PRETA: 241,
+  // natureza do clássico: abóbora e cogumelos (nascem no mundo novo; gerador.js), tiles 224..227
+  ABOBORA: 242, COGUMELO_MARROM: 243, COGUMELO_VERMELHO: 244, TEIA_BLOCO: 245,
+  // tijolo de pedra (4 pedras) e melancia (nasce na selva, dá fatias), tiles 229..231
+  TIJOLO_PEDRA: 246, MELANCIA: 247,
 };
 
 // tiles: [cima, baixo, lados]
@@ -36,7 +42,7 @@ function def(id, nome, tiles, o = {}) {
   BLOCOS[id] = {
     id, nome, tiles: Array.isArray(tiles) ? tiles : [tiles, tiles, tiles],
     solido: o.solido ?? true, opaco: o.opaco ?? true, planta: !!o.planta, agua: !!o.agua,
-    forma: o.forma || null, chao: !!o.chao, brilho: o.brilho || 0, icone: o.icone ?? null,
+    forma: o.forma || null, chao: o.chao === undefined ? null : !!o.chao, brilho: o.brilho || 0, icone: o.icone ?? null,
   };
 }
 def(AR, 'Ar', 0, { solido: false, opaco: false });
@@ -59,6 +65,22 @@ def(B.LA_AZUL, 'Lã azul', 17);
 def(B.LA_AMARELA, 'Lã amarela', 18);
 def(B.LA_VERDE, 'Lã verde', 19);
 def(B.LA_ROSA, 'Lã rosa', 20);
+def(B.LA_LARANJA, 'Lã laranja', 214);
+def(B.LA_MAGENTA, 'Lã magenta', 215);
+def(B.LA_AZUL_CLARO, 'Lã azul-clara', 216);
+def(B.LA_LIMAO, 'Lã verde-limão', 217);
+def(B.LA_CINZA, 'Lã cinza', 218);
+def(B.LA_CINZA_CLARO, 'Lã cinza-clara', 219);
+def(B.LA_CIANO, 'Lã ciano', 220);
+def(B.LA_ROXA, 'Lã roxa', 221);
+def(B.LA_MARROM, 'Lã marrom', 222);
+def(B.LA_PRETA, 'Lã preta', 223);
+def(B.ABOBORA, 'Abóbora', [224, 224, 225]);
+def(B.COGUMELO_MARROM, 'Cogumelo marrom', 226, { solido: false, opaco: false, planta: true });
+def(B.COGUMELO_VERMELHO, 'Cogumelo vermelho', 227, { solido: false, opaco: false, planta: true });
+def(B.TEIA_BLOCO, 'Teia', 228, { solido: false, opaco: false, planta: true, chao: false }); // prende quem passa (jogador.js); com espada sai fio; fica no ar (pendurada no teto)
+def(B.TIJOLO_PEDRA, 'Tijolo de pedra', 229);
+def(B.MELANCIA, 'Melancia', [230, 230, 231]);
 def(B.PEDRISCO, 'Pedrisco', 21);
 def(B.LAMPIAO, 'Lampião', 22);
 def(B.FLOR_AZUL, 'Flor azul', 23, { solido: false, opaco: false, planta: true });
@@ -88,6 +110,10 @@ def(FORNALHA, 'Fornalha', [169, 169, 168]);
 def(BLOCO_FERRO, 'Bloco de ferro', 170);
 def(BLOCO_OURO, 'Bloco de ouro', 171);
 def(BLOCO_DIAMANTE, 'Bloco de diamante', 172);
+// encantar (encantos-regras.js): minério de pedra-azul e a mesa de encantar (topo, lado, baixo de obsidiana)
+export const MINERIO_AZUL = 193, MESA_ENCANTAR = 194;
+def(MINERIO_AZUL, 'Minério de pedra-azul', 202);
+def(MESA_ENCANTAR, 'Mesa de encantar', [203, 151, 204]);
 
 // ---------- itens (não são blocos: não vão para o mundo) ----------
 // Números a partir de 1000, longe de todos os blocos (0..255). Receitas e força das ferramentas: receitas.js.
@@ -99,6 +125,7 @@ export const ITEM = {
   CARNE: 1007, COURO: 1008, // caem dos bichos (animais.js -> economia.js CAI_BICHO)
   ISQUEIRO, // 1010: acende fogo (fogo-regras.js)
   ACUCAR: 1011, BOLO: 1012, // cana-regras.js
+  FATIA_MELANCIA: 1013, // cai da melancia (receitas.js); 9 fatias fazem a melancia de volta
   BALDE: 1009, // balde vazio: pega a água parada (fonte). Cheio, é a Água na mão; colocar a água devolve o balde
   // jogo clássico (receitas.js IDS): minérios, fornalha, ferramentas de ferro e diamante
   CARVAO: 1100, BARRA_FERRO: 1101, BARRA_OURO: 1102, DIAMANTE: 1103, CARNE_ASSADA: 1104,
@@ -109,6 +136,8 @@ export const ITEM = {
   CAPACETE_COURO: 1117, PEITORAL_COURO: 1118, CALCA_COURO: 1119, BOTAS_COURO: 1120,
   CAPACETE_FERRO: 1121, PEITORAL_FERRO: 1122, CALCA_FERRO: 1123, BOTAS_FERRO: 1124,
   CAPACETE_DIAMANTE: 1125, PEITORAL_DIAMANTE: 1126, CALCA_DIAMANTE: 1127, BOTAS_DIAMANTE: 1128,
+  // encantar (encantos-regras.js)
+  PEDRA_AZUL: 1129, PAPEL: 1130, LIVRO: 1131,
 };
 export const ITENS = {
   [ITEM.GRAVETO]: { nome: 'Graveto', tile: 130 },
@@ -124,6 +153,7 @@ export const ITENS = {
   [ISQUEIRO]: { nome: 'Isqueiro', tile: 153 },
   [1011]: { nome: 'Açúcar', tile: 157 },
   [1012]: { nome: 'Bolo', tile: 158 },
+  [1013]: { nome: 'Fatia de melancia', tile: 232 },
   [ITEM.CARVAO]: { nome: 'Carvão', tile: 173 },
   [ITEM.BARRA_FERRO]: { nome: 'Barra de ferro', tile: 174 },
   [ITEM.BARRA_OURO]: { nome: 'Barra de ouro', tile: 175 },
@@ -153,6 +183,9 @@ export const ITENS = {
   [ITEM.PEITORAL_DIAMANTE]: { nome: 'Peitoral de diamante', tile: 199 },
   [ITEM.CALCA_DIAMANTE]: { nome: 'Calça de diamante', tile: 200 },
   [ITEM.BOTAS_DIAMANTE]: { nome: 'Botas de diamante', tile: 201 },
+  [ITEM.PEDRA_AZUL]: { nome: 'Pedra-azul', tile: 206 },
+  [ITEM.PAPEL]: { nome: 'Papel', tile: 207 },
+  [ITEM.LIVRO]: { nome: 'Livro', tile: 208 },
 };
 export const ehItem = (id) => id >= 1000;
 // nome de qualquer coisa que cabe na mão (bloco ou item)
@@ -254,7 +287,7 @@ export const PRECISA_CHAO = new Uint8Array(256); // some se tirar o bloco de bai
 for (const b of BLOCOS) {
   if (!b) continue;
   SOLIDO[b.id] = b.solido ? 1 : 0; OPACO[b.id] = b.opaco ? 1 : 0; PLANTA[b.id] = b.planta ? 1 : 0; AGUA[b.id] = b.agua ? 1 : 0;
-  BRILHO[b.id] = b.brilho; PRECISA_CHAO[b.id] = b.planta || b.chao ? 1 : 0;
+  BRILHO[b.id] = b.brilho; PRECISA_CHAO[b.id] = (b.planta && b.chao !== false) || b.chao ? 1 : 0;
 }
 BRILHO[B.LAMPIAO] = 1;
 for (let n = 1; n <= 7; n++) NIVEL[AGUA_CORRENTE[n]] = n;
@@ -262,9 +295,10 @@ NIVEL[AGUA_CAINDO] = 8;
 
 // Ordem dos blocos no inventário (modo criativo)
 export const INVENTARIO = [
-  B.GRAMA, B.TERRA, B.PEDRA, B.PEDRISCO, B.AREIA, B.TRONCO, B.TABUAS, B.FOLHAS, B.VIDRO, B.TIJOLO,
+  B.GRAMA, B.TERRA, B.PEDRA, B.PEDRISCO, B.TIJOLO_PEDRA, B.AREIA, B.TRONCO, B.TABUAS, B.FOLHAS, B.VIDRO, B.TIJOLO,
   B.LAMPIAO, TOCHA, ESCADA_MAO, B.FENO, B.BANCADA, B.TERRA_ARADA, B.LA_BRANCA, B.LA_VERMELHA, B.LA_AZUL, B.LA_AMARELA, B.LA_VERDE, B.LA_ROSA,
-  B.FLOR_VERMELHA, B.FLOR_AMARELA, B.FLOR_AZUL, B.CAPIM, B.TRIGO, B.MUDA, B.MUDA_PINHEIRO, B.AGUA, LAVA, OBSIDIANA,
+  B.LA_LARANJA, B.LA_MAGENTA, B.LA_AZUL_CLARO, B.LA_LIMAO, B.LA_CINZA, B.LA_CINZA_CLARO, B.LA_CIANO, B.LA_ROXA, B.LA_MARROM, B.LA_PRETA,
+  B.FLOR_VERMELHA, B.FLOR_AMARELA, B.FLOR_AZUL, B.COGUMELO_MARROM, B.COGUMELO_VERMELHO, B.ABOBORA, B.MELANCIA, B.TEIA_BLOCO, B.CAPIM, B.TRIGO, B.MUDA, B.MUDA_PINHEIRO, B.AGUA, LAVA, OBSIDIANA,
   B.CACTO, B.CASCALHO, B.CARVAO, B.FERRO, B.OURO, B.DIAMANTE,
   B.TRONCO_PINHEIRO, B.FOLHAS_PINHEIRO, B.TRONCO_BETULA, B.FOLHAS_SELVA, B.ARBUSTO_SECO,
   M.PORTA, 84, 85, 90, 95, M.FORNO, M.FARINHA, M.PAO,
@@ -495,6 +529,16 @@ function pintarCriacao(img) {
     if (y > 13 || d > 1 || y < 6) return [0, 0, 0, 0];
     return var_((x * 7 + y * 3) % 5 ? hex(0xf4f4f0) : hex(0xd8dbe0), r, 0.04);
   });
+  // 232 fatia de melancia: meia-lua vermelha com casca verde e sementes escuras
+  pintarTile(img, 232, (x, y, r) => {
+    const d = Math.hypot(x - 7.5, y - 4);
+    if (y < 4 || d > 9.5) return [0, 0, 0, 0];
+    if (d > 8.3) return var_(hex(0x2f6b22), r, 0.06); // casca
+    if (d > 7.4) return var_(hex(0xd8e8a8), r, 0.05); // parte branca
+    if (y === 4) return var_(hex(0xf0605a), r, 0.04);
+    if ((x * 5 + y * 3) % 13 === 0 && d < 6.5) return var_(hex(0x2a1a14), r, 0.04); // semente
+    return var_(hex(0xe03a3a), r, 0.07);
+  });
   // 158 bolo: massa com cobertura branca e pontinhos vermelhos
   pintarTile(img, 158, (x, y, r) => {
     if (x < 2 || x > 13 || y < 5 || y > 13) return [0, 0, 0, 0];
@@ -640,6 +684,47 @@ function pintarCriacao(img) {
   pintarTile(img, 170, placa(hex(0xc9ced4), hex(0xeef1f4), hex(0x7d848c)));
   pintarTile(img, 171, placa(hex(0xf0bd2a), hex(0xffe67a), hex(0xa8790f)));
   pintarTile(img, 172, placa(hex(0x4cd6cc), hex(0xb8fff8), hex(0x1f8f8a)));
+  // encantar: 203 topo da mesa (pano vermelho com livro aberto), 204 lado (obsidiana com faixa e brilho azul)
+  pintarTile(img, 203, (x, y, r) => {
+    if (x === 0 || y === 0 || x === 15 || y === 15) return var_(hex(0x2a1a3a), r, 0.05);
+    const livro = x >= 4 && x <= 11 && y >= 5 && y <= 10;
+    if (livro) {
+      if (x === 7 || x === 8) return var_(hex(0x7a5230), r, 0.04); // lombada
+      return var_(y % 2 === 0 && x !== 4 && x !== 11 ? hex(0xb9ad94) : hex(0xf1e9d4), r, 0.03);
+    }
+    if (x === 1 || y === 1 || x === 14 || y === 14) return var_(hex(0xd8b84a), r, 0.05); // borda dourada
+    return var_((x + y) % 5 === 0 ? hex(0x8c1e28) : hex(0xb02a34), r, 0.08);
+  });
+  pintarTile(img, 204, (x, y, r) => {
+    if (y <= 3) {
+      if (y === 3) return var_(hex(0xd8b84a), r, 0.05);
+      return var_((x + y) % 5 === 0 ? hex(0x8c1e28) : hex(0xb02a34), r, 0.08);
+    }
+    if ((x === 4 || x === 11) && y >= 7 && y <= 12) return var_(hex(0x5fa8ff), r, 0.1); // runas azuis
+    if (y === 9 && x >= 6 && x <= 9) return var_(hex(0x5fa8ff), r, 0.1);
+    return var_(((x * 5 + y * 3) % 7 === 0) ? hex(0x3a2550) : hex(0x1a1222), r, 0.12);
+  });
+  // 206 pedra-azul: pedrinha azul lapidada
+  pintarTile(img, 206, (x, y, r) => {
+    const d = Math.abs(x - 7.5) * 1.1 + Math.abs(y - 8);
+    if (d > 6.2) return [0, 0, 0, 0];
+    if (d > 5.3) return var_(hex(0x14306e), r, 0.05);
+    return var_((x + y) % 5 === 0 ? hex(0x9cc0ff) : x < y ? hex(0x2a55c0) : hex(0x3d6ee0), r, 0.08);
+  });
+  // 207 papel: folha clara com as linhas
+  pintarTile(img, 207, (x, y, r) => {
+    if (x < 3 || x > 12 || y < 2 || y > 13) return [0, 0, 0, 0];
+    if (x === 3 || x === 12 || y === 2 || y === 13) return var_(hex(0xb9ad94), r, 0.04);
+    return var_(y % 3 === 0 && x > 4 && x < 11 ? hex(0xc9c0aa) : hex(0xf6f0de), r, 0.03);
+  });
+  // 208 livro: capa de couro com as folhas aparecendo
+  pintarTile(img, 208, (x, y, r) => {
+    if (x < 3 || x > 12 || y < 2 || y > 13) return [0, 0, 0, 0];
+    if (x === 12 && y > 2 && y < 13) return var_(hex(0xf1e9d4), r, 0.03); // folhas
+    if (x === 3 || y === 2 || y === 13 || x === 11) return var_(hex(0x5e3519), r, 0.05);
+    if (y === 5 && x > 5 && x < 10) return var_(hex(0xd8b84a), r, 0.05); // título
+    return var_(hex(0xa0652f), r, 0.07);
+  });
   // 137 carne: coxa de desenho animado (osso branco saindo do pedaço)
   pintarTile(img, 137, (x, y, r) => {
     const dx = x - 6, dy = y - 6, d = Math.hypot(dx, dy);
