@@ -1070,3 +1070,29 @@ body.morto #aviso, body.morto #dica-toque { display: none !important; }
 @keyframes brilhoEnc { from { background-position: 120% 0; } to { background-position: -120% 0; } }
 @media (prefers-reduced-motion: reduce) { .slot-inv.encantado::after { animation: none; background-position: 50% 0; } }
 @media (max-width: 480px) { #grade .mesa-oferta { font-size: 12px; padding: 4px 8px; gap: 6px; } #grade .mesa-lado .slot-inv { width: 40px; } }
+/* tela deitada e baixa (celular deitado): o que está aberto (bancada, fornalha, baú, mesa, criação) à esquerda e a
+   mochila à direita, lado a lado, para caber tudo sem rolar (em pé, um em cima do outro, a mochila ficava escondida) */
+@media (orientation: landscape) and (max-height: 500px) {
+  #inventario.classico .caixa { padding: 8px 10px; max-height: calc(100dvh - 8px); }
+  #inventario.classico #grade { --s: clamp(24px, min(calc((100dvh - 118px) / 4), calc((100vw - 240px) / 13)), 46px); display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto auto 1fr; column-gap: 14px; row-gap: 6px; padding: 8px; align-items: start; }
+  #grade.inv-classico > .inv-topo { grid-column: 1; grid-row: 1; margin-right: 0; min-height: 30px; }
+  #grade.inv-classico > .inv-cima { grid-column: 1; grid-row: 2 / 5; align-self: center; }
+  #grade.inv-classico > .inv-nome-moch { grid-column: 2; grid-row: 1; align-self: end; margin: 0 44px 0 0; }
+  #grade.inv-classico > .inv-mochila { grid-column: 2; grid-row: 2; }
+  #grade.inv-classico > .inv-barra { grid-column: 2; grid-row: 3; padding-top: 6px; }
+  #grade.inv-classico > .inv-extra { grid-column: 1 / -1; }
+  #grade.inv-classico > .inv-mochila, #grade.inv-classico > .inv-barra { grid-template-columns: repeat(9, var(--s)); gap: 3px; }
+  #grade .bt-ic { width: 32px; height: 32px; }
+  .grade-criar.w2, .grade-criar.w3 { grid-template-columns: repeat(var(--n, 3), var(--s)); }
+  .grade-criar.w2 { --n: 2; }
+  .grade-criar .slot-inv, .forno-col .slot-inv, .inv-criar.forno .slot-inv { width: var(--s); }
+  #grade .slot-inv.saida, #grade .slot-inv.forno-s { width: calc(var(--s) + 8px); }
+  .inv-bau { grid-template-columns: repeat(9, calc(var(--s) * .8)); gap: 3px; }
+  .inv-boneco { width: 70px; min-height: calc(var(--s) * 3); }
+  #grade .inv-boneco .slot-inv.mao2 { width: 32px; }
+  .inv-cima.c-mochila { gap: 8px; }
+  .inv-armadura .slot-inv { width: calc(var(--s) * .8); }
+  /* baú: 9 + 9 colunas lado a lado, o tamanho do espaço também cabe na largura */
+  #inventario.classico #grade:has(.c-bau) { --s: clamp(24px, min(calc((100dvh - 118px) / 4), calc((100vw - 170px) / 18)), 46px); }
+  #grade:has(.c-bau) .inv-bau { grid-template-columns: repeat(9, var(--s)); }
+}
