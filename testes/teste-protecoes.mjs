@@ -160,9 +160,15 @@ await p.keyboard.press('KeyP');
 await espera(800);
 const temDono = await p.evaluate(() => !document.querySelector('#pausa-dono').hidden);
 ok(temDono, 'pausa do dono mostra "Quem pode entrar"');
-const ignorou = await p.evaluate(() => { const m = window.__jogo.mundo; m.carregarEdicoes([[6, 30, 6, 250]]); return m.definir(5, 30, 5, 250) === false; });
+// um número de bloco que o jogo não tem (procura o maior livre: os números vão sendo usados)
+const { ignorou, livre } = await p.evaluate(async () => {
+  const { BLOCOS } = await import('/js/blocos.js');
+  let livre = 255; while (livre > 0 && BLOCOS[livre]) livre--;
+  const m = window.__jogo.mundo; m.carregarEdicoes([[6, 30, 6, livre]]);
+  return { ignorou: livre > 0 && m.definir(5, 30, 5, livre) === false, livre };
+});
 await espera(800);
-ok(ignorou, 'bloco que não existe (id 250) é ignorado pelo jogo');
+ok(ignorou, `bloco que não existe (id ${livre}) é ignorado pelo jogo`);
 ok(erros.length === 0, 'sem erros na página ' + erros.join(' | '));
 await b.close();
 console.log(falhas ? `${falhas} falha(s)` : 'tudo certo');
