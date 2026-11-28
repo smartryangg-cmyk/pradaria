@@ -25,37 +25,55 @@ ok(r.ok, 'conta de teste criada (' + nome + ')');
 
 const erros = [];
 let dev;
+const pidApp = () => adb('shell', 'pidof', PKG).trim();
+// O Playwright confere a cada 0,5 s (adb shell cat /proc/net/unix) se o WebView ainda está lá. No emulador do CI,
+// carregado, essa leitura às vezes volta vazia e ele dá a página por fechada ("Target page... closed") com o app
+// funcionando. Então a página do teste é um "embrulho": se a conexão cai e o app continua o mesmo processo (mesmo pid),
+// pega a página de novo e repete o passo; se o processo mudou, o app reiniciou de verdade e o teste falha dizendo isso.
+const ASSINC = new Set(['evaluate', 'waitForSelector', 'waitForFunction', 'textContent', 'isVisible', 'fill']);
+async function conectar(estado) {
+  const wv = await dev.webView({ pkg: PKG }, { timeout: 60000 });
+  estado.pg = await wv.page();
+  estado.pg.on('pageerror', (e) => erros.push(e.message));
+  estado.pg.on('console', (m) => { if (m.type() === 'error') erros.push('console: ' + m.text()); });
+}
+function embrulhar(estado) {
+  return new Proxy({}, {
+    get(_, nome) {
+      if (!ASSINC.has(nome)) { const v = estado.pg[nome]; return typeof v === 'function' ? v.bind(estado.pg) : v; }
+      return async (...args) => {
+        for (let vez = 1; ; vez++) {
+          try { return await estado.pg[nome](...args); } catch (e) {
+            if (vez >= 3 || !/closed/i.test(String(e && e.message))) throw e;
+            const pid = pidApp();
+            if (pid !== estado.pid) throw new Error(`o app reiniciou de verdade (processo ${estado.pid} -> ${pid || 'nenhum'}) durante ${nome}`);
+            info(`o Playwright perdeu a página em ${nome} com o app vivo (mesmo processo ${pid}); pegando de novo (${vez}ª vez)`);
+            await espera(1000);
+            await conectar(estado);
+          }
+        }
+      };
+    },
+  });
+}
 async function abrirApp(como) {
   adb('shell', 'am', 'force-stop', PKG);
   await espera(800);
   if (como === 'icone') adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1');
   else adb('shell', 'am', 'start', '-n', PKG + '/.Principal');
   const t0 = Date.now();
-  // no emulador do CI a página do WebView às vezes é trocada logo ao abrir ("Target page... closed"): pega a nova (até 3 vezes)
-  let p;
-  for (let vez = 1; ; vez++) {
-    const wv = await dev.webView({ pkg: PKG }, { timeout: 60000 });
-    p = await wv.page();
-    try {
-      await p.waitForSelector('#m-inicio:not([hidden]), #m-jogos:not([hidden])', { timeout: 60000 });
-      break;
-    } catch (e) {
-      if (vez >= 3 || !/closed/i.test(String(e && e.message))) throw e;
-      info(`a página do app foi trocada ao abrir (${vez}ª vez); pegando a nova`);
-      await espera(1500);
-    }
-  }
-  p.on('pageerror', (e) => erros.push(e.message));
-  p.on('console', (m) => { if (m.type() === 'error') erros.push('console: ' + m.text()); });
-  info(`tela inicial em ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  const estado = {};
+  await conectar(estado);
+  estado.pid = pidApp();
+  const p = embrulhar(estado);
+  await p.waitForSelector('#m-inicio:not([hidden]), #m-jogos:not([hidden])', { timeout: 60000 });
+  info(`tela inicial em ${((Date.now() - t0) / 1000).toFixed(1)} s (processo ${estado.pid})`);
   return p;
 }
 // toque de verdade no tablet (adb input tap) no meio do botão
 async function toque(p, sel) {
-  const el = p.locator(sel).first();
-  await el.waitFor({ state: 'visible', timeout: 30000 });
-  await el.scrollIntoViewIfNeeded();
-  const c = await el.evaluate((e) => { const r = e.getBoundingClientRect(); return [(r.left + r.width / 2) * devicePixelRatio, (r.top + r.height / 2) * devicePixelRatio]; });
+  await p.waitForSelector(sel, { state: 'visible', timeout: 30000 });
+  const c = await p.evaluate((s) => { const e = document.querySelector(s); e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return [(r.left + r.width / 2) * devicePixelRatio, (r.top + r.height / 2) * devicePixelRatio]; }, sel);
   adb('shell', 'input', 'tap', String(Math.round(c[0])), String(Math.round(c[1])));
   await espera(600);
 }
