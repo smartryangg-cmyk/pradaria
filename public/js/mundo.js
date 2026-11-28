@@ -42,6 +42,9 @@ const MAX_POR_PASSO = 1500; // teto de células por passo (tablet fraco)
 // a água pode ocupar este bloco? (ar, plantinhas e água que não é fonte)
 const LIVRE = new Uint8Array(256);
 for (const b of BLOCOS) if (b && (b.id === AR || b.planta || (b.agua && b.id !== B.AGUA))) LIVRE[b.id] = 1;
+// blocos meio transparentes (vidro colorido): faces numa parte à parte da malha, misturadas com o fundo
+const TRANSLUCIDO = new Uint8Array(LIVRE.length);
+for (const b of BLOCOS) if (b && b.translucido) TRANSLUCIDO[b.id] = 1;
 // altura da superfície de cada tipo de água (fração do bloco)
 const ALTURA_AGUA = new Float32Array(256);
 ALTURA_AGUA[B.AGUA] = 0.88; ALTURA_AGUA[AGUA_CAINDO] = 0.88;
@@ -122,6 +125,7 @@ export class Mundo {
     // estilo Natural 3D: terreno e copas arredondados (só o desenho; os blocos são os mesmos). suave.js
     this.suave = opcoesMundo.estilo === 'suave';
     this.suaveSimples = false; // aparelho fraco: arredondado simples (main.js liga no gráfico Leve)
+    this.matTrans = null; // material dos blocos meio transparentes (graficos.js); null = desenha como os outros
     this.matSuave = null; // material de cores lisas do estilo Natural 3D (graficos.js); null = usa a textura
   }
 
@@ -731,6 +735,7 @@ export class Mundo {
     const P = [], U = [], C = [], I = [], N = [], O = [], L = [], BD = [];
     // Natural 3D com cores lisas: índices do material liso (IS) e as duas cores de cada vértice (topo e lado)
     const IS = [], CT = [], CL = [];
+    const IT = []; // faces dos blocos meio transparentes (mesmos vértices, outro material)
     const luzes = [];
     const especiais = []; // catavento, mó girando, forno aceso (animados em mecanismos.js)
     const PA = [], UA = [], CA = [], IA = [], FA = [];
@@ -765,7 +770,8 @@ export class Mundo {
     };
     const HC = [[0, 0], [0, 0]];
     const SC = [null, null, null, null];
-    const FORMA_A = { P, U, C, I, N, O, L, BD }; // peças que não são cubos (fio, alavanca, formas redondas...)
+    const FORMA_A = { P, U, C, I, N, O, L, BD };
+    const FORMA_T = { P, U, C, I: IT, N, O, L, BD }; // peças que não são cubos (fio, alavanca, formas redondas...)
 
     let topo = 0;
     for (let i = d.length - 1; i >= 0; i--) if (d[i]) { topo = Math.floor(i / (CX * CZ)); break; }
@@ -980,9 +986,11 @@ export class Mundo {
       if (ESPECIAL[b]) especiais.push([ox + x, y, oz + z, b]);
       if (liso && cilindro(x, y, z, b)) { desenharTronco(x, y, z, b); continue; } // tronco natural: cilindro de desenho
       if (liso && b === B.CACTO && !(temEd && this.editado(ox + x, y, oz + z))) { desenharTronco(x, y, z, b); continue; } // cacto: coluna redonda
+      const tr = TRANSLUCIDO[b] && this.matTrans;
       if (def.forma) {
-        if (FORMA_NOVA[b]) desenharFormaNova(FORMA_A, get, x, y, z, b, coberto(x, y, z) ? 0.72 : 1);
-        else desenharForma(FORMA_A, get, x, y, z, b);
+        const FA_ = tr ? FORMA_T : FORMA_A;
+        if (FORMA_NOVA[b]) desenharFormaNova(FA_, get, x, y, z, b, coberto(x, y, z) ? 0.72 : 1);
+        else desenharForma(FA_, get, x, y, z, b);
         continue;
       }
       if (def.planta && liso && (b === B.CAPIM || COR_FLOR[b])) {
@@ -1051,7 +1059,7 @@ export class Mundo {
         // face lisa com cor de desenho (sem textura): vai para o material liso, com a cor de cada canto
         const pal = gs && liso && PALETA[b] && !PALETA[b].atlas;
         if (pal) completar();
-        const PP = agua ? PA : P, UU = agua ? UA : U, CC = agua ? CA : C, II = agua ? IA : pal ? IS : I;
+        const PP = agua ? PA : P, UU = agua ? UA : U, CC = agua ? CA : C, II = agua ? IA : pal ? IS : tr ? IT : I;
         const k = PP.length / 3;
         const aos = [];
         // arestas "arredondadas" (shader): 1 + bits das bordas expostas da face, 0 = sem efeito.
@@ -1121,9 +1129,9 @@ export class Mundo {
     }
     }
 
-    const fazer = (P, U, C, I, mat, antiga, extra, fluxo, IL) => {
+    const fazer = (P, U, C, I, mat, antiga, extra, fluxo, IL, ITr) => {
       if (antiga) { this.cena.remove(antiga); antiga.geometry.dispose(); }
-      if (!I.length && !(IL && IL.length)) return null;
+      if (!I.length && !(IL && IL.length) && !(ITr && ITr.length)) return null;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
@@ -1135,15 +1143,22 @@ export class Mundo {
         g.setAttribute('borda', new THREE.Float32BufferAttribute(BD, 1));
       }
       if (fluxo) g.setAttribute('fluxo', new THREE.Float32BufferAttribute(fluxo, 3));
-      if (IL && IL.length) {
-        // dois materiais na mesma malha: blocos com textura (grupo 0) e chão/copas lisos (grupo 1)
-        completar();
-        g.setAttribute('corTopo', new THREE.Float32BufferAttribute(CT, 3));
-        g.setAttribute('corLado', new THREE.Float32BufferAttribute(CL, 3));
+      const nl = IL ? IL.length : 0, nt = ITr ? ITr.length : 0;
+      if (nl || nt) {
+        // mais de um material na mesma malha: blocos com textura (grupo 0), chão/copas lisos (grupo 1)
+        // e blocos meio transparentes (grupo 2, desenhado depois dos sólidos)
+        if (nl) {
+          completar();
+          g.setAttribute('corTopo', new THREE.Float32BufferAttribute(CT, 3));
+          g.setAttribute('corLado', new THREE.Float32BufferAttribute(CL, 3));
+        }
         const n0 = I.length;
-        for (const v of IL) I.push(v);
-        g.addGroup(0, n0, 0); g.addGroup(n0, IL.length, 1);
-        mat = [mat, this.matSuave];
+        for (const v of IL || []) I.push(v);
+        for (const v of ITr || []) I.push(v);
+        g.addGroup(0, n0, 0);
+        if (nl) g.addGroup(n0, nl, 1);
+        if (nt) g.addGroup(n0 + nl, nt, 2);
+        mat = [mat, this.matSuave || mat, this.matTrans || mat];
       }
       g.setIndex(P.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(I, 1) : new THREE.Uint16BufferAttribute(I, 1));
       g.computeBoundingSphere();
@@ -1156,7 +1171,7 @@ export class Mundo {
       return m;
     };
     if (fatia && performance.now() > fatia.limite) yield;
-    c.malha = fazer(P, U, C, I, this.mat, c.malha, true, null, IS);
+    c.malha = fazer(P, U, C, I, this.mat, c.malha, true, null, IS, IT);
     c.luzes = luzes;
     c.temLuz = !!luzB;
     c.especiais = especiais;

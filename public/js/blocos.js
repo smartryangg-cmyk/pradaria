@@ -43,6 +43,7 @@ function def(id, nome, tiles, o = {}) {
     id, nome, tiles: Array.isArray(tiles) ? tiles : [tiles, tiles, tiles],
     solido: o.solido ?? true, opaco: o.opaco ?? true, planta: !!o.planta, agua: !!o.agua,
     forma: o.forma || null, chao: o.chao === undefined ? null : !!o.chao, brilho: o.brilho || 0, icone: o.icone ?? null,
+    translucido: !!o.translucido, // meio transparente (vidro colorido): mundo.js desenha com graf.matTranslucido
   };
 }
 def(AR, 'Ar', 0, { solido: false, opaco: false });
