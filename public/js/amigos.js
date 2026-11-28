@@ -22,6 +22,14 @@ export function criarAmigos(opc) {
   el.innerHTML = `<div class="caixa">
     <h2 class="com-ic" id="amigos-titulo">${icone('amigos')} <span>Amigos</span></h2>
     <p class="sub centro" id="amigos-contexto" hidden></p>
+    <div id="amigos-qr-caixa" hidden>
+      <button class="bt" type="button" id="amigos-qr-bt" aria-expanded="false">${icone('qr')}<span>Chamar por QR code</span></button>
+      <div id="amigos-qr" hidden>
+        <div id="amigos-qr-img"></div>
+        <p class="sub centro">Seu amigo aponta a câmera do celular ou tablet para o código. Se não tiver conta, ele cria uma e já cai aqui.</p>
+        <p class="sub centro">Código do mundo: <b id="amigos-qr-codigo"></b>. Só mostre para amigos que você conhece.</p>
+      </div>
+    </div>
     <form id="amigos-add" class="linha-add" autocomplete="off">
       <input id="amigos-nome" maxlength="16" placeholder="Nome do amigo" aria-label="Nome de jogador do amigo" enterkeyhint="send">
       <button class="bt verde" type="submit">${icone('mais')}Adicionar</button>
@@ -127,6 +135,19 @@ export function criarAmigos(opc) {
       await carregar();
     } catch (err) { msg(err.message, true); }
   });
+  // QR code: o amigo abre o link no aparelho dele (entra na conta se precisar) e cai no mundo
+  async function mostrarQR(abrir) {
+    const caixa = $('#amigos-qr'), bt = $('#amigos-qr-bt');
+    caixa.hidden = !abrir; bt.setAttribute('aria-expanded', String(abrir));
+    bt.querySelector('span').textContent = abrir ? 'Esconder o QR code' : 'Chamar por QR code';
+    if (!abrir || !contexto || !contexto.link) return;
+    $('#amigos-qr-codigo').textContent = contexto.sala;
+    try {
+      const { desenharQR } = await import('./qr.js');
+      $('#amigos-qr-img').innerHTML = desenharQR(contexto.link, 'Código QR para entrar no mundo', 'qr-convite');
+    } catch { caixa.hidden = true; msg('Não consegui fazer o QR code agora. Tente de novo.', true); }
+  }
+  $('#amigos-qr-bt').addEventListener('click', () => { opc.som && opc.som(); mostrarQR($('#amigos-qr').hidden); });
   $('#amigos-fechar').addEventListener('click', () => { opc.som && opc.som(); fechar(); });
   el.addEventListener('click', (e) => { if (e.target === el) fechar(); });
 
@@ -168,11 +189,13 @@ export function criarAmigos(opc) {
   });
 
   return {
-    // ctx opcional { jogo, sala, titulo } liga o "Chamar"; depois(): ao fechar
+    // ctx opcional { jogo, sala, titulo, link } liga o "Chamar" (com link: também o QR code); depois(): ao fechar
     async abrir(ctx = null, depois = null) {
       contexto = ctx; aoFechar = depois; confirmar = null;
       const c = $('#amigos-contexto');
       c.hidden = !ctx; c.textContent = ctx ? `Chame um amigo online para ${ctx.titulo ? '"' + ctx.titulo + '"' : nomeJogo(ctx.jogo)}` : '';
+      $('#amigos-qr-caixa').hidden = !(ctx && ctx.link);
+      mostrarQR(false);
       msg('');
       el.hidden = false;
       desenhar();
