@@ -86,8 +86,14 @@ await bb.screenshot({ path: `${SAIDA}/aldeoes-tablet.png` });
 // noite: quem tem casa entra (abrindo a porta) e vai dormir
 await a.evaluate(() => { window.__jogo.dia = 0.75; }); await bb.evaluate(() => { window.__jogo.dia = 0.75; });
 const [na] = await Promise.all([medir(a, SEG * 1.5), medir(bb, SEG * 1.5)]);
-const casa = await a.evaluate(() => window.__jogo.aldeoes.lista.filter((x) => x.casa).map((x) => Math.hypot(x.x - x.casa.dentro[0] - 0.5, x.z - x.casa.dentro[1] - 0.5) < 1.2));
+// quem tem casa está lá dentro? O morador só escolhe ir para casa quando acaba o passeio e a espera do dia (até ~10 s
+// do jogo); no CI lento o jogo anda devagar, então espera a noite chegar ao fim do caminho (até 2 min) em vez de
+// olhar uma vez só depois de um tempo fixo de relógio.
+const emCasa = () => window.__jogo.aldeoes.lista.filter((x) => x.casa).map((x) => Math.hypot(x.x - x.casa.dentro[0] - 0.5, x.z - x.casa.dentro[1] - 0.5) < 1.2);
+await a.waitForFunction(() => { const c = window.__jogo.aldeoes.lista.filter((x) => x.casa).map((x) => Math.hypot(x.x - x.casa.dentro[0] - 0.5, x.z - x.casa.dentro[1] - 0.5) < 1.2); return c.filter(Boolean).length >= Math.ceil(c.length / 2); }, null, { timeout: 120000, polling: 500 }).catch(() => {});
+const casa = await a.evaluate(emCasa);
 console.log('noite Ana (PC)', JSON.stringify(na), JSON.stringify(casa));
+if (casa.filter(Boolean).length < Math.ceil(casa.length / 2)) console.log('FALHA (diagnóstico) moradores com casa:', JSON.stringify(await a.evaluate(() => { const g = window.__jogo; return { dia: g.dia, lista: g.aldeoes.lista.filter((x) => x.casa).map((x) => ({ pos: [+x.x.toFixed(1), +x.y.toFixed(1), +x.z.toFixed(1)], dentro: x.casa.dentro, no: x.no && { dentro: x.no.dentro, ehCasa: x.no.est === x.casa }, caminho: x.caminho.length, espera: +(x.espera || 0).toFixed(1) })) }; })));
 ok(na.teleporte === 0 && na.dentroBloco === 0, `à noite também sem teleporte nem bloco (${na.teleporte}/${na.dentroBloco})`);
 ok(casa.filter(Boolean).length >= Math.ceil(casa.length / 2), `à noite os moradores entram em casa (${casa.filter(Boolean).length} de ${casa.length})`);
 await a.evaluate(() => { const { jog, mundo } = window.__jogo; const v = mundo.vilas.regiao(0, 0); Object.assign(jog.pos, { x: v.x + 12.5, y: v.y + 9, z: v.z + 12.5 }); jog.yaw = Math.PI * 0.75; jog.pitch = -0.35; });
