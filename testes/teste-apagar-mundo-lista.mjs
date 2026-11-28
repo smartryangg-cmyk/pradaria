@@ -37,7 +37,7 @@ for (const [nome, disp] of APARELHOS) {
   await p.waitForSelector('#m-mundos:not([hidden]) .bt-apagar-mundo');
   conferir(await p.locator('.linha-mundo').count() === 2, nome + ': dois mundos na lista');
   // lixeira fica logo ao lado do lápis, mesma altura, dentro da tela
-  const [lapis, lixo, cartao] = await Promise.all([p.locator('.linha-mundo').first().locator('.bt-editar:not(.bt-apagar-mundo)').boundingBox(), p.locator('.linha-mundo').first().locator('.bt-apagar-mundo').boundingBox(), p.locator('.linha-mundo').first().locator('.mundo').boundingBox()]);
+  const [lapis, lixo, cartao] = await Promise.all([p.locator('.linha-mundo').first().locator('.bt-editar').boundingBox(), p.locator('.linha-mundo').first().locator('.bt-apagar-mundo').boundingBox(), p.locator('.linha-mundo').first().locator('.mundo').boundingBox()]);
   const vw = p.viewportSize().width;
   conferir(lixo.x > lapis.x && lixo.x - (lapis.x + lapis.width) < 12 && Math.abs(lixo.y - lapis.y) < 2, nome + ': lixeira logo à direita do lápis');
   conferir(lixo.x + lixo.width <= vw && cartao.width > 140, nome + ': cabe na tela e o nome do mundo continua com espaço (' + Math.round(cartao.width) + 'px)');

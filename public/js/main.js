@@ -2755,7 +2755,7 @@ async function abrirMundos() {
       ed.addEventListener('click', () => { som.iniciar(); som.clique(); abrirEditarMundo({ mundo: m, opcoes: m.opcoes, som: () => som.clique(), aoSalvar: () => abrirMundos(), aoApagar: () => abrirMundos() }); });
       // lixeira ao lado do lápis: apagar sem precisar abrir a edição (pergunta antes)
       const ap = document.createElement('button');
-      ap.type = 'button'; ap.className = 'bt-editar bt-apagar-mundo'; ap.innerHTML = icone('lixeira', 'ic-svg');
+      ap.type = 'button'; ap.className = 'bt-apagar-mundo'; ap.innerHTML = icone('lixeira', 'ic-svg');
       ap.setAttribute('aria-label', 'Apagar ' + m.nome); ap.title = 'Apagar o mundo';
       ap.addEventListener('click', async () => {
         som.iniciar(); som.clique();
