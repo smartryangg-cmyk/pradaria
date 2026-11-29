@@ -275,7 +275,7 @@ if (PARTES.includes('online')) {
   // um gelo "do mundo" no nível do mar (onde o rio e o oceano gelados têm gelo), num lugar ainda sem edição na sala:
   // a Ana quebra com a mão, a sala não dá nada e põe água no lugar
   const cg = { x: c.x, y: NIVEL_MAR - 1, z: c.z + 1 };
-  const porGelo = (c) => { const m = window.__jogo.mundo; for (let dx = 0; dx <= 2; dx++) { m.definir(c.x + dx, c.y, c.z, 3); for (let dy = 1; dy <= 8; dy++) m.definir(c.x + dx, c.y + dy, c.z, 0); } m.definir(c.x + 2, c.y + 1, c.z, 138); }; // limpa bem para cima: no nível do mar pode ter cascalho ou areia que cai
+  const porGelo = (c) => { const m = window.__jogo.mundo; for (let dx = 0; dx <= 2; dx++) { m.definir(c.x + dx, c.y, c.z, 3); for (let y = c.y + 1; y <= 120; y++) m.definir(c.x + dx, y, c.z, 0); } m.definir(c.x + 2, c.y + 1, c.z, 138); }; // limpa até o céu: no nível do mar, embaixo de morro, areia ou cascalho de cima caía no lugar do gelo
   await J(a, porGelo, cg);
   await J(bt, porGelo, cg);
   const ca = await J(a, (c) => { const j = window.__jogo.jog; j.voando = true; j.pos.x = c.x + 0.5; j.pos.y = c.y + 1.05; j.pos.z = c.z + 0.5; j.yaw = -Math.PI / 2; return c; }, cg);
