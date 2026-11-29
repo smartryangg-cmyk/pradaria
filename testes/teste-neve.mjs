@@ -8,6 +8,7 @@ import { createRequire } from 'module'; const { chromium, devices } = createRequ
 import { BLOCOS, INVENTARIO, ITENS } from '../public/js/blocos.js';
 import { tempoQuebrar } from '../public/js/quebra-regras.js';
 import { oQueCai, geloViraAgua, receitasDoMundo, guardavel } from '../public/js/receitas.js';
+import { NIVEL_MAR } from '../public/js/gerador.js';
 import { normalizarOpcoes, PADRAO_NOVO } from '../public/js/opcoes-mundo.js';
 import { aplicar, opcoesEcon, estadoNovo, normalizar } from '../public/js/economia.js';
 const URL = process.env.URL || 'http://localhost:8765', ONLINE = process.env.ONLINE || 'http://localhost:8788', SAIDA = process.env.SAIDA || '/tmp';
@@ -61,9 +62,12 @@ async function chao(p) {
   return J(p, () => {
     const J_ = window.__jogo, j = J_.jog, m = J_.mundo; const x = Math.floor(j.pos.x), z = Math.floor(j.pos.z);
     let y = 120; while (y > 1 && !m.bloco(x, y, z)) y--;
-    for (let dx = -1; dx <= 3; dx++) for (let dy = 1; dy <= 3; dy++) for (let dz = -1; dz <= 1; dz++) if (m.bloco(x + dx, y + dy, z + dz)) m.definir(x + dx, y + dy, z + dz, 0);
+    // limpa até 8 acima: pedrisco, areia e cascalho de cima caíam no buraco e tapavam a mira (ou o lugar do gelo)
+    for (let dx = -1; dx <= 3; dx++) for (let dy = 1; dy <= 8; dy++) for (let dz = -1; dz <= 1; dz++) if (m.bloco(x + dx, y + dy, z + dz)) m.definir(x + dx, y + dy, z + dz, 0);
     for (let dx = 0; dx <= 3; dx++) for (let dy = -2; dy <= 0; dy++) if (m.bloco(x + dx, y + dy, z) !== 3) m.definir(x + dx, y + dy, z, 3); // chão de pedra até o alvo (o terreno podia ter buraco ou água bem ali)
     j.voando = false; j.pos.x = x + 0.5; j.pos.z = z + 0.5; j.pos.y = y + 1.05; j.vel.x = j.vel.y = j.vel.z = 0; j.yaw = -Math.PI / 2;
+    // morador da vila ou bicho parado na frente: o toque conversa com ele (ou bate) em vez de quebrar. Manda para longe.
+    for (const q of [...(J_.aldeoes ? J_.aldeoes.lista : []), ...(J_.bichos ? J_.bichos.lista : [])]) if (q && Math.hypot(q.x - x - 2, q.z - z) < 6) { q.x += 30; q.z += 30; }
     return { x, y, z };
   });
 }
@@ -115,7 +119,10 @@ async function receita(p, toque, id) {
   await esperar(p, 300);
   if (toque) await p.tap('#inv-saida'); else await p.click('#inv-saida');
   await esperar(p, 400);
-  await p.keyboard.press('Escape').catch(() => {}); await J(p, () => { const x = document.querySelector('#inventario [data-fechar]'); if (x) x.click(); }); await esperar(p, 400);
+  // fecha pelo botão Fechar e espera fechar de verdade (com a mochila aberta o jogo fica parado e nada quebra)
+  if (toque) await p.tap('#inventario [data-fechar]'); else await p.click('#inventario [data-fechar]');
+  await p.waitForFunction(() => document.querySelector('#inventario').hidden && !window.__jogo.pausado, null, { timeout: 5000 }).catch(() => {});
+  await esperar(p, 300);
 }
 // bloco b na frente (x+2, y+1, z) e quebra segurando com a ferramenta `mao`; devolve os segundos (tenta mirar 2 vezes)
 let ultimoC = null;
@@ -124,6 +131,7 @@ async function quebrarCom(p, b, mao) {
   await J(p, ([c, b, mao]) => { const J_ = window.__jogo; J_.mundo.definir(c.x + 2, c.y + 1, c.z, b); J_.barra[0] = mao; J_.slot = 0; }, [c, b, mao]); await esperar(p, 600);
   let s = await quebrarSegurando(p, c);
   if (s === null) { await esperar(p, 500); s = await quebrarSegurando(p, c); }
+  if (s === null) console.log('  (diagnóstico) não quebrou:', JSON.stringify(await J(p, (c) => { const J_ = window.__jogo, j = J_.jog; return { bloco: J_.mundo.bloco(c.x + 2, c.y + 1, c.z), pausado: J_.pausado, janelas: [...document.querySelectorAll('.janela')].filter((e) => !e.hidden).map((e) => e.id), pos: [j.pos.x, j.pos.y, j.pos.z].map((v) => +v.toFixed(2)), alvo: [c.x + 2, c.y + 1, c.z], mao: J_.barra[J_.slot], perto: [...(J_.bichos && J_.bichos.lista ? J_.bichos.lista : []), ...(J_.aldeoes && J_.aldeoes.lista ? J_.aldeoes.lista : [])].filter((q) => q && q.x !== undefined && Math.hypot(q.x - c.x - 2, q.z - c.z) < 3).map((q) => [q.tipo || q.nome || '?', +q.x.toFixed(1), +(q.y || 0).toFixed(1), +q.z.toFixed(1)]) }; }, c)));
   await recolher(p);
   return s;
 }
@@ -258,10 +266,16 @@ if (PARTES.includes('online')) {
   await esperar(a, 1500); // a sala pode ainda voltar atrás (mandar a mochila de novo): confere depois
   const terra = await qtd(a, 2), grama = await qtd(a, 137);
   ok(terra === 1 && !grama, `online: a sala deu 1 terra para a Ana (e não a grama com neve)` + (terra === 1 && !grama ? '' : ` (terra ${terra}, grama ${grama}, no chão: ${JSON.stringify(await J(a, () => window.__jogo.drops.lista().map((d) => [d.id, d.n, +d.x.toFixed(1), +d.y.toFixed(1), +d.z.toFixed(1)])))}, Ana em ${JSON.stringify(await J(a, () => { const p = window.__jogo.jog.pos; return [+p.x.toFixed(1), +p.y.toFixed(1), +p.z.toFixed(1)]; }))})`));
-  // um gelo "do mundo" num lugar ainda sem edição na sala (o da grama já é ar para ela): a Ana quebra com a mão,
-  // a sala não dá nada e põe água no lugar
-  const cg = { x: c.x, y: c.y, z: c.z + 1 };
-  const porGelo = (c) => { const m = window.__jogo.mundo; for (let dx = 0; dx <= 2; dx++) { m.definir(c.x + dx, c.y, c.z, 3); m.definir(c.x + dx, c.y + 1, c.z, 0); m.definir(c.x + dx, c.y + 2, c.z, 0); } m.definir(c.x + 2, c.y + 1, c.z, 138); };
+  // aparelho modificado: diz "quebrei gelo do mundo" no ar, longe do nível do mar (lá o mundo original nunca tem
+  // gelo). A sala não pode pôr água de graça ali.
+  const falso = { x: c.x + 1, y: c.y + 3 === NIVEL_MAR ? c.y + 4 : c.y + 3, z: c.z - 1 };
+  await J(a, (f) => window.__jogo.sala.enviar({ t: 'bloco', x: f.x, y: f.y, z: f.z, b: 0, de: 138, j: 1, mao: 0 }), falso);
+  const aguaFalsa = await ate(bt, (f) => window.__jogo.mundo.bloco(f.x, f.y, f.z) === 5, falso, 4000);
+  ok(!aguaFalsa, `online: gelo inventado no ar (altura ${falso.y}) não vira água na sala`);
+  // um gelo "do mundo" no nível do mar (onde o rio e o oceano gelados têm gelo), num lugar ainda sem edição na sala:
+  // a Ana quebra com a mão, a sala não dá nada e põe água no lugar
+  const cg = { x: c.x, y: NIVEL_MAR - 1, z: c.z + 1 };
+  const porGelo = (c) => { const m = window.__jogo.mundo; for (let dx = 0; dx <= 2; dx++) { m.definir(c.x + dx, c.y, c.z, 3); for (let dy = 1; dy <= 8; dy++) m.definir(c.x + dx, c.y + dy, c.z, 0); } m.definir(c.x + 2, c.y + 1, c.z, 138); }; // limpa bem para cima: no nível do mar pode ter cascalho ou areia que cai
   await J(a, porGelo, cg);
   await J(bt, porGelo, cg);
   const ca = await J(a, (c) => { const j = window.__jogo.jog; j.voando = true; j.pos.x = c.x + 0.5; j.pos.y = c.y + 1.05; j.pos.z = c.z + 0.5; j.yaw = -Math.PI / 2; return c; }, cg);

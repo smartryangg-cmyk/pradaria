@@ -8,7 +8,7 @@ import { opcoesEcon, econLigada, normalizar, aplicar, dar, liberado, temMochila,
 import { lugarVazio, gastoDe, oQueCai, MAIOR_ITEM, geloViraAgua } from '../../public/js/receitas.js';
 import { normalizarForno, avancar, conteudo, fornoPublico } from '../../public/js/fornalha-regras.js';
 import { BAU, normalizarBau, conteudoBau, vazioBau } from '../../public/js/bau-regras.js';
-import { MINERIOS, minerioPossivel } from '../../public/js/gerador.js';
+import { MINERIOS, minerioPossivel, NIVEL_MAR, G as BLOCOS_GERADOR } from '../../public/js/gerador.js';
 import { contarEstantes } from '../../public/js/encantos-regras.js';
 import {
   PORTAL, PEDRA_BRASA, LUZITA, MINERIO_BRASA, AREIA_CINZA, acharVao, molduraNova, paraBrasa, paraCima, naBrasa, minerioBrasaPossivel,
@@ -1292,6 +1292,9 @@ export class Sala extends DurableObject {
       if (!(this.info && this.info.classico) || !naBrasa(z)) return false;
       return de !== MINERIO_BRASA || minerioBrasaPossivel(this.info.semente, x, y, z, de);
     }
+    // gelo do mundo original só existe na superfície do rio e do oceano gelados (gerador.js): sem isso, um aparelho
+    // modificado dizia "quebrei gelo" no ar e ganhava água parada de graça (gelo quebrado vira água)
+    if (de === BLOCOS_GERADOR.GELO) return y === NIVEL_MAR;
     if (!MINERIOS.has(de)) return true;
     return !!(this.info && this.info.classico) && minerioPossivel(this.info.semente, ALTURA_MAX + 1, x, y, z, de, (this.veios ??= new Map()));
   }
