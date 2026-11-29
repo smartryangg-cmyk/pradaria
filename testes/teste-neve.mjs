@@ -136,16 +136,27 @@ async function deslizou(p, toque, chao) {
     const cdp = await p.context().newCDPSession(p), vp = p.viewportSize(), x0 = vp.width * 0.18, y0 = vp.height * 0.7;
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: y0, id: 1 }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0, y: y0 - 60, id: 1 }] });
-    await esperar(p, 900);
+    await embalou(p);
     const z1 = await J(p, () => window.__jogo.jog.pos.z);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await esperar(p, 1500);
-    return { solto: z1 - await J(p, () => window.__jogo.jog.pos.z), gelo: await J(p, () => window.__jogo.jog.noGelo) };
+    return { solto: z1 - await parou(p), gelo: await J(p, () => window.__jogo.jog.noGelo) };
   }
-  await p.keyboard.down('KeyW'); await esperar(p, 900);
+  await p.keyboard.down('KeyW'); await embalou(p);
   const z1 = await J(p, () => window.__jogo.jog.pos.z);
-  await p.keyboard.up('KeyW'); await esperar(p, 1500);
-  return { solto: z1 - await J(p, () => window.__jogo.jog.pos.z), gelo: await J(p, () => window.__jogo.jog.noGelo) };
+  await p.keyboard.up('KeyW');
+  return { solto: z1 - await parou(p), gelo: await J(p, () => window.__jogo.jog.noGelo) };
+}
+// Medir pelo jogo, não pelo relógio: numa máquina carregada o quadro passa de 0,1 s e o jogo anda mais devagar que o
+// relógio (o passo é limitado a 0,1 s). Segura até pegar quase toda a velocidade (no gelo demora) e, depois de soltar,
+// espera parar de vez.
+async function embalou(p) {
+  await esperar(p, 300);
+  await ate(p, () => Math.hypot(window.__jogo.jog.vel.x, window.__jogo.jog.vel.z) > 3.6, null, 8000);
+}
+async function parou(p) {
+  await esperar(p, 300);
+  await ate(p, () => Math.hypot(window.__jogo.jog.vel.x, window.__jogo.jog.vel.z) < 0.05, null, 12000);
+  return J(p, () => window.__jogo.jog.pos.z);
 }
 
 async function local(nome, toque, ctx) {
@@ -230,13 +241,15 @@ if (PARTES.includes('online')) {
   let visto = 137;
   for (let i = 0; i < 20 && visto !== 0; i++) { await esperar(bt, 500); visto = await J(bt, (c) => window.__jogo.mundo.bloco(c.x + 2, c.y + 1, c.z), c); }
   ok(visto === 0, 'online: a grama com neve sumiu para o Beto');
-  await ate(a, () => window.__jogo.drops.lista().some((d) => d.id === 2), null, 6000);
-  for (let k = 0; k < 8 && (await J(a, () => window.__jogo.drops.lista().some((d) => d.id === 2))); k++) {
+  // a terra cai (a sala manda) e a Ana passa por cima até a sala confirmar que foi para a mochila dela
+  await ate(a, () => window.__jogo.drops.lista().some((d) => d.id === 2), null, 15000);
+  for (let k = 0; k < 20 && (await qtd(a, 2)) !== 1; k++) {
     await J(a, () => { const d = window.__jogo.drops.lista().find((q) => q.id === 2); if (!d) return; const j = window.__jogo.jog; j.voando = true; j.pos.x = d.x; j.pos.y = d.y; j.pos.z = d.z; j.vel.x = j.vel.y = j.vel.z = 0; });
-    await esperar(a, 700);
+    await ate(a, () => window.__jogo.mercado.qtd(2) === 1, null, 1500);
   }
-  await esperar(a, 800);
-  ok(await qtd(a, 2) === 1 && !await qtd(a, 137), `online: a sala deu 1 terra para a Ana (e não a grama com neve)`);
+  await esperar(a, 1500); // a sala pode ainda voltar atrás (mandar a mochila de novo): confere depois
+  const terra = await qtd(a, 2), grama = await qtd(a, 137);
+  ok(terra === 1 && !grama, `online: a sala deu 1 terra para a Ana (e não a grama com neve)` + (terra === 1 && !grama ? '' : ` (terra ${terra}, grama ${grama}, no chão: ${JSON.stringify(await J(a, () => window.__jogo.drops.lista().map((d) => [d.id, d.n, +d.x.toFixed(1), +d.y.toFixed(1), +d.z.toFixed(1)])))}, Ana em ${JSON.stringify(await J(a, () => { const p = window.__jogo.jog.pos; return [+p.x.toFixed(1), +p.y.toFixed(1), +p.z.toFixed(1)]; }))})`));
   // um gelo "do mundo": a Ana quebra com a mão e a sala não dá nada
   await J(a, (c) => { window.__jogo.mundo.definir(c.x + 2, c.y + 1, c.z, 138); }, c);
   await J(bt, (c) => { window.__jogo.mundo.definir(c.x + 2, c.y + 1, c.z, 138); }, c);
@@ -245,7 +258,8 @@ if (PARTES.includes('online')) {
   let s2 = await quebrarSegurando(a, ca);
   if (s2 === null) { await esperar(a, 500); s2 = await quebrarSegurando(a, ca); }
   await esperar(a, 2500);
-  ok(s2 !== null && !await J(a, () => window.__jogo.drops.lista().some((d) => d.id === 138)) && !await qtd(a, 138), `online: gelo quebrado (${s2 && s2.toFixed(2)} s) não deu nada`);
+  const diagGelo = s2 !== null ? '' : ' ' + JSON.stringify(await J(a, (c) => { const J_ = window.__jogo, j = J_.jog; return { bloco: J_.mundo.bloco(c.x + 2, c.y + 1, c.z), alvo: [c.x + 2, c.y + 1, c.z], ana: [j.pos.x, j.pos.y, j.pos.z].map((v) => +v.toFixed(2)), yaw: +j.yaw.toFixed(2), pitch: +j.pitch.toFixed(2), voando: j.voando, mao: J_.barra[J_.slot], sala: !!(J_.sala && J_.sala.aberta !== false) }; }, ca)) + ' Beto vê ' + await J(bt, (c) => window.__jogo.mundo.bloco(c.x + 2, c.y + 1, c.z), c);
+  ok(s2 !== null && !await J(a, () => window.__jogo.drops.lista().some((d) => d.id === 138)) && !await qtd(a, 138), `online: gelo quebrado (${s2 && s2.toFixed(2)} s) não deu nada` + diagGelo);
   await a.screenshot({ path: SAIDA + '/neve-online-ana.png' });
   await a.context().close(); await bt.context().close();
 }
