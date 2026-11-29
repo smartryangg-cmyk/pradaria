@@ -10,6 +10,7 @@
 //     `regras.liberada = (receita, opcoes) => true` por uma função sua
 import { DURA_ARMADURA, parteDe } from './armadura-regras.js';
 import { BASE, usosDe, mascaraDe, duraDe, limparMascara } from './encantos-regras.js';
+import { naBrasa } from './brasa-regras.js';
 
 // ids (iguais aos de blocos.js)
 export const IDS = {
@@ -48,6 +49,11 @@ const I = IDS;
 export const VIDROS_CORES = [35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 248, 249, 250, 251];
 export const LAS_CORES = [14, 15, 16, 17, 18, 19, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241];
 const VIDROS = new Set(VIDROS_CORES);
+// gelo quebrado no coletar e criar vira água parada (como no clássico), se embaixo não for vazio e fora do
+// Mundo de Brasa (lá a água seca). abaixo = o bloco de baixo, ou undefined quando não se sabe (mundo original)
+export function geloViraAgua(de, z, abaixo) {
+  return (de | 0) === I.GELO && !naBrasa(z) && abaixo !== 0;
+}
 export const ULTIMO_ITEM = 1014; // 1010 isqueiro (fogo-regras.js); 1011 açúcar, 1012 bolo (cana-regras.js); 1013 fatia de melancia; 1014 bola de neve
 export const PRIMEIRO_CLASSICO = 1100, ULTIMO_CLASSICO = 1133; // itens do jogo clássico (minérios, fornalha, monstros, espadas, armadura, encantar, Brasa)
 export const MAIOR_ITEM = ULTIMO_CLASSICO;

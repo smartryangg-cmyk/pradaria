@@ -6,7 +6,7 @@ import { FOLHAGEM } from './blocos.js';
 import { CANA, cabeCana } from './cana-regras.js';
 import { BOLO_ITEM, BOLO_B, ehBolo, depoisDaFatia } from './bolo-regras.js';
 import { criarAtlas, iconeBloco, INVENTARIO, INVENTARIO_MAQUINAS, INVENTARIO_FORMAS, B, E, AR, BLOCOS, SOLIDO, AGUA, PRECISA_CHAO, ITEM, ehItem, nomeDe, FORNALHA, BLOCOS_EXTRAS, MESA_ENCANTAR } from './blocos.js';
-import { toquesCom, receitasDoMundo, GRUPOS, podeCriar, faltaBancada, gastoDe, receitaDaGrade, arrumar, cabeNaGrade, pilhaDe, cabe, nivelFalta, NOME_NIVEL, baseDe, DURA } from './receitas.js';
+import { toquesCom, receitasDoMundo, GRUPOS, podeCriar, faltaBancada, gastoDe, receitaDaGrade, arrumar, cabeNaGrade, pilhaDe, cabe, nivelFalta, NOME_NIVEL, baseDe, DURA, geloViraAgua } from './receitas.js';
 import { Inventario, MAO2, ARMA } from './inventario.js';
 import { reduzir, defesa, parteDe, PROTEGE, NOME_PARTE } from './armadura-regras.js';
 import { nivelEnc, bonusAfiada, fatorProtecao, usosDe, duraDe, listaEnc, nomeEnc, encantado, ofertas, contarEstantes, tipoEnc, PEDRA_AZUL } from './encantos-regras.js';
@@ -2367,6 +2367,11 @@ function iniciarMundo({ semente, edicoes = [], pos = null, yaw = 0, opcoes = nul
     if (de === FORNALHA && b !== FORNALHA) fornalhaSumiu(x, y, z);
     if (de === BAU && b !== BAU) bauSumiu(x, y, z);
     if (de === 220 && b !== 220) portal.conferirMoldura(x, y, z); // obsidiana da moldura saiu: o portal apaga
+    // coletar e criar: gelo quebrado vira água parada (receitas.js). Online a sala faz o mesmo e manda para todos.
+    if (porJogador && !b && sobrev() && geloViraAgua(de, z, mundo.bloco(x, y - 1, z))) {
+      const m = mundo;
+      setTimeout(() => { if (mundo === m && !m.bloco(x, y, z)) { m.definir(x, y, z, 5, true); edicoesPendentes = true; if (fisica) fisica.mudou(x, y, z, 5); } }, 0);
+    }
   };
   mundo.energia.aoEvento = eventoEnergia;
   minhaPlaca = null;

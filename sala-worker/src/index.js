@@ -5,7 +5,7 @@ export { Partida } from './partida.js';
 export { Pontos } from './pontos.js';
 import { ARMAS, danoMaximo, VOLTA_ITEM } from '../../public/js/armas-dados.js';
 import { opcoesEcon, econLigada, normalizar, aplicar, dar, liberado, temMochila, temVeiculo, estadoDaGaragem } from '../../public/js/economia.js';
-import { lugarVazio, gastoDe, oQueCai, MAIOR_ITEM } from '../../public/js/receitas.js';
+import { lugarVazio, gastoDe, oQueCai, MAIOR_ITEM, geloViraAgua } from '../../public/js/receitas.js';
 import { normalizarForno, avancar, conteudo, fornoPublico } from '../../public/js/fornalha-regras.js';
 import { BAU, normalizarBau, conteudoBau, vazioBau } from '../../public/js/bau-regras.js';
 import { MINERIOS, minerioPossivel } from '../../public/js/gerador.js';
@@ -658,11 +658,17 @@ export class Sala extends DurableObject {
       }
       const eraForno = ed.get(k) === FORNALHA && b !== FORNALHA;
       const eraBau = ed.get(k) === BAU && b !== BAU;
-      ed.set(k, b);
-      await this.ctx.storage.put('b:' + k, b);
+      // coletar e criar: gelo quebrado com as mãos vira água parada (receitas.js geloViraAgua); quem quebrou
+      // também recebe, para o aparelho dele ficar igual à sala
+      const kAbaixo0 = x + ',' + (y - 1) + ',' + z;
+      const virouAgua = !!(econ && op.sobrevivencia && m.j && b === 0 && geloViraAgua(de, z, ed.has(kAbaixo0) ? ed.get(kAbaixo0) | 0 : undefined));
+      const bFica = virouAgua ? 5 : b;
+      ed.set(k, bFica);
+      await this.ctx.storage.put('b:' + k, bFica);
       if (b === 76 || b === 77 || b === CANA || MUDAS.has(b)) { (this.estagioEm ??= new Map()).set(k, Date.now()); if (this.estagioEm.size > 5000) this.estagioEm.clear(); }
       // j: foi a mão de alguém (os outros ouvem o som de quebrar/colocar; água escorrendo fica quieta)
       this.enviarTodos(m.j ? { t: 'bloco', x, y, z, b, j: 1 } : b === FOGO && this.fogoBom && this.fogoBom.has(k) ? { t: 'bloco', x, y, z, b, bom: this.fogoBom.get(k) } : { t: 'bloco', x, y, z, b }, ws);
+      if (virouAgua) this.enviarTodos({ t: 'bloco', x, y, z, b: 5 }); // depois do som de quebrar: aí vira água
       // "c:x,y,z" = ali está um bloco feito com coisa comprada (quebrar devolve marcado, para ninguém lucrar
       // colocando e quebrando, nem passando para um amigo quebrar). Mudou o bloco, a marca sai.
       const comprado = !natural && !!(await this.ctx.storage.get('c:' + k));
