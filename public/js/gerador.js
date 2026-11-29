@@ -44,7 +44,7 @@ function curva(c) {
   return CURVA[CURVA.length - 1][1];
 }
 
-const NIVEL_MAR = 40;
+export const NIVEL_MAR = 40; // o gelo do mundo original só nasce aqui (rio e oceano gelados); a sala confere
 
 // minérios e bolsões, em "veios" que andam ao acaso (determinísticos por pedaço). O caminho dos veios não depende
 // do terreno (o terreno só decide se ali era pedra), então a sala refaz só isto, sem gerar o pedaço inteiro.
