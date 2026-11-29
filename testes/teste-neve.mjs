@@ -1,13 +1,13 @@
 // Neve, gelo e arenito como no clássico (o mundo base tem os três: montanha, taiga, mar gelado, praia e deserto).
 // Grama com neve dá terra; bloco de neve só dá algo com pá (4 bolas de neve, e 4 bolas fazem o bloco); gelo quebrado
-// não dá nada; arenito só cai com picareta e sai de 4 areias; no gelo o jogador escorrega.
+// não dá nada e vira água (fora do Mundo de Brasa e com algo embaixo); arenito só cai com picareta e sai de 4 areias; no gelo o jogador escorrega.
 // Regras no node, tablet (toques) e PC (mouse e teclado) sem internet, e online (2 jogadores, a sala confere).
 // Uso: (cd public && python3 -m http.server 8765), `npm run dev:sala` e `npm run dev` (8788), e
 //   node testes/teste-neve.mjs        (PARTES=regras,tablet,pc,online)
 import { createRequire } from 'module'; const { chromium, devices } = createRequire(import.meta.url)('playwright');
 import { BLOCOS, INVENTARIO, ITENS } from '../public/js/blocos.js';
 import { tempoQuebrar } from '../public/js/quebra-regras.js';
-import { oQueCai, receitasDoMundo, guardavel } from '../public/js/receitas.js';
+import { oQueCai, geloViraAgua, receitasDoMundo, guardavel } from '../public/js/receitas.js';
 import { normalizarOpcoes, PADRAO_NOVO } from '../public/js/opcoes-mundo.js';
 import { aplicar, opcoesEcon, estadoNovo, normalizar } from '../public/js/economia.js';
 const URL = process.env.URL || 'http://localhost:8765', ONLINE = process.env.ONLINE || 'http://localhost:8788', SAIDA = process.env.SAIDA || '/tmp';
@@ -25,6 +25,8 @@ if (PARTES.includes('regras')) {
   ok(cai(GRAMA_NEVE, 0) === JSON.stringify([[TERRA, 1]]), 'grama com neve dá terra (como a grama)');
   ok(cai(BLOCO_NEVE, 0) === '[]' && cai(BLOCO_NEVE, PA) === JSON.stringify([[BOLA, 4]]), 'bloco de neve: com a mão nada; com pá 4 bolas de neve');
   ok(cai(GELO, 0) === '[]' && cai(GELO, PICARETA) === '[]', 'gelo quebrado não dá nada');
+  ok(geloViraAgua(GELO, 0, 3) && geloViraAgua(GELO, 0, undefined) && !geloViraAgua(GELO, 0, 0) && !geloViraAgua(GELO, 40000, 3) && !geloViraAgua(3, 0, 3),
+    'gelo quebrado vira água (não com vazio embaixo, nem no Mundo de Brasa)');
   ok(cai(ARENITO, 0) === '[]' && cai(ARENITO, PICARETA) === JSON.stringify([[ARENITO, 1]]) && cai(ENTALHADO, PICARETA) === JSON.stringify([[ENTALHADO, 1]]), 'arenito: com a mão nada; com picareta volta');
   const t = (b, m) => tempoQuebrar(b, m, BLOCOS[b]);
   ok(Math.abs(t(GRAMA_NEVE, 0) - t(1, 0)) < 1e-9 && t(GRAMA_NEVE, PA) < t(GRAMA_NEVE, 0), `grama com neve quebra como a grama (mão ${t(GRAMA_NEVE, 0).toFixed(2)} s, pá ${t(GRAMA_NEVE, PA).toFixed(2)} s)`);
@@ -86,7 +88,8 @@ async function quebrarSegurando(p, c, alto = 1.5) {
     while (performance.now() - t0 < 30000) {
       const cam = J_.camera; J_.jog.pitch = -Math.atan2(cam.position.y - (c.y + alto), (c.x + 2.5) - cam.position.x);
       J_.quebrar(null); await new Promise((r) => setTimeout(r, 50));
-      if (!J_.mundo.bloco(c.x + 2, c.y + 1, c.z)) return (performance.now() - t0) / 1000;
+      const v = J_.mundo.bloco(c.x + 2, c.y + 1, c.z);
+      if (!v || v === 5) return (performance.now() - t0) / 1000; // gelo vira água
     }
     return null;
   }, [c, alto]);
@@ -115,8 +118,9 @@ async function receita(p, toque, id) {
   await p.keyboard.press('Escape').catch(() => {}); await J(p, () => { const x = document.querySelector('#inventario [data-fechar]'); if (x) x.click(); }); await esperar(p, 400);
 }
 // bloco b na frente (x+2, y+1, z) e quebra segurando com a ferramenta `mao`; devolve os segundos (tenta mirar 2 vezes)
+let ultimoC = null;
 async function quebrarCom(p, b, mao) {
-  const c = await chao(p);
+  const c = ultimoC = await chao(p);
   await J(p, ([c, b, mao]) => { const J_ = window.__jogo; J_.mundo.definir(c.x + 2, c.y + 1, c.z, b); J_.barra[0] = mao; J_.slot = 0; }, [c, b, mao]); await esperar(p, 600);
   let s = await quebrarSegurando(p, c);
   if (s === null) { await esperar(p, 500); s = await quebrarSegurando(p, c); }
@@ -181,6 +185,10 @@ async function local(nome, toque, ctx) {
   if (!toque) {
     const s4 = await quebrarCom(p, GELO, PICARETA);
     ok(s4 !== null && !await qtd(p, GELO), `${nome}: o gelo quebrou (${s4 && s4.toFixed(2)} s) e não deu nada`);
+    const agua = await J(p, (c) => window.__jogo.mundo.bloco(c.x + 2, c.y + 1, c.z), ultimoC);
+    ok(agua === 5, `${nome}: no lugar do gelo ficou água (bloco ${agua})`);
+    await J(p, (c) => { const m = window.__jogo.mundo; for (let dx = -1; dx <= 5; dx++) for (let dz = -3; dz <= 3; dz++) m.definir(c.x + dx, c.y + 1, c.z + dz, 0); }, ultimoC); // tira a água para os próximos
+    await esperar(p, 800);
     const s5 = await quebrarCom(p, ARENITO, 0);
     ok(s5 !== null && s5 > 3 && await qtd(p, ARENITO) === 2, `${nome}: arenito com a mão levou ${s5 && s5.toFixed(1)} s e não deu nada`);
   }
@@ -250,16 +258,22 @@ if (PARTES.includes('online')) {
   await esperar(a, 1500); // a sala pode ainda voltar atrás (mandar a mochila de novo): confere depois
   const terra = await qtd(a, 2), grama = await qtd(a, 137);
   ok(terra === 1 && !grama, `online: a sala deu 1 terra para a Ana (e não a grama com neve)` + (terra === 1 && !grama ? '' : ` (terra ${terra}, grama ${grama}, no chão: ${JSON.stringify(await J(a, () => window.__jogo.drops.lista().map((d) => [d.id, d.n, +d.x.toFixed(1), +d.y.toFixed(1), +d.z.toFixed(1)])))}, Ana em ${JSON.stringify(await J(a, () => { const p = window.__jogo.jog.pos; return [+p.x.toFixed(1), +p.y.toFixed(1), +p.z.toFixed(1)]; }))})`));
-  // um gelo "do mundo": a Ana quebra com a mão e a sala não dá nada
-  await J(a, (c) => { window.__jogo.mundo.definir(c.x + 2, c.y + 1, c.z, 138); }, c);
-  await J(bt, (c) => { window.__jogo.mundo.definir(c.x + 2, c.y + 1, c.z, 138); }, c);
-  const ca = await J(a, (c) => { const j = window.__jogo.jog; j.voando = false; j.pos.x = c.x + 0.5; j.pos.y = c.y + 1.05; j.pos.z = c.z + 0.5; j.yaw = -Math.PI / 2; return c; }, c);
+  // um gelo "do mundo" num lugar ainda sem edição na sala (o da grama já é ar para ela): a Ana quebra com a mão,
+  // a sala não dá nada e põe água no lugar
+  const cg = { x: c.x, y: c.y, z: c.z + 1 };
+  const porGelo = (c) => { const m = window.__jogo.mundo; for (let dx = 0; dx <= 2; dx++) { m.definir(c.x + dx, c.y, c.z, 3); m.definir(c.x + dx, c.y + 1, c.z, 0); m.definir(c.x + dx, c.y + 2, c.z, 0); } m.definir(c.x + 2, c.y + 1, c.z, 138); };
+  await J(a, porGelo, cg);
+  await J(bt, porGelo, cg);
+  const ca = await J(a, (c) => { const j = window.__jogo.jog; j.voando = true; j.pos.x = c.x + 0.5; j.pos.y = c.y + 1.05; j.pos.z = c.z + 0.5; j.yaw = -Math.PI / 2; return c; }, cg);
   await esperar(a, 800);
   let s2 = await quebrarSegurando(a, ca);
   if (s2 === null) { await esperar(a, 500); s2 = await quebrarSegurando(a, ca); }
   await esperar(a, 2500);
-  const diagGelo = s2 !== null ? '' : ' ' + JSON.stringify(await J(a, (c) => { const J_ = window.__jogo, j = J_.jog; return { bloco: J_.mundo.bloco(c.x + 2, c.y + 1, c.z), alvo: [c.x + 2, c.y + 1, c.z], ana: [j.pos.x, j.pos.y, j.pos.z].map((v) => +v.toFixed(2)), yaw: +j.yaw.toFixed(2), pitch: +j.pitch.toFixed(2), voando: j.voando, mao: J_.barra[J_.slot], sala: !!(J_.sala && J_.sala.aberta !== false) }; }, ca)) + ' Beto vê ' + await J(bt, (c) => window.__jogo.mundo.bloco(c.x + 2, c.y + 1, c.z), c);
+  const diagGelo = s2 !== null ? '' : ' ' + JSON.stringify(await J(a, (c) => { const J_ = window.__jogo, j = J_.jog; return { bloco: J_.mundo.bloco(c.x + 2, c.y + 1, c.z), alvo: [c.x + 2, c.y + 1, c.z], ana: [j.pos.x, j.pos.y, j.pos.z].map((v) => +v.toFixed(2)), yaw: +j.yaw.toFixed(2), pitch: +j.pitch.toFixed(2), voando: j.voando, mao: J_.barra[J_.slot], sala: !!(J_.sala && J_.sala.aberta !== false) }; }, ca)) + ' Beto vê ' + await J(bt, (c) => window.__jogo.mundo.bloco(c.x + 2, c.y + 1, c.z), cg);
   ok(s2 !== null && !await J(a, () => window.__jogo.drops.lista().some((d) => d.id === 138)) && !await qtd(a, 138), `online: gelo quebrado (${s2 && s2.toFixed(2)} s) não deu nada` + diagGelo);
+  const aguaBeto = await ate(bt, (c) => window.__jogo.mundo.bloco(c.x + 2, c.y + 1, c.z) === 5, cg, 8000);
+  const aguaAna = await J(a, (c) => window.__jogo.mundo.bloco(c.x + 2, c.y + 1, c.z), cg);
+  ok(aguaBeto && aguaAna === 5, `online: o gelo virou água para a Ana (${aguaAna}) e para o Beto (${await J(bt, (c) => window.__jogo.mundo.bloco(c.x + 2, c.y + 1, c.z), cg)})`);
   await a.screenshot({ path: SAIDA + '/neve-online-ana.png' });
   await a.context().close(); await bt.context().close();
 }
