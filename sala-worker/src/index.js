@@ -8,11 +8,11 @@ import { opcoesEcon, econLigada, normalizar, aplicar, dar, liberado, temMochila,
 import { lugarVazio, gastoDe, oQueCai, MAIOR_ITEM, geloViraAgua } from '../../public/js/receitas.js';
 import { normalizarForno, avancar, conteudo, fornoPublico } from '../../public/js/fornalha-regras.js';
 import { BAU, normalizarBau, conteudoBau, vazioBau } from '../../public/js/bau-regras.js';
-import { MINERIOS, minerioPossivel, NIVEL_MAR, G as BLOCOS_GERADOR } from '../../public/js/gerador.js';
+import { MINERIOS, minerioPossivel, NIVEL_MAR, NIVEL_LAVA_CAVERNA, G as BLOCOS_GERADOR } from '../../public/js/gerador.js';
 import { contarEstantes } from '../../public/js/encantos-regras.js';
 import {
   PORTAL, PEDRA_BRASA, LUZITA, MINERIO_BRASA, AREIA_CINZA, acharVao, molduraNova, paraBrasa, paraCima, naBrasa, minerioBrasaPossivel,
-  RAIO_BUSCA_BRASA, RAIO_BUSCA_CIMA,
+  RAIO_BUSCA_BRASA, RAIO_BUSCA_CIMA, NIVEL_LAVA_BRASA,
 } from '../../public/js/brasa-regras.js';
 const MESA_ENCANTAR = 194;
 const FORNALHA = 188;
@@ -21,7 +21,7 @@ import { normalizarOpcoes } from '../../public/js/opcoes-mundo.js';
 import { normalizarSkin } from '../../public/js/skin.js';
 import { filtrarChat, contarDigitos } from '../../public/js/chat-filtro.js';
 import { candidatoSeguro, sdpSemIp } from '../../public/js/voz-filtro.js';
-import { horaDe, MAX_TURNO } from '../../public/js/trabalho.js';
+import { horaDe, MAX_TURNO, temChave } from '../../public/js/trabalho.js';
 import { blocosDaObra, PLANTAS, ESTILOS_OBRA } from '../../public/js/casas.js';
 import { mudancaSemMao } from '../../public/js/blocos-rede.js';
 import { FOGO, ISQUEIRO, ALCANCE_FOGO, inflamavel } from '../../public/js/fogo-regras.js';
@@ -56,6 +56,15 @@ const ARMA_VEIC = { tanque: { raio: 4.2 }, jipeArmado: { alcance: 55 }, helicopt
 const VAGAS_GUERRA = { bt: 'tanque', bj: 'jipeArmado', bh: 'helicopteroGuerra', ft: 'tanque', dv1: 'viatura', dv2: 'viatura' };
 const MAX_CACA_MIN = 12, MAX_LA_MIN = 10; // bichos derrubados e lã tirada por conta, por minuto
 const ANDA_MAX = 40;
+// a mão alcança 6 blocos (main.js mirar) e o balde pega a água até 3 adiante; com folga para a câmera de fora e o atraso
+const ALCANCE_MAO = 12;
+// mudança sem a mão (física, fogo, água) acontece em volta de quem manda: mais longe que a visão não vale
+const ALCANCE_SEM_MAO = 200;
+// onde a pessoa está de verdade: a posição andada (dizer que pulou para longe não leva junto)
+const andou = (eu) => eu.pv || eu.p;
+// plano = só a distância no chão: a altura da posição andada é a que o aparelho diz (subir voando não é conferido),
+// então para os blocos só o chão vale (e quem sobe e já coloca não é barrado pelo aviso de posição atrasado)
+const longeDe = (eu, x, y, z, max, plano = false) => { const p = andou(eu); return !p || Math.hypot(x + 0.5 - p[0], plano ? 0 : y + 0.5 - p[1], z + 0.5 - p[2]) > max; };
 const ESTAGIO_MIN = 20000; // trigo: no mínimo 20 s em cada estágio (com água perto a média é 30 s) // blocos por segundo (veja pv no 'pos')
 const MAX_VEICULOS = 40; // por mundo
 const MAX_VEICULOS_POR_JOGADOR = 6;
@@ -521,6 +530,9 @@ export class Sala extends DurableObject {
     const a = Math.random() * Math.PI * 2;
     const destino = [fica.p[0] + Math.cos(a) * 1.5, fica.p[1] + 0.2, fica.p[2] + Math.sin(a) * 1.5];
     vaiWs.send(JSON.stringify({ t: 'tp-ir', p: arred(destino), nome: fica.nome }));
+    // teleporte aceito não é andar: a posição andada vai junto (senão o baú e os blocos de lá ficavam longe)
+    const vai = p.tipo === 'ir' ? de : eu;
+    vai.p = vai.pv = arred(destino); vai.pvEm = Date.now(); vaiWs.serializeAttachment(vai);
   }
 
   async webSocketMessage(ws, dados) {
@@ -572,6 +584,15 @@ export class Sala extends DurableObject {
       if (econ && op.sobrevivencia && m.j && b === 32) return;
       const ed = await this.carregarEdicoes();
       const k = x + ',' + y + ',' + z;
+      // recusou: o aparelho já tinha mudado o bloco; devolve o que está ali (e a mochila certa)
+      const desfazer = () => { ws.send(JSON.stringify({ t: 'bloco', x, y, z, b: ed.has(k) ? ed.get(k) | 0 : m.de | 0 })); if (econ) ws.send(JSON.stringify({ t: 'econ', s: econ })); };
+      // com a mão: só perto de onde a pessoa andou (um aparelho modificado quebrava a casa dos outros de qualquer lugar do mapa)
+      if (m.j && longeDe(eu, x, y, z, ALCANCE_MAO, true)) { desfazer(); return; }
+      // com a mão só se coloca no vazio (ar, água, planta): pôr "em cima" de um bloco trocava a construção dos outros
+      // e, dizendo que ali estava um bloco, colocava sem gastar da mochila (economia.js só cobra no vazio)
+      if (m.j && b > 0 && !lugarVazio(ed.has(k) ? ed.get(k) | 0 : m.de | 0)) { desfazer(); return; }
+      // sem a mão (física, fogo, água): só em volta de quem manda; e o "estava ali" de um lugar intocado tem que poder ser do mundo
+      if (!m.j && (longeDe(eu, x, y, z, ALCANCE_SEM_MAO, true) || (!ed.has(k) && !this.podeSerDoMundo(x, y, z, m.de | 0)))) return;
       // sem "j" (não foi a mão do jogador): só toques (porta, forno, alavanca...) e a física (areia caindo, folhas...)
       // no mundo de Guerra o forte inimigo (radar, canhões) é destruído pelos tiros: some bloco do mundo original
       // sem a mão do jogador. O que alguém construiu (já está nas edições) continua protegido.
@@ -651,7 +672,7 @@ export class Sala extends DurableObject {
         // coleta só perto do jogador e no máximo 40 itens por minuto (por conta: reconectar não zera)
         const min = Math.floor(Date.now() / 60000), c = (this.coleta ??= new Map()).get(eu.uid) || { min, n: 0 };
         if (c.min !== min) { c.min = min; c.n = 0; }
-        if (Math.hypot(x + 0.5 - eu.p[0], z + 0.5 - eu.p[2]) > 10 || ++c.n > 40) { natural = false; if (op.sobrevivencia) de = 0; }
+        if (longeDe(eu, x, y, z, 10, true) || ++c.n > 40) { natural = false; if (op.sobrevivencia) de = 0; }
         this.coleta.set(eu.uid, c);
         // o "estava ali" de um bloco do mundo original vem do aparelho: a sala confere o que ela sabe conferir
         if (natural && !this.podeSerDoMundo(x, y, z, de)) de = 0;
@@ -663,6 +684,7 @@ export class Sala extends DurableObject {
       const kAbaixo0 = x + ',' + (y - 1) + ',' + z;
       const virouAgua = !!(econ && op.sobrevivencia && m.j && b === 0 && geloViraAgua(de, z, ed.has(kAbaixo0) ? ed.get(kAbaixo0) | 0 : undefined));
       const bFica = virouAgua ? 5 : b;
+      const antes = ed.has(k) ? ed.get(k) : undefined;
       ed.set(k, bFica);
       await this.ctx.storage.put('b:' + k, bFica);
       if (b === 76 || b === 77 || b === CANA || MUDAS.has(b)) { (this.estagioEm ??= new Map()).set(k, Date.now()); if (this.estagioEm.size > 5000) this.estagioEm.clear(); }
@@ -671,7 +693,8 @@ export class Sala extends DurableObject {
       if (virouAgua) this.enviarTodos({ t: 'bloco', x, y, z, b: 5 }); // depois do som de quebrar: aí vira água
       // "c:x,y,z" = ali está um bloco feito com coisa comprada (quebrar devolve marcado, para ninguém lucrar
       // colocando e quebrando, nem passando para um amigo quebrar). Mudou o bloco, a marca sai.
-      const comprado = !natural && !!(await this.ctx.storage.get('c:' + k));
+      // (só sai quando o bloco muda de verdade: repetir o mesmo bloco sem a mão apagava a marca)
+      const comprado = !natural && antes !== bFica && !!(await this.ctx.storage.get('c:' + k));
       if (comprado) await this.ctx.storage.delete('c:' + k);
       if (econ && m.j) { // só o que o jogador fez com as mãos
         const r = await this.econAplicar(ws, eu, econ, { t: 'bloco', b, x, y, z, de, natural, comprado, mao: m.mao | 0 }, true);
@@ -682,7 +705,7 @@ export class Sala extends DurableObject {
       if (eraForno) await this.fornoSumiu(x, y, z, eu.uid); // quebrou a fornalha: o que tinha dentro cai no chão
       if (eraBau) await this.bauSumiu(x, y, z, eu.uid); // quebrou o baú: o que tinha dentro cai no chão
     } else if (m.t === 'vnovo') {
-      if (eu.semVeiculos || !LUGARES[m.tipo] || MILITARES.has(m.tipo) || !posOk(m.p) || m.p.length !== 3 || !Number.isFinite(m.r)) return;
+      if (eu.semVeiculos || !(typeof m.tipo === 'string' && Object.hasOwn(LUGARES, m.tipo)) || MILITARES.has(m.tipo) || !posOk(m.p) || m.p.length !== 3 || !Number.isFinite(m.r)) return;
       const cor = Number.isInteger(m.cor) && m.cor >= 0 && m.cor < 8 ? m.cor : 0;
       // com o mercado ligado, só sai da garagem o que a pessoa comprou ou montou (e do jeito que guardou)
       const econV = await this.econDe(eu.uid);
@@ -711,7 +734,7 @@ export class Sala extends DurableObject {
       ws.send(JSON.stringify({ t: 'vnovo', v: pub, n: Number.isFinite(m.n) ? m.n : 0 }));
     } else if (m.t === 'vparado') {
       // veículo que mora numa vila/porto: o primeiro que chega perto pede, e ele aparece uma vez só
-      if (eu.semVeiculos || !LUGARES[m.tipo] || MILITARES.has(m.tipo) || typeof m.k !== 'string' || !/^[va][-0-9a-z.,]{1,40}$/.test(m.k) || !posOk(m.p) || m.p.length !== 3 || !Number.isFinite(m.r)) return;
+      if (eu.semVeiculos || !(typeof m.tipo === 'string' && Object.hasOwn(LUGARES, m.tipo)) || MILITARES.has(m.tipo) || typeof m.k !== 'string' || !/^[va][-0-9a-z.,]{1,40}$/.test(m.k) || !posOk(m.p) || m.p.length !== 3 || !Number.isFinite(m.r)) return;
       // só perto de quem pede (o jogo pede os que estão a até 90 blocos) e no máximo 12 a cada 15 s por jogador
       // (uma vila tem alguns; sem limite, um aparelho modificado criava milhares e enchia o mundo)
       if (!eu.p || Math.hypot(m.p[0] - eu.p[0], m.p[2] - eu.p[2]) > 120) return;
@@ -873,7 +896,7 @@ export class Sala extends DurableObject {
       if (!econLigada(op) && !deVeiculo) return; // chave de veículo vale mesmo sem mercado
       if (deVeiculo && (eu.semVeiculos || typeof m.tipo !== 'string')) return;
       // a bancada quem confere é a sala: alguma bancada colocada perto de onde o jogador está
-      if (m.t === 'criar') m = { t: 'criar', r: String(m.r), n: Math.max(1, Math.min(64, m.n | 0 || 1)), bancada: await this.bancadaPerto(eu.p) };
+      if (m.t === 'criar') m = { t: 'criar', r: String(m.r), n: Math.max(1, Math.min(64, m.n | 0 || 1)), bancada: await this.bancadaPerto(andou(eu)) };
       // no máximo 10 por segundo
       const agora = Date.now();
       if (!eu.jeco || agora - eu.jeco > 1000) { eu.jeco = agora; eu.neco = 0; }
@@ -986,7 +1009,7 @@ export class Sala extends DurableObject {
       const op = this.op();
       if (!op.fome || ![m.x, m.y, m.z].every(Number.isInteger)) return;
       const ed = await this.carregarEdicoes(), econ = await this.econDe(eu.uid);
-      if (ed.get(m.x + ',' + m.y + ',' + m.z) !== MESA_ENCANTAR || !eu.p || Math.hypot(eu.p[0] - m.x - 0.5, eu.p[1] - m.y, eu.p[2] - m.z - 0.5) > 9 || !this.balde(ws, eu, 'en', 4, 1000)) {
+      if (ed.get(m.x + ',' + m.y + ',' + m.z) !== MESA_ENCANTAR || longeDe(eu, m.x, m.y - 0.5, m.z, 9) || !this.balde(ws, eu, 'en', 4, 1000)) {
         ws.send(JSON.stringify({ t: 'econ', s: econ })); return;
       }
       const est = Math.min(Math.max(0, m.est | 0), contarEstantes((x, y, z) => ed.get(x + ',' + y + ',' + z) || 0, m.x, m.y, m.z));
@@ -999,7 +1022,7 @@ export class Sala extends DurableObject {
       // recusou: devolve a mochila certa (o aparelho já tinha mexido nela)
       const recusar = async (f) => { if (m.t !== 'forno-ver') ws.send(JSON.stringify({ t: 'econ', s: await this.econDe(eu.uid) })); if (f !== undefined) ws.send(JSON.stringify({ t: 'forno', x: m.x, y: m.y, z: m.z, f })); };
       if (ed.get(k) !== FORNALHA) { await recusar(null); return; }
-      if (!eu.p || Math.hypot(eu.p[0] - m.x - 0.5, eu.p[1] - m.y, eu.p[2] - m.z - 0.5) > 9 || !this.balde(ws, eu, 'fo', 12, 1000)) {
+      if (longeDe(eu, m.x, m.y - 0.5, m.z, 9) || !this.balde(ws, eu, 'fo', 12, 1000)) {
         const f0 = await this.fornoDe(k); avancar(f0, Date.now()); await recusar(fornoPublico(f0)); return;
       }
       const f = await this.fornoDe(k), agora = Date.now();
@@ -1021,7 +1044,7 @@ export class Sala extends DurableObject {
       // recusou: devolve a mochila certa e o baú certo (o aparelho já tinha mexido nos dois)
       const recusar = async (b) => { if (m.t !== 'bau-ver') ws.send(JSON.stringify({ t: 'econ', s: await this.econDe(eu.uid) })); if (b !== undefined) ws.send(JSON.stringify({ t: 'bau', x: m.x, y: m.y, z: m.z, b })); };
       if (ed.get(k) !== BAU) { await recusar(null); return; }
-      if (!eu.p || Math.hypot(eu.p[0] - m.x - 0.5, eu.p[1] - m.y, eu.p[2] - m.z - 0.5) > 9 || !this.balde(ws, eu, 'ba', 15, 1000)) { await recusar(await this.bauDe(k)); return; }
+      if (longeDe(eu, m.x, m.y - 0.5, m.z, 9) || !this.balde(ws, eu, 'ba', 15, 1000)) { await recusar(await this.bauDe(k)); return; }
       const b = await this.bauDe(k);
       if (m.t !== 'bau-ver') {
         const econ = await this.econDe(eu.uid);
@@ -1156,20 +1179,20 @@ export class Sala extends DurableObject {
       if (!eu.arJan || agora - eu.arJan > 1000) { eu.arJan = agora; eu.arN = 0; }
       if (++eu.arN > 5) {
         // passou do limite: a arma na mão continua certa aqui (para os acertos), só não avisa os outros agora
-        if (m.t === 'arma' && (m.a === null || ARMAS[m.a])) { eu.a = m.a; ws.serializeAttachment(eu); }
+        if (m.t === 'arma' && (m.a === null || temChave(ARMAS, m.a))) { eu.a = m.a; ws.serializeAttachment(eu); }
         return;
       }
       ws.serializeAttachment(eu);
     }
     if (m.t === 'tiro') {
-      if (!ARMAS[m.a] || !vec(m.o) || !vec(m.f)) return;
+      if (!temChave(ARMAS, m.a) || !vec(m.o) || !vec(m.f)) return;
       this.enviarTodos({ t: 'tiro', id: eu.id, a: m.a, o: arred(m.o), f: arred(m.f) }, ws);
     } else if (m.t === 'arma') {
-      const a = m.a === null || ARMAS[m.a] ? m.a : null;
+      const a = m.a === null || temChave(ARMAS, m.a) ? m.a : null;
       eu.a = a; ws.serializeAttachment(eu);
       this.enviarTodos({ t: 'arma', id: eu.id, a }, ws);
     } else if (m.t === 'acerto') {
-      if (!ARMAS[m.a] || typeof m.alvo !== 'string' || !Number.isInteger(m.dano) || m.dano < 1) return;
+      if (!temChave(ARMAS, m.a) || typeof m.alvo !== 'string' || !Number.isInteger(m.dano) || m.dano < 1) return;
       if (eu.a !== m.a) return; // só acerta com a arma que está segurando
       const [alvoWs, alvo] = this.conexaoDe(m.alvo);
       if (!alvoWs || alvo.id === eu.id) return;
@@ -1287,6 +1310,8 @@ export class Sala extends DurableObject {
   // (aí já estão nas edições); minério só no terreno clássico e só onde passou um veio dele (gerador.js)
   podeSerDoMundo(x, y, z, de) {
     if ((de >= FORNALHA && de <= 192) || de === BAU || de === MESA_ENCANTAR || de === PORTAL) return false;
+    // obsidiana não nasce no mundo: só da lava com água (e aí a lava já estava nas edições) ou da moldura que a sala faz
+    if (de === 220) return false;
     // Mundo de Brasa (brasa-regras.js): os blocos de lá só existem na faixa da Brasa de um mundo clássico
     if (de === PEDRA_BRASA || de === LUZITA || de === MINERIO_BRASA || de === AREIA_CINZA) {
       if (!(this.info && this.info.classico) || !naBrasa(z)) return false;
@@ -1295,6 +1320,8 @@ export class Sala extends DurableObject {
     // gelo do mundo original só existe na superfície do rio e do oceano gelados (gerador.js): sem isso, um aparelho
     // modificado dizia "quebrei gelo" no ar e ganhava água parada de graça (gelo quebrado vira água)
     if (de === BLOCOS_GERADOR.GELO) return y === NIVEL_MAR;
+    // lava do mundo original: só no fundo das cavernas (ou no mar de lava da Brasa); sem isso, dizer "a lava virou obsidiana" dava obsidiana do nada
+    if (de >= 215 && de <= 219) return y <= (this.info && this.info.classico && naBrasa(z) ? NIVEL_LAVA_BRASA : NIVEL_LAVA_CAVERNA);
     if (!MINERIOS.has(de)) return true;
     return !!(this.info && this.info.classico) && minerioPossivel(this.info.semente, ALTURA_MAX + 1, x, y, z, de, (this.veios ??= new Map()));
   }
@@ -1323,7 +1350,7 @@ export class Sala extends DurableObject {
 
   // a obra pedida passa por cima de algum bloco que alguém colocou? (devolve o aviso, ou null)
   async obraSobreConstrucao(m) {
-    if (!PLANTAS[m.p] || !ESTILOS_OBRA[m.e] || ![m.x, m.y, m.z, m.r].every(Number.isInteger) || m.r < 0 || m.r > 3) return null; // as regras recusam
+    if (!temChave(PLANTAS, m.p) || !temChave(ESTILOS_OBRA, m.e) || ![m.x, m.y, m.z, m.r].every(Number.isInteger) || m.r < 0 || m.r > 3) return null; // as regras recusam
     const ed = await this.carregarEdicoes();
     for (const [x, y, z] of blocosDaObra({ p: m.p, e: m.e, v: m.v ? 1 : 0, x: m.x, y: m.y, z: m.z, r: m.r })) {
       if (ed.get(x + ',' + y + ',' + z) > 0) return 'Aqui já tem construção. Escolha um lugar livre para a obra.';
