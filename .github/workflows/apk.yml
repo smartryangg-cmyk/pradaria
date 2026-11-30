@@ -87,7 +87,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG=android-v$VERSAO_NOME
-          gh release create "$TAG" pradaria.apk pradaria-tv.apk --title "Pradaria para Android $VERSAO_NOME" \
+          # o app de Windows (windows.yml) mora na mesma release "latest": leva os arquivos dele para a release nova
+          EXTRA=""
+          ANTES=$(gh release view --json tagName -q .tagName 2>/dev/null || true)
+          if [ -n "$ANTES" ] && gh release download "$ANTES" --pattern 'pradaria-windows*' -D windows-antes 2>/dev/null; then EXTRA=$(ls windows-antes/* 2>/dev/null | tr '\n' ' '); fi
+          gh release create "$TAG" pradaria.apk pradaria-tv.apk $EXTRA --title "Pradaria para Android $VERSAO_NOME" \
             --notes "Tablet e celular: baixe o pradaria.apk e toque nele para instalar. TV (Android TV / TV Box): instale o pradaria-tv.apk. O jogo inteiro vem dentro do app e funciona sem internet (mundo salvo no aparelho). Com internet, entra na conta, joga online e o jogo se atualiza sozinho (vale na próxima vez que abrir)." --latest
 
   # Teste de verdade do app da TV: emulador de Android TV abrindo o site publicado
