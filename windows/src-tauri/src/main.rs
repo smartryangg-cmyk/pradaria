@@ -52,7 +52,8 @@ fn main() {
                 let _ = w.set_focus();
             }
         }))
-        .plugin(tauri_plugin_opener::init())
+        // os links do jogo são tratados abaixo (on_navigation / on_new_window), não pelo script do plugin
+        .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         .setup(|app| {
             let versao = app.package_info().version.to_string();
             let mut args = String::from(
