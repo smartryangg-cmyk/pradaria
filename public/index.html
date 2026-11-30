@@ -190,6 +190,13 @@
   </div>
 </div>
 
+<!-- créditos do jogo clássico (js/creditos.js): o texto final sobe, depois quem fez o jogo -->
+<div id="creditos" role="dialog" aria-label="Créditos" hidden>
+  <div class="cred-rolo"></div>
+  <p class="cred-dica"></p>
+  <button class="bt cred-pular" type="button">Pular</button>
+</div>
+
 <!-- pausa / ajustes -->
 <div id="pausa" class="janela" hidden>
   <div class="caixa">
@@ -291,6 +298,7 @@
     <button class="bt" id="bt-personagem3"><span data-icone="camiseta"></span>Meu personagem</button>
     <button class="bt verde" data-fechar>Voltar a jogar</button>
     <button class="bt" id="bt-sair-mundo">Sair do mundo</button>
+    <button class="bt" type="button" id="bt-creditos" hidden><span data-icone="estrela"></span>Créditos</button>
     <p class="versao" id="versao-pausa"></p>
   </div>
 </div>

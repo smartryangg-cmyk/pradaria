@@ -1106,3 +1106,29 @@ body.morto #aviso, body.morto #dica-toque { display: none !important; }
   #inventario.classico #grade:has(.c-bau) { --s: clamp(24px, min(calc((100dvh - 118px) / 4), calc((100vw - 170px) / 18)), 46px); }
   #grade:has(.c-bau) .inv-bau { grid-template-columns: repeat(9, var(--s)); }
 }
+
+/* ---------- créditos do jogo clássico (js/creditos.js) ----------
+   fundo escuro parado, o texto sobe só com transform (leve no tablet), o Pular fica sempre no canto */
+#creditos { position: fixed; inset: 0; z-index: 70; overflow: hidden; background: radial-gradient(ellipse at 50% 120%, #2a1a10 0%, #120c08 55%, #07050a 100%); color: #f3e6c8; touch-action: none; cursor: default; }
+#creditos .cred-rolo { position: absolute; left: 0; right: 0; top: 0; padding: 0 max(16px, env(safe-area-inset-left)); text-align: center; will-change: transform; }
+#creditos .cred-rolo p { margin: 0 auto; max-width: 34em; }
+#creditos .cred-linha { font-size: clamp(17px, 2.6vw, 26px); line-height: 1.55; font-weight: 700; color: #f3e6c8; }
+#creditos .cred-espaco { height: 1.6em; font-size: clamp(17px, 2.6vw, 26px); }
+#creditos .cred-pausa { height: 60vh; }
+#creditos .cred-titulo { font-size: clamp(40px, 8vw, 84px); font-weight: 900; letter-spacing: .04em; color: var(--amarelo); text-shadow: 0 4px 0 #6b3d12; }
+#creditos .cred-sub { font-size: clamp(18px, 2.8vw, 28px); font-weight: 800; color: #f3e6c8; margin-bottom: 2.4em !important; }
+#creditos .cred-papel { font-size: clamp(13px, 1.8vw, 18px); font-weight: 800; text-transform: uppercase; letter-spacing: .12em; color: #c9a875; margin-top: 1.6em !important; }
+#creditos .cred-nome { font-size: clamp(20px, 3.2vw, 32px); font-weight: 900; color: #fff8e8; }
+#creditos .cred-fim { font-size: clamp(24px, 4vw, 44px); font-weight: 900; color: var(--amarelo); }
+#creditos .cred-dica { position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); margin: 0; max-width: calc(100% - 200px); font-size: 14px; font-weight: 700; color: rgba(243, 230, 200, .55); pointer-events: none; }
+#creditos.rapido .cred-dica { color: var(--amarelo); }
+#creditos .cred-pular { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); min-width: 150px; min-height: 60px; font-size: 22px; background: var(--amarelo); }
+#creditos .cred-pular:focus-visible, #creditos .cred-pular.foco-tv { outline: 4px solid #fff; outline-offset: 4px; }
+#creditos .cred-pular .ic-svg { width: 26px; height: 26px; flex: none; }
+/* o texto some suave em cima e embaixo (atrás do Pular e da dica) */
+#creditos::before, #creditos::after { content: ""; position: absolute; left: 0; right: 0; height: 18%; pointer-events: none; z-index: 1; }
+#creditos::before { top: 0; background: linear-gradient(#07050a, rgba(7, 5, 10, 0)); }
+#creditos::after { bottom: 0; background: linear-gradient(rgba(18, 12, 8, 0), #120c08 70%); }
+#creditos .cred-dica, #creditos .cred-pular { z-index: 2; }
+/* o mundo 3D por baixo não aparece nem é desenhado enquanto os créditos passam (main.js) */
+body.com-creditos #tela { visibility: hidden; }
