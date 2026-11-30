@@ -12,7 +12,7 @@ await p.goto(URL);
 // ids iguais nos dois arquivos
 const ids = await p.evaluate(async () => {
   const { B } = await import('/js/blocos.js'); const { BE } = await import('/js/blocos-eras.js'); const { G } = await import('/js/gerador.js');
-  const T = { ...B, NEVE: BE.BLOCO_NEVE, GRAMA_NEVE: BE.NEVE, GELO: BE.GELO, ARENITO: BE.ARENITO };
+  const T = { ...B, NEVE: BE.BLOCO_NEVE, GRAMA_NEVE: BE.NEVE, GELO: BE.GELO, ARENITO: BE.ARENITO, BARRO: BE.BARRO };
   return Object.entries(G).filter(([k, v]) => k !== 'AR' && T[k] !== v).map(([k]) => k);
 });
 console.log('ids diferentes:', ids.length ? ids.join(',') : 'nenhum');

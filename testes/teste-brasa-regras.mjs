@@ -26,7 +26,8 @@ ok(!INVENTARIO.includes(PORTAL_BRASA) && INVENTARIO.includes(PEDRA_BRASA), 'cria
   const deBloco = new Map(TILES_PINTADOS.map((t) => [t, null]));
   for (const b of BLOCOS) if (b) for (const t of [...(b.tiles || []), b.icone]) if (t != null && !deBloco.get(t)) deBloco.set(t, b.nome);
   const donos = {};
-  for (const k in ITENS) (donos[ITENS[k].tile] ||= []).push(ITENS[k].nome);
+  // item feito do material de um bloco (material: id do bloco; ex.: a bola de argila, do barro) pode usar o desenho dele
+  for (const k in ITENS) (donos[ITENS[k].tile] ||= []).push(ITENS[k].material && BLOCOS[ITENS[k].material] ? BLOCOS[ITENS[k].material].nome : ITENS[k].nome);
   const choques = Object.entries(donos).filter(([t, n]) => n.length > 1 || (deBloco.has(+t) && deBloco.get(+t) !== n[0]));
   ok(!choques.length, 'nenhum item divide o desenho com outro item ou bloco' + (choques.length ? ': ' + JSON.stringify(choques) : ''));
 }
