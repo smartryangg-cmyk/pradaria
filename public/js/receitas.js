@@ -43,6 +43,8 @@ export const IDS = {
   MINERIO_AZUL: 193, MESA_ENCANTAR: 194, OBSIDIANA: 220, CANA: 224, ESTANTE: 186,
   PEDRA_AZUL: 1129, PAPEL: 1130, LIVRO: 1131, CRISTAL_BRASA: 1132, PO_LUZITA: 1133,
   PEDRA_BRASA: 196, LUZITA: 197, MINERIO_BRASA: 198, AREIA_CINZA: 199, PORTAL_BRASA: 195,
+  // Céu Partido (ceu-regras.js): molduras do santuário, portal do céu, pedra-clara, cristal-do-céu e o olho
+  MOLDURA_CEU: 206, MOLDURA_OLHO: 207, PORTAL_CEU: 208, PEDRA_CLARA: 209, CRISTAL_CEU: 210, OLHO_CEU: 1150,
 };
 const I = IDS;
 // vidro colorido (blocos.js VIDRO_COLORIDO), na ordem das lãs que tingem: 8 vidros em volta de 1 lã = 8 vidros da cor
@@ -55,7 +57,7 @@ export function geloViraAgua(de, z, abaixo) {
   return (de | 0) === I.GELO && !naBrasa(z) && abaixo !== 0;
 }
 export const ULTIMO_ITEM = 1014; // 1010 isqueiro (fogo-regras.js); 1011 açúcar, 1012 bolo (cana-regras.js); 1013 fatia de melancia; 1014 bola de neve
-export const PRIMEIRO_CLASSICO = 1100, ULTIMO_CLASSICO = 1133; // itens do jogo clássico (minérios, fornalha, monstros, espadas, armadura, encantar, Brasa)
+export const PRIMEIRO_CLASSICO = 1100, ULTIMO_CLASSICO = 1150; // itens do jogo clássico (minérios, fornalha, monstros, espadas, armadura, encantar, Brasa, Céu Partido)
 export const MAIOR_ITEM = ULTIMO_CLASSICO;
 export const MAX_BLOCO = 255;
 
@@ -86,7 +88,7 @@ const VIRA = { [I.GRAMA]: I.TERRA, [I.GRAMA_NEVE]: I.TERRA, [I.TERRA_ARADA]: I.T
 // com a mão ou picareta fraca o bloco quebra (devagar) e não dá nada, como no clássico
 export const PRECISA_PICARETA = {
   [I.PEDRA]: 1, [I.PEDRISCO]: 1, [I.TIJOLO]: 1, [I.TIJOLO_PEDRA]: 1, [I.ARENITO]: 1, [I.ARENITO_ENTALHADO]: 1, [I.CARVAO_MINERIO]: 1, [I.FERRO_MINERIO]: 2, [I.OURO_MINERIO]: 3,
-  [I.DIAMANTE_MINERIO]: 3, [I.MINERIO_AZUL]: 2, [I.MESA_ENCANTAR]: 1, [I.PEDRA_BRASA]: 1, [I.MINERIO_BRASA]: 1, [I.FORNALHA]: 1, 189: 1, [I.BLOCO_FERRO]: 2, [I.BLOCO_OURO]: 3, [I.BLOCO_DIAMANTE]: 3,
+  [I.DIAMANTE_MINERIO]: 3, [I.MINERIO_AZUL]: 2, [I.MESA_ENCANTAR]: 1, [I.PEDRA_BRASA]: 1, [I.MINERIO_BRASA]: 1, [I.PEDRA_CLARA]: 1, [I.FORNALHA]: 1, 189: 1, [I.BLOCO_FERRO]: 2, [I.BLOCO_OURO]: 3, [I.BLOCO_DIAMANTE]: 3,
   83: 1, 86: 1, 87: 1, 88: 1, 90: 1, 91: 1, 92: 1, 93: 1, 94: 1, // formas de pedra e tijolo
 };
 export const NOME_NIVEL = ['', 'de madeira', 'de pedra', 'de ferro', 'de diamante'];
@@ -118,6 +120,8 @@ export function oQueCai(b, x = 0, y = 0, z = 0, natural = true, mao = 0, classic
   if (b === 220 && !(FERRAMENTAS[mao] && FERRAMENTAS[mao][0] === 'picareta')) return []; // obsidiana: só com picareta
   if (b === I.MINERIO_AZUL) return [[I.PEDRA_AZUL, 4 + (sorteio(x, y, z) % 6)]]; // como no clássico: 4 a 9 pedras-azuis
   if (b === I.PORTAL_BRASA) return []; // o portal some (apaga) e não vira item
+  if (b >= I.MOLDURA_CEU && b <= I.PORTAL_CEU) return []; // moldura e portal do céu não quebram (ceu-regras.js)
+  if (b === I.CRISTAL_CEU) return []; // o cristal-do-céu estilhaça
   if (b === I.MINERIO_BRASA) return [[I.CRISTAL_BRASA, 1]]; // Mundo de Brasa (brasa-regras.js)
   if (b === I.LUZITA) return [[I.PO_LUZITA, 2 + (sorteio(x, y, z) % 3)]]; // 2 a 4 pós, como no clássico
   const r = [[VIRA[b] ?? baseDe(b), 1]];
@@ -153,6 +157,7 @@ TIPO_DO_BLOCO[247] = 'machado'; // melancia
 TIPO_DO_BLOCO[246] = 'picareta'; // tijolo de pedra
 for (const b of [196, 198]) TIPO_DO_BLOCO[b] = 'picareta'; // pedra-de-brasa e minério de brasa
 TIPO_DO_BLOCO[199] = 'pa'; // areia-cinza
+TIPO_DO_BLOCO[209] = 'picareta'; // pedra-clara (Céu Partido)
 for (const b of [51, 52, 55, 56]) TIPO_DO_BLOCO[b] = 'picareta';
 for (const b of [I.TERRA, I.GRAMA, I.AREIA, I.TERRA_ARADA]) TIPO_DO_BLOCO[b] = 'pa';
 // formas (80..99): madeira com machado, pedra/vidro com picareta
@@ -183,6 +188,7 @@ export const GRUPOS = [
   { id: 'maquinas', nome: 'Engenharia', icone: 'engrenagem', opcao: 'maquinas' },
   { id: 'armadura', nome: 'Armadura', icone: 'escudo' },
   { id: 'encantar', nome: 'Encantar', icone: 'livro' },
+  { id: 'ceu', nome: 'Céu Partido', icone: 'estrela' },
 ];
 export const RECEITAS = [
   // na mão
@@ -283,6 +289,8 @@ export const RECEITAS = [
   { id: 'papel', faz: [I.PAPEL, 3], usa: [[I.CANA, 3]], bancada: true, grupo: 'encantar', soClassico: true, forma: ['KKK'] },
   { id: 'livro', faz: [I.LIVRO, 1], usa: [[I.PAPEL, 3], [I.COURO, 1]], grupo: 'encantar', soClassico: true },
   { id: 'estante-livros', faz: [I.ESTANTE, 1], usa: [[I.TABUAS, 6], [I.LIVRO, 3]], bancada: true, grupo: 'encantar', soClassico: true, forma: ['TTT', 'BBB', 'TTT'] },
+  // Céu Partido (ceu-regras.js): o olho-do-céu acha o santuário escondido e acende o portal
+  { id: 'olho-do-ceu', faz: [I.OLHO_CEU, 1], usa: [[I.PO_LUZITA, 1], [I.CRISTAL_BRASA, 1]], bancada: true, grupo: 'ceu', soClassico: true },
   { id: 'mesa-encantar', faz: [I.MESA_ENCANTAR, 1], usa: [[I.LIVRO, 1], [I.DIAMANTE, 2], [I.OBSIDIANA, 4]], bancada: true, grupo: 'encantar', soClassico: true, forma: ['.B.', 'DXD', 'XXX'] },
   { id: 'prateleira-paes', faz: [187, 1], usa: [[I.TABUAS, 4]], bancada: true, grupo: 'construir', forma: ['TTT', '.T.'], extra: true },
   // cores

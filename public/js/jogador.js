@@ -1,5 +1,6 @@
 // Física do jogador: andar, pular, voar, nadar e colisão com blocos.
 import { naBrasa, MEIO_BRASA } from './brasa-regras.js';
+import { naCeu, MEIO_CEU } from './ceu-regras.js';
 import { SOLIDO, AGUA, B, E, ESTEIRA_DIRS } from './blocos.js';
 import { FORMA_NOVA, colideForma } from './formas.js';
 import { ehEscadaMao, SOBE, DESCE } from './escada-mao.js';
@@ -198,14 +199,16 @@ export class Jogador {
     // borda do mundo pequeno/médio: dá para nadar um pouquinho no mar, mas não passar
     const L = this.mundo.limite;
     if (L) {
-      const M = L + 6, z0 = naBrasa(p.z) ? MEIO_BRASA : 0; // no Mundo de Brasa a ilha fica em volta do meio da faixa
+      const M = L + 6, z0 = naBrasa(p.z) ? MEIO_BRASA : naCeu(p.z) ? MEIO_CEU : 0; // no Mundo de Brasa (e no Céu Partido) a ilha fica em volta do meio da faixa
       if (Math.abs(p.x) > M || Math.abs(p.z - z0) > M) {
         p.x = Math.max(-M, Math.min(M, p.x)); p.z = Math.max(z0 - M, Math.min(z0 + M, p.z));
         if (this.aoBorda) this.aoBorda();
       }
     }
     if (this.planando && (this.noChao || this.naAgua || this.voando)) this.planando = false;
-    if (p.y < -10) { p.y = this.mundo.chao(Math.floor(p.x), Math.floor(p.z)) + 2; v.y = 0; this.pico = p.y; }
+    // Céu Partido (ceu-regras.js): embaixo é o vazio (o chão invisível do fundo não segura ninguém)
+    if (naCeu(p.z) && p.y < 1.5 && this.aoVazio) this.aoVazio();
+    else if (p.y < -10) { p.y = this.mundo.chao(Math.floor(p.x), Math.floor(p.z)) + 2; v.y = 0; this.pico = p.y; }
     if (this.noChao && len > 0.1) this.passo += dt * vel;
     // coyote time e altura da queda
     if (this.noChao) { this.tempoNoAr = 0; this.pulou = false; } else this.tempoNoAr += dt;

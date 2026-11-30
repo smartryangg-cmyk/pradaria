@@ -74,6 +74,8 @@ import { criarAmigos } from './amigos.js';
 import { jogo as dadosJogo } from './jogos.js';
 import { criarPortal } from './portal.js';
 import { naBrasa } from './brasa-regras.js';
+import { criarPortalCeu } from './portal-ceu.js';
+import { naCeu, MOLDURA as MOLDURA_CEU, PORTAL_CEU } from './ceu-regras.js';
 
 const $ = (s) => document.querySelector(s);
 ligarThree(THREE);
@@ -480,7 +482,7 @@ function desenharBarra() {
 let abaInv = 'blocos';
 const maquinasLigadas = () => opcoesMundo.maquinas !== false;
 // ferramentas também no modo criativo (quebram mais rápido)
-const FERRAMENTAS_CRIATIVO = [ITEM.PICARETA_PEDRA, ITEM.MACHADO_PEDRA, ITEM.PA_PEDRA, ITEM.BALDE, ISQUEIRO];
+const FERRAMENTAS_CRIATIVO = [ITEM.PICARETA_PEDRA, ITEM.MACHADO_PEDRA, ITEM.PA_PEDRA, ITEM.BALDE, ISQUEIRO, ITEM.OLHO_CEU];
 function abasDoMundo() {
   if (sobrev()) return [['mochila', 'mochila', inv.w === 3 ? 'Bancada' : 'Mochila'], ['criar', 'livro', 'Receitas']];
   const abas = [['blocos', 'tijolos', 'Blocos']];
@@ -534,7 +536,7 @@ function abrirInventario(aba) {
   if (abaInv === 'criar') desenharReceitas(g);
   else if (abaInv === 'mochila') desenharMochila(g);
   else {
-    const lista = abaInv === 'maquinas' ? INVENTARIO_MAQUINAS : abaInv === 'formas' ? INVENTARIO_FORMAS : [...INVENTARIO.filter((b) => opcoesMundo.extras !== false || !BLOCOS_EXTRAS.has(b)), ...FERRAMENTAS_CRIATIVO];
+    const lista = abaInv === 'maquinas' ? INVENTARIO_MAQUINAS : abaInv === 'formas' ? INVENTARIO_FORMAS : [...INVENTARIO.filter((b) => opcoesMundo.extras !== false || !BLOCOS_EXTRAS.has(b)), ...FERRAMENTAS_CRIATIVO.filter((id) => id !== ITEM.OLHO_CEU || !!(mundo && mundo.gen))]; // o olho-do-céu só serve no mundo clássico
     for (const id of lista) {
       const b = document.createElement('button');
       b.title = nomeDe(id);
@@ -1684,7 +1686,7 @@ function quadroComer(dt) {
   salvarCorpo();
   desenharBarra();
 }
-const MORREU = { fome: 'Morreu de fome', queda: 'Caiu de muito alto', lava: 'Tentou nadar na lava', fogo: 'Queimou no fogo', agua: 'Ficou sem ar debaixo da água', bicho: 'Um bicho bravo te pegou', monstro: 'Um monstro da noite te pegou' };
+const MORREU = { fome: 'Morreu de fome', queda: 'Caiu de muito alto', lava: 'Tentou nadar na lava', fogo: 'Queimou no fogo', agua: 'Ficou sem ar debaixo da água', bicho: 'Um bicho bravo te pegou', monstro: 'Um monstro da noite te pegou', vazio: 'Caiu no vazio do Céu Partido' };
 function morrer() {
   if (morto) return;
   morto = true; pararComer();
@@ -1735,6 +1737,17 @@ const portal = criarPortal({
   mundo: () => mundo, jog: () => (jogando ? jog : null), sala: () => sala, aviso, som,
   classico: () => !!(mundo && mundo.gen),
   teleportar: (x, y, z, yaw) => cmd.teleportar(x, y, z, yaw, null),
+});
+// Céu Partido (portal-ceu.js, ceu-regras.js): olho-do-céu, santuário escondido, portal do céu e a volta
+const portalCeu = criarPortalCeu({
+  mundo: () => mundo, jog: () => (jogando ? jog : null), sala: () => sala, aviso, som, cena, mercado, sobrev: () => sobrev(),
+  classico: () => !!(mundo && mundo.gen),
+  teleportar: (x, y, z, yaw, txt) => cmd.teleportar(x, y, z, yaw, txt),
+  // a volta do Céu: na cama (se ainda existe) ou no começo do mundo, como no clássico
+  volta: () => {
+    if (corpoCama && ehCama(mundo.bloco(corpoCama[0], corpoCama[1], corpoCama[2]))) return [corpoCama[0] + 0.5, corpoCama[1] + 1.02, corpoCama[2] + 0.5];
+    const p = acharInicio(); return [p.x, p.y, p.z];
+  },
 });
 // cama: deitar de noite pula para a manhã (online, quando todo mundo deita)
 const cama = criarCama({
@@ -1840,7 +1853,7 @@ function usar(ponto) {
   if (m.aldeao) { conversarCom(m.aldeao); return; }
   if (m.trabalhador) { negocios.tocar(m.trabalhador); return; }
   const h = m.bloco;
-  if (!h) { tentarVestir() || tentarComer(); return; }
+  if (!h) { if (naMao() === ITEM.OLHO_CEU) portalCeu.usarOlho(null); else tentarVestir() || tentarComer(); return; }
   // tocar na bancada abre a grade de criar 3x3
   if (h.b === B.BANCADA && sobrev()) { som.clique(); if (invPronto) { inv.mudarGrade(3); abrirInventario('mochila'); } else abrirInventario('criar'); return; }
   // tocar na fornalha abre a fornalha (com a mochila embaixo)
@@ -1879,6 +1892,7 @@ function usar(ponto) {
   if (armas.empunhando || !podeConstruir()) return; // com arma na mão (ou sem construção) não coloca bloco
   const x = h.x + h.n[0], y = h.y + h.n[1], z = h.z + h.n[2];
   let novo = naMao();
+  if (novo === ITEM.OLHO_CEU) { portalCeu.usarOlho(h); return; } // encaixa na moldura do santuário ou joga
   if (novo === ISQUEIRO) { if (portal.acender(x, y, z)) { if (sobrev()) mercado.acender(); } else acenderFogo(x, y, z); return; }
   // segunda mão (como no clássico): com a mão vazia ou com ferramenta, coloca o bloco da segunda mão
   if (novo === BOLO_ITEM) novo = BOLO_B; // o bolo da mochila vira o bolo inteiro no chão
@@ -2084,6 +2098,7 @@ function quebrar(ponto) {
   if (mao === ITEM.BALDE && recolherAgua(ponto)) return;
   const h = m.bloco;
   if (!h || h.y < 1) return;
+  if (h.b >= MOLDURA_CEU && h.b <= PORTAL_CEU) return; // moldura e portal do céu não quebram (ceu-regras.js)
   if (guerra.quebrarBloco(h)) return; // grade da cela (serrar), paredes do presídio e alvos do forte
   // cada toque arranca um pedaço; o último derruba o bloco (a ferramenta certa precisa de menos toques)
   if (!opcoesMundo.esculpir) { segurarQuebra(h, mao, ponto); return; }
@@ -2377,6 +2392,12 @@ function iniciarMundo({ semente, edicoes = [], pos = null, yaw = 0, opcoes = nul
   minhaPlaca = null;
   jog = new Jogador(mundo);
   let avisoBorda = 0;
+  // Céu Partido: cair no vazio é o fim (como no clássico); sem corações, volta para a ilha do meio
+  jog.aoVazio = () => {
+    if (morto) return;
+    if (vida.ligada() && vida.atual > 0) { vida.motivo = 'vazio'; vida.protegido = 0; vida.dano(vida.atual); return; }
+    if (!vida.ligada()) portalCeu.salvarDoVazio();
+  };
   jog.aoBorda = () => { if (tempoTotal - avisoBorda > 6) { avisoBorda = tempoTotal; aviso('Aqui é o fim do mundo! Só mar daqui pra frente', 2200, 'gota'); } };
   // queda alta: baque sempre; com corações ligados, tira meio coração por bloco acima de 4
   jog.aoQueda = (blocos, dano, machucou) => {
@@ -2587,6 +2608,7 @@ async function jogarOnline(m, volta = null) {
       const antes = mundo.bloco(msg.x, msg.y, msg.z);
       if (msg.b === FOGO && Array.isArray(msg.bom) && msg.bom.length === 3 && msg.bom.every(Number.isInteger)) mundo.marcarFogo(msg.x, msg.y, msg.z, msg.bom); // fogo de verdade (a sala marcou, com o isqueiro de origem)
       mundo.definir(msg.x, msg.y, msg.z, msg.b, true);
+      portalCeu.blocoDaSala(msg.x, msg.y, msg.z, msg.b);
       // o amigo quebrou/colocou: ouve de onde foi (só o que alguém fez, não a água escorrendo)
       if (msg.j && antes !== msg.b) som.em(meioDe(msg.x, msg.y, msg.z), () => (msg.b ? som.colocar(msg.b) : som.quebrar(antes)));
     },
@@ -2608,6 +2630,7 @@ async function jogarOnline(m, volta = null) {
     'chao-pegou': (msg) => drops.recebeuPegou(msg, (j) => { const o = outros.get(j); return o ? o.grupo.position.clone().setY(o.grupo.position.y + 0.9) : null; }),
     econ: (msg) => { mercado.recebeu(msg.s, msg.feitos, msg.msg, msg); desenharBarra(); },
     'portal-vai': (msg) => portal.recebeu(msg), // resposta da sala ao atravessar (portal.js)
+    'ceu-vai': (msg) => portalCeu.recebeu(msg), // resposta da sala ao entrar no portal do céu (portal-ceu.js)
     'econ-erro': (msg) => mercado.erro(msg.msg, msg),
     // o dono editou o mundo: nome novo vale na hora; opções novas recarregam o mundo (no mesmo lugar)
     'mundo-editado': (msg) => {
@@ -2955,6 +2978,7 @@ function laco(agora) {
       queimarNaLava(dt);
       queimarNoFogo(dt);
       vinhetaPortal(portal.quadro(dt));
+      portalCeu.quadro(dt);
       if ((jog.noChao || jog.naAgua) && Math.floor(jog.passo / 1.8) !== ultimoPasso) { ultimoPasso = Math.floor(jog.passo / 1.8); som.passo(jog.naAgua ? 'agua' : chaoDe(jog.pos.x, jog.pos.y, jog.pos.z), visao.agachado ? 0.18 : visao.correndo ? 0.45 : 0.35); }
     }
   }
@@ -3068,7 +3092,7 @@ function laco(agora) {
   agua.quadro({ dt, jog, mundo, camera, pausado, noVeiculo: !!garagem.dentro, restaurarNevoa: ajustarNevoa });
   const cx = camera.position.x, cz = camera.position.z;
   void ang;
-  nuvens.visible = nuvensLigadas && !naBrasa(cz); // o Mundo de Brasa tem teto de rocha
+  nuvens.visible = nuvensLigadas && !naBrasa(cz) && !naCeu(cz); // o Mundo de Brasa tem teto de rocha
   nuvens.position.x = ((tempoTotal * 1.2) % 360) - 180 + Math.floor(cx / 360) * 360;
   nuvens.position.z = Math.floor(cz / 360) * 360;
   nuvens.material.color.setRGB(0.035, 0.04, 0.07).lerp(corTmp.setRGB(1, 1, 1), 1 - graf.U.uNoite.value).lerp(corTmp.setRGB(1, 0.72, 0.55), graf.U.uPor.value * 0.6);
@@ -3208,4 +3232,4 @@ if (conta.token) abrirJogos().then(() => entrarNoPedido());
 else mostrarMenu('m-inicio');
 
 // modo de teste automatizado
-if (location.hash === '#teste') { window.__jogo = { get ctrl() { return ctrl; }, amigo: { entrou: (j) => adicionarOutro(j), pos: recebeuPos }, get outros() { return outros.size; }, get outrosLista() { return [...outros.values()]; }, get sala() { return sala; }, get mundoAtual() { return mundoAtual; }, get jog() { return jog; }, get mundo() { return mundo; }, get bichos() { return bichos; }, agua, get aldeoes() { return aldeoes; }, garagem, visao, chat, personagem, get meuSkin() { return meuSkin(); }, mercado, conversarCom, comoJogador, vida, opcoesMundo, get tempoDia() { return tempoDia; }, set dia(v) { tempoDia = v; }, get dia() { return tempoDia; }, get barra() { return barra; }, set slot(v) { slotSel = v; }, get inv() { return inv; }, abrirInventario, bancadaPerto, camera, cena, graf, pos, renderer, ajustes, calib, vigiarDesempenho, palpiteGrafico, opcoesGraficas, jogarLocal, usar, quebrar, cmd, mapa, mecanismos, armas, get pausado() { return pausado; }, guerra, drops, largarDaMao, tv, get plantacoes() { return plantacoes; }, get escav() { return escav; }, get rachas() { return rachas; }, get cq() { return cq; }, som, fornos, get fornoAberto() { return fornoAberto; }, baus, get bauAberto() { return bauAberto; }, get mesaAberta() { return mesaAberta; }, ofertasDaMesa, estantesDaMesa, portal }; }
+if (location.hash === '#teste') { window.__jogo = { get ctrl() { return ctrl; }, amigo: { entrou: (j) => adicionarOutro(j), pos: recebeuPos }, get outros() { return outros.size; }, get outrosLista() { return [...outros.values()]; }, get sala() { return sala; }, get mundoAtual() { return mundoAtual; }, get jog() { return jog; }, get mundo() { return mundo; }, get bichos() { return bichos; }, agua, get aldeoes() { return aldeoes; }, garagem, visao, chat, personagem, get meuSkin() { return meuSkin(); }, mercado, conversarCom, comoJogador, vida, opcoesMundo, get tempoDia() { return tempoDia; }, set dia(v) { tempoDia = v; }, get dia() { return tempoDia; }, get barra() { return barra; }, set slot(v) { slotSel = v; }, get inv() { return inv; }, abrirInventario, bancadaPerto, camera, cena, graf, pos, renderer, ajustes, calib, vigiarDesempenho, palpiteGrafico, opcoesGraficas, jogarLocal, usar, quebrar, cmd, mapa, mecanismos, armas, get pausado() { return pausado; }, guerra, drops, largarDaMao, tv, get plantacoes() { return plantacoes; }, get escav() { return escav; }, get rachas() { return rachas; }, get cq() { return cq; }, som, fornos, get fornoAberto() { return fornoAberto; }, baus, get bauAberto() { return bauAberto; }, get mesaAberta() { return mesaAberta; }, ofertasDaMesa, estantesDaMesa, portal, portalCeu }; }

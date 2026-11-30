@@ -128,6 +128,15 @@ def(PEDRA_BRASA, 'Pedra-de-brasa', 209);
 def(LUZITA, 'Luzita', 211, { brilho: 1 });
 def(MINERIO_BRASA, 'Minério de brasa', 212);
 def(AREIA_CINZA, 'Areia-cinza', 213);
+// Céu Partido (ceu-regras.js): moldura do santuário (vazia e com olho), portal do céu, pedra-clara e cristal-do-céu.
+// Tiles 166, 167, 254, 255. A moldura tem o lado de pedra-clara e o encaixe em cima; o cristal é feito do mesmo
+// céu estrelado do portal (brilha)
+export const MOLDURA_CEU = 206, MOLDURA_OLHO = 207, PORTAL_CEU = 208, PEDRA_CLARA = 209, CRISTAL_CEU = 210;
+def(MOLDURA_CEU, 'Moldura do céu', [167, 166, 166]);
+def(MOLDURA_OLHO, 'Moldura do céu com olho', [254, 166, 166], { brilho: 0.4 });
+def(PORTAL_CEU, 'Portal do céu', 255, { solido: false, opaco: false, brilho: 1 });
+def(PEDRA_CLARA, 'Pedra-clara', 166);
+def(CRISTAL_CEU, 'Cristal-do-céu', 255, { brilho: 1 });
 
 // ---------- itens (não são blocos: não vão para o mundo) ----------
 // Números a partir de 1000, longe de todos os blocos (0..255). Receitas e força das ferramentas: receitas.js.
@@ -153,6 +162,7 @@ export const ITEM = {
   CAPACETE_DIAMANTE: 1125, PEITORAL_DIAMANTE: 1126, CALCA_DIAMANTE: 1127, BOTAS_DIAMANTE: 1128,
   // encantar (encantos-regras.js)
   PEDRA_AZUL: 1129, PAPEL: 1130, LIVRO: 1131, CRISTAL_BRASA: 1132, PO_LUZITA: 1133,
+  OLHO_CEU: 1150, // Céu Partido (ceu-regras.js): encaixa na moldura do santuário; jogado, aponta para ele
 };
 export const ITENS = {
   [ITEM.GRAVETO]: { nome: 'Graveto', tile: 130 },
@@ -204,6 +214,7 @@ export const ITENS = {
   [ITEM.PO_LUZITA]: { nome: 'Pó de luzita', tile: 253 },
   [ITEM.PAPEL]: { nome: 'Papel', tile: 207 },
   [ITEM.LIVRO]: { nome: 'Livro', tile: 208 },
+  [ITEM.OLHO_CEU]: { nome: 'Olho-do-céu', tile: 254 },
 };
 export const ehItem = (id) => id >= 1000;
 // nome de qualquer coisa que cabe na mão (bloco ou item)
@@ -319,7 +330,7 @@ export const INVENTARIO = [
   ...VIDRO_COLORIDO,
   B.FLOR_VERMELHA, B.FLOR_AMARELA, B.FLOR_AZUL, B.COGUMELO_MARROM, B.COGUMELO_VERMELHO, B.ABOBORA, B.MELANCIA, B.TEIA_BLOCO, B.CAPIM, B.TRIGO, B.MUDA, B.MUDA_PINHEIRO, B.AGUA, LAVA, OBSIDIANA,
   BE.BLOCO_NEVE, BE.GELO, BE.ARENITO, BE.ARENITO_ENTALHADO,
-  B.CACTO, B.CASCALHO, B.CARVAO, B.FERRO, B.OURO, B.DIAMANTE, PEDRA_BRASA, AREIA_CINZA, LUZITA, MINERIO_BRASA,
+  B.CACTO, B.CASCALHO, B.CARVAO, B.FERRO, B.OURO, B.DIAMANTE, PEDRA_BRASA, AREIA_CINZA, LUZITA, MINERIO_BRASA, PEDRA_CLARA,
   B.TRONCO_PINHEIRO, B.FOLHAS_PINHEIRO, B.TRONCO_BETULA, B.FOLHAS_SELVA, B.ARBUSTO_SECO,
   M.PORTA, 84, 85, 90, 95, M.FORNO, M.FARINHA, M.PAO,
   MV.CAMA, MV.CADEIRA, MV.MESA, MV.BALCAO, MV.ESTANTE, MV.ESTANTE_PAO,

@@ -18,6 +18,7 @@ const BALDE = 1009; // receitas.js I.BALDE
 const LAVA = 215; // lava-regras.js: a fonte de lava na mochila é o balde de lava
 const G = 1, TE = 2, PE = 3, AR_ = 4, AG = 5, TR = 6, FO = 7, TA = 8, VI = 9, TJ = 10, FV = 11, FA = 12, CA = 13,
   LB = 14, LV = 15, LZ = 16, LM = 17, LG = 18, LR = 19, PD = 20, LP = 21, FZ = 22, TAR = 31, TRI = 32, FE = 33;
+const OLHO_CEU = 1150; // olho-do-céu (ceu-regras.js ITEM_OLHO)
 // farinha e pão (blocos-mecanismos.js): saem do moinho de vento e do forno
 const FAR = 57, PAO = 58;
 // itens que caem dos bichos (blocos.js ITEM)
@@ -491,6 +492,11 @@ export function aplicar(e, op, a, ctx = {}) {
     if (!op.sobrevivencia) return falha('?');
     r.ferramenta = desgastar(e, 1010);
     if (!r.ferramenta) return falha('Você não tem isqueiro.');
+    r.mudou = true;
+  } else if (a.t === 'olho') {
+    // encaixou um olho-do-céu na moldura do santuário (ceu-regras.js): gasta 1. A sala confere a moldura antes
+    if (!op.sobrevivencia) return falha('?');
+    if (!tirar(e.itens, OLHO_CEU, 1)) return falha('Você não tem olho-do-céu.');
     r.mudou = true;
   } else if (a.t === 'alimentar') {
     // deu trigo na mão para um bicho de fazenda (animais.js: cruzar)

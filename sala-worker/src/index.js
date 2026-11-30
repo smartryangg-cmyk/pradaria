@@ -14,10 +14,14 @@ import {
   PORTAL, PEDRA_BRASA, LUZITA, MINERIO_BRASA, AREIA_CINZA, acharVao, molduraNova, paraBrasa, paraCima, naBrasa, minerioBrasaPossivel,
   RAIO_BUSCA_BRASA, RAIO_BUSCA_CIMA,
 } from '../../public/js/brasa-regras.js';
+import {
+  naCeu, MOLDURA, MOLDURA_OLHO, PORTAL_CEU, PEDRA_CLARA, CRISTAL, ITEM_OLHO, blocoCeu, santuarioEm, molduras, vaoSantuario,
+  blocoSantuario, CHEGADA, PERTO_PORTAL,
+} from '../../public/js/ceu-regras.js';
 const MESA_ENCANTAR = 194;
 const FORNALHA = 188;
 import { Chao, publico, podePegar, pertoParaPegar, podeNoChao, MAX_LARGAR } from '../../public/js/regras-chao.js';
-import { normalizarOpcoes } from '../../public/js/opcoes-mundo.js';
+import { normalizarOpcoes, TAMANHOS } from '../../public/js/opcoes-mundo.js';
 import { normalizarSkin } from '../../public/js/skin.js';
 import { filtrarChat, contarDigitos } from '../../public/js/chat-filtro.js';
 import { candidatoSeguro, sdpSemIp } from '../../public/js/voz-filtro.js';
@@ -325,7 +329,9 @@ export class Sala extends DurableObject {
     const cicloDia = opcoes.cicloDia !== false;
     // terreno clássico (gerador.js): o único que tem minério (fica como foi criado)
     const no = normalizarOpcoes(opcoes), classico = no.gerador === 'classico' && no.tipo === 'normal';
-    if (JSON.stringify(op) !== JSON.stringify(this.info.econ) || this.info.cicloDia !== cicloDia || this.info.classico !== classico) { this.info.econ = op; this.info.cicloDia = cicloDia; this.info.classico = classico; await this.ctx.storage.put('info', this.info); }
+    // meia-largura do mundo-ilha (pequeno/médio): o santuário do Céu Partido fica perto do meio (ceu-regras.js)
+    const limite = (TAMANHOS[no.tamanho] && TAMANHOS[no.tamanho].limite) || null;
+    if (JSON.stringify(op) !== JSON.stringify(this.info.econ) || this.info.cicloDia !== cicloDia || this.info.classico !== classico || this.info.limite !== limite) { this.info.econ = op; this.info.cicloDia = cicloDia; this.info.classico = classico; this.info.limite = limite; await this.ctx.storage.put('info', this.info); }
     // regras que o servidor faz valer: construção (colocar/quebrar) e armas
     const regras = { construcao: opcoes.construcao !== false, armas: opcoes.armas === true || opcoes.tipo === 'guerra' };
     if (JSON.stringify(regras) !== JSON.stringify(this.info.regras)) { this.info.regras = regras; await this.ctx.storage.put('info', this.info); }
@@ -562,6 +568,8 @@ export class Sala extends DurableObject {
       if (![x, y, z].every(Number.isInteger) || y < 1 || y > ALTURA_MAX || !blocoOk(b)) return;
       if (Math.abs(x) > LONGE || Math.abs(z) > LONGE) return;
       if (b === PORTAL) return; // o portal só nasce aceso pelo isqueiro ou pela viagem ('portal-acender', 'portal-criar')
+      if (b >= MOLDURA && b <= PORTAL_CEU) return; // moldura e portal do céu: só pelo olho ('ceu-encaixar')
+      if (this.ceuFixo(x, y, z)) return; // moldura e portal do céu do mundo não quebram (nem mentindo o "de")
       // mundo sem construção: ninguém coloca nem quebra blocos com as mãos
       if (m.j && !this.regras().construcao) return;
       const op = this.op();
@@ -572,6 +580,7 @@ export class Sala extends DurableObject {
       if (econ && op.sobrevivencia && m.j && b === 32) return;
       const ed = await this.carregarEdicoes();
       const k = x + ',' + y + ',' + z;
+      if (ed.has(k) && ed.get(k) >= MOLDURA && ed.get(k) <= PORTAL_CEU) return; // olho encaixado e portal aceso ficam
       // sem "j" (não foi a mão do jogador): só toques (porta, forno, alavanca...) e a física (areia caindo, folhas...)
       // no mundo de Guerra o forte inimigo (radar, canhões) é destruído pelos tiros: some bloco do mundo original
       // sem a mão do jogador. O que alguém construiu (já está nas edições) continua protegido.
@@ -980,6 +989,8 @@ export class Sala extends DurableObject {
       ws.send(JSON.stringify({ t: 'econ', s: econ }));
     } else if (m.t === 'portal-acender' || m.t === 'portal-ir' || m.t === 'portal-criar') {
       await this.portal(ws, eu, m);
+    } else if (m.t === 'ceu-encaixar' || m.t === 'ceu-ir') {
+      await this.ceu(ws, eu, m);
     } else if (m.t === 'encantar') {
       // mesa de encantar (encantos-regras.js): a mesa tem que estar ali (colocada por alguém) e a pessoa perto;
       // as estantes contam só as que a sala vê em volta (o aparelho não ganha oferta mais forte dizendo que tem mais)
@@ -1240,6 +1251,7 @@ export class Sala extends DurableObject {
     };
     if (m.t === 'portal-acender') {
       const { x, y, z } = m;
+      if (naCeu(z)) return; // o portal da Brasa não acende no Céu Partido
       if (![x, y, z].every(Number.isInteger) || Math.hypot(x + 0.5 - p[0], y - p[1], z + 0.5 - p[2]) > 9) return;
       const op = this.op();
       if (econLigada(op) && op.sobrevivencia && !((await this.econDe(eu.uid)).itens[ISQUEIRO] > 0)) return;
@@ -1282,11 +1294,78 @@ export class Sala extends DurableObject {
     for (const [x, y, z, b] of blocos) await gravar(x, y, z, b);
   }
 
+  // Céu Partido (ceu-regras.js, portal-ceu.js). As molduras do santuário e o portal de volta vêm da semente:
+  // a sala refaz só o pedacinho que precisa conferir.
+  limiteDoMundo() { return (this.info && this.info.limite) || null; }
+  // moldura do santuário ou portal de volta que o terreno pôs aqui (não quebra)
+  ceuFixo(x, y, z) {
+    if (!(this.info && this.info.classico) || ![x, y, z].every(Number.isInteger)) return false;
+    const s = blocoSantuario(this.info.semente, x, y, z, this.limiteDoMundo());
+    if (s === MOLDURA || s === MOLDURA_OLHO) return true;
+    return naCeu(z) && blocoCeu(this.info.semente, x, y, z) === PORTAL_CEU;
+  }
+  async ceu(ws, eu, m) {
+    if (!(this.info && this.info.classico) || !this.regras().construcao) return;
+    if (!this.balde(ws, eu, 'ce', 4, 1000)) return;
+    const { x, y, z } = m;
+    if (![x, y, z].every(Number.isInteger)) return;
+    const ed = await this.carregarEdicoes(), sem = this.info.semente, lim = this.limiteDoMundo();
+    // o que está em (x, y, z): o que alguém mudou, senão o que o terreno pôs (santuário ou ilhas do Céu)
+    const pega = (a, b, c) => {
+      const k = a + ',' + b + ',' + c;
+      if (ed.has(k)) return ed.get(k);
+      if (naCeu(c)) return blocoCeu(sem, a, b, c);
+      const v = blocoSantuario(sem, a, b, c, lim);
+      return v < 0 ? -1 : v;
+    };
+    const p = eu.pv || eu.p || [0, 0, 0];
+    const gravar = async (a, b, c, id) => {
+      const k = a + ',' + b + ',' + c;
+      if (!ed.has(k) && ed.size >= MAX_EDICOES) return;
+      ed.set(k, id); await this.ctx.storage.put('b:' + k, id);
+      this.enviarTodos({ t: 'bloco', x: a, y: b, z: c, b: id });
+    };
+    if (m.t === 'ceu-encaixar') {
+      const s = santuarioEm(sem, x, z, lim);
+      if (!s || !molduras(s).some((c) => c[0] === x && c[1] === y && c[2] === z)) return;
+      if (Math.hypot(x + 0.5 - p[0], y - p[1], z + 0.5 - p[2]) > 9 || pega(x, y, z) !== MOLDURA) return;
+      // coletando, gasta um olho-do-céu da mochila (sem ele, nada)
+      const op = this.op();
+      if (econLigada(op) && op.sobrevivencia) {
+        const econ = await this.econDe(eu.uid);
+        if (!((econ.itens[ITEM_OLHO] | 0) > 0)) return ws.send(JSON.stringify({ t: 'econ', s: econ }));
+        const r = await this.econAplicar(ws, eu, econ, { t: 'olho' }, false);
+        if (!r || !r.ok) return;
+      }
+      await gravar(x, y, z, MOLDURA_OLHO);
+      // as 12 cheias: o vão vira portal
+      if (molduras(s).every(([a, b, c]) => pega(a, b, c) === MOLDURA_OLHO)) for (const [a, b, c] of vaoSantuario(s)) await gravar(a, b, c, PORTAL_CEU);
+      return;
+    }
+    // ceu-ir: está dentro de um portal do céu aceso (o do santuário, ou o de volta no meio da ilha)
+    if (pega(x, y, z) !== PORTAL_CEU || Math.hypot(x + 0.5 - p[0], z + 0.5 - p[2]) > PERTO_PORTAL) return;
+    const ida = !naCeu(z);
+    let para = [CHEGADA[0] + 0.5, CHEGADA[1], CHEGADA[2] + 0.5];
+    if (!ida) {
+      // a volta é para a cama ou o começo do mundo, que quem sabe é o aparelho: só não vale outro lugar do Céu,
+      // da Brasa ou longe demais
+      const v = m.volta;
+      para = Array.isArray(v) && v.length === 3 && v.every(Number.isFinite) && !naCeu(v[2]) && !naBrasa(v[2]) && Math.abs(v[0]) <= LONGE && Math.abs(v[2]) <= LONGE && v[1] >= 1 && v[1] <= ALTURA_MAX + 1
+        ? v.map((n) => Math.round(n * 100) / 100) : [0.5, 70, 0.5];
+    }
+    eu.p = eu.pv = para; eu.pvEm = Date.now(); // atravessou: não é andar
+    ws.serializeAttachment(eu);
+    ws.send(JSON.stringify({ t: 'ceu-vai', p: para, ceu: ida }));
+  }
+
   // moedas, coleta e objetivos de cada jogador (por conta), guardados aqui na sala
   // bloco do mundo original que o aparelho diz ter quebrado: fornalha, baú, mesa de encantar e blocos de metal só existem feitos por alguém
   // (aí já estão nas edições); minério só no terreno clássico e só onde passou um veio dele (gerador.js)
   podeSerDoMundo(x, y, z, de) {
     if ((de >= FORNALHA && de <= 192) || de === BAU || de === MESA_ENCANTAR || de === PORTAL) return false;
+    // Céu Partido (ceu-regras.js): moldura e portal não quebram; pedra-clara e cristal só onde o terreno do Céu pôs
+    if (de >= MOLDURA && de <= PORTAL_CEU) return false;
+    if (de === PEDRA_CLARA || de === CRISTAL) return !!(this.info && this.info.classico) && naCeu(z) && blocoCeu(this.info.semente, x, y, z) === de;
     // Mundo de Brasa (brasa-regras.js): os blocos de lá só existem na faixa da Brasa de um mundo clássico
     if (de === PEDRA_BRASA || de === LUZITA || de === MINERIO_BRASA || de === AREIA_CINZA) {
       if (!(this.info && this.info.classico) || !naBrasa(z)) return false;
