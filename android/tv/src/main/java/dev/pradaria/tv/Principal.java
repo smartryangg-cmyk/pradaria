@@ -211,6 +211,8 @@ public class Principal extends Activity {
     private static void esconderBarras(Window w) {
         if (w == null) return;
         if (Build.VERSION.SDK_INT >= 30) {
+            // a janela de um diálogo ainda não mostrado não tem decor: getInsetsController() daria NullPointerException
+            w.getDecorView();
             WindowInsetsController c = w.getInsetsController();
             if (c != null) {
                 c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
