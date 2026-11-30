@@ -18,6 +18,38 @@ let foto = 0;
 const fotoApp = (nome) => { const f = `${SAIDA}/app-${String(++foto).padStart(2, '0')}-${nome}.png`; execFileSync('sh', ['-c', `adb exec-out screencap -p > "${f}"`]); };
 const telaTexto = () => { adb('shell', 'uiautomator', 'dump', '/sdcard/t.xml'); return adb('shell', 'cat', '/sdcard/t.xml'); };
 const aberto = () => adb('shell', 'dumpsys', 'activity', 'activities').includes(PKG + '/.Principal');
+const fs = req('fs');
+const registrar = (arq, txt) => { try { fs.appendFileSync(`${SAIDA}/${arq}`, txt + '\n'); } catch {} };
+// tempo de abertura: am start -W espera a primeira tela desenhada e diz TotalTime (ms, abertura a frio: o app foi fechado antes)
+const tempos = [];
+function abrirMedindo(quando) {
+  let s = '';
+  try { s = execFileSync('adb', ['shell', 'am', 'start', '-W', '-n', PKG + '/.Principal'], { encoding: 'utf8', timeout: 90000 }); } catch (e) { s = String(e.stdout || '') + String(e.stderr || ''); }
+  const tot = (s.match(/TotalTime:\s*(\d+)/) || [])[1], wt = (s.match(/WaitTime:\s*(\d+)/) || [])[1], st = (s.match(/Status:\s*(\S+)/) || [])[1];
+  const txt = `abertura (${quando}): TotalTime ${tot || '?'} ms, WaitTime ${wt || '?'} ms, Status ${st || '?'}`;
+  info(txt); registrar('abertura.txt', txt);
+  if (tot) tempos.push(Number(tot));
+}
+// barras do sistema escondidas? O pedido da janela do app (o que o WindowInsetsController.hide pediu) no dumpsys window.
+// API 31-33: "mRequestedVisibilities=InsetsVisibilities{ITYPE_STATUS_BAR=false, ITYPE_NAVIGATION_BAR=false}";
+// API 34+: "mRequestedVisibleTypes=ime" (só lista os tipos visíveis). Formato desconhecido: só registra, não falha.
+function barrasEscondidas() {
+  const tudo = adb('shell', 'dumpsys', 'window', 'windows');
+  registrar('dumpsys-window.txt', tudo);
+  const blocos = tudo.split(/\n(?=\s*Window #\d+)/).filter((b) => /^\s*Window #\d+/.test(b) && b.includes(PKG + '/'));
+  const bloco = blocos.find((b) => /Principal/.test(b.split('\n')[0])) || blocos[0] || '';
+  const linhas = bloco.split('\n').map((l) => l.trim()).filter((l) => /requestedVisib|RequestedVisibleTypes/i.test(l));
+  info('barras do sistema (dumpsys window, janela do app): ' + (linhas.join(' | ') || 'nenhuma linha reconhecida'));
+  const fontes = tudo.split('\n').map((l) => l.trim()).filter((l) => /InsetsSource type=(ITYPE_STATUS_BAR|ITYPE_NAVIGATION_BAR|statusBars|navigationBars)/.test(l));
+  if (fontes.length) info('  fontes de insets: ' + [...new Set(fontes)].slice(0, 4).join(' | '));
+  for (const l of linhas) {
+    const st = l.match(/STATUS_BAR=(true|false)/), nav = l.match(/NAVIGATION_BAR=(true|false)/);
+    if (st || nav) return !(st && st[1] === 'true') && !(nav && nav[1] === 'true') ? true : false;
+    const m = l.match(/RequestedVisibleTypes=(.*)$/i);
+    if (m) return !/statusBars|navigationBars/.test(m[1]);
+  }
+  return null; // sem sinal confiável
+}
 
 const nome = 'apk' + Math.random().toString(36).slice(2, 7), senha = 'senha123';
 const r = await fetch(URL + '/api/cadastrar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nome, senha, cor: 0, nascimento: '2000-01-01' }) });
@@ -60,7 +92,7 @@ async function abrirApp(como) {
   adb('shell', 'am', 'force-stop', PKG);
   await espera(800);
   if (como === 'icone') adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1');
-  else adb('shell', 'am', 'start', '-n', PKG + '/.Principal');
+  else abrirMedindo(como || 'am start');
   const t0 = Date.now();
   const estado = {};
   await conectar(estado);
@@ -92,6 +124,17 @@ try {
   ok(await p.evaluate(() => /PradariaApp\//.test(navigator.userAgent)), 'o jogo sabe que está no app');
   ok(await p.evaluate(() => innerWidth > innerHeight), 'tela deitada (' + await p.evaluate(() => innerWidth + 'x' + innerHeight) + ')');
   ok(await p.evaluate(() => Math.abs(innerHeight * devicePixelRatio - screen.height * devicePixelRatio) < 2 || innerHeight >= screen.height - 1 || innerHeight >= screen.width - 1), 'tela cheia, sem barra (' + await p.evaluate(() => `${innerWidth}x${innerHeight} de ${screen.width}x${screen.height}`) + ')');
+  // <html class="app"> (js/app.js): sem seleção de texto nem menu de toque longo fora dos campos
+  ok(await p.evaluate(() => document.documentElement.classList.contains('app')), 'o jogo se marca como app (<html class="app">)');
+  ok(await p.evaluate(() => { const c = getComputedStyle(document.body); return (c.userSelect || c.webkitUserSelect) === 'none'; }), 'texto da página não se seleciona (user-select: ' + await p.evaluate(() => { const c = getComputedStyle(document.body); return c.userSelect || c.webkitUserSelect; }) + ')');
+  info('window.pradariaPoucaMemoria: ' + await p.evaluate(() => typeof window.pradariaPoucaMemoria));
+  {
+    let b = null;
+    for (let i = 0; i < 3 && b !== true; i++) { b = barrasEscondidas(); if (b !== true) await espera(1000); }
+    if (b === true) ok(true, 'barras do sistema escondidas (pedido da janela do app no dumpsys window)');
+    else if (b === false) info('ATENÇÃO: o dumpsys window diz que a janela do app pede as barras do sistema visíveis (veja dumpsys-window.txt); não falha porque o formato varia');
+    else info('barras do sistema: sem sinal confiável no dumpsys window (só registrado em dumpsys-window.txt)');
+  }
   ok(await p.evaluate(() => document.querySelector('#bt-tela').hidden), 'sem botão de tela cheia (o app já é tela cheia)');
   ok(await p.evaluate(() => !navigator.serviceWorker || navigator.serviceWorker.getRegistrations().then((l) => l.length === 0)), 'sem service worker (o jogo já está no app)');
   ok(await p.evaluate(() => document.querySelector('#versao-inicio').textContent.includes('App Android')), 'versão: ' + await p.textContent('#versao-inicio'));
@@ -121,13 +164,17 @@ try {
   ok(await p.evaluate(() => !document.querySelector('#m-jogos').hidden), 'Voltar do Android volta uma tela (mundos -> jogos)');
   ok(aberto(), 'o app continua aberto');
 
-  // o app confere se o jogo no ar é mais novo (o APK de teste tem o jogo "teste": baixa o do site)
+  // o app confere se o jogo no ar é mais novo (o APK de teste tem o jogo "teste": baixa o do site).
+  // Pacote.java só começa 8 s depois de abrir (e no máximo a cada 10 min por processo; o force-stop zera): espera em laço
+  // até 150 s (8 s + baixar o jogo todo no emulador), olhando o logcat.
   let log = '';
-  for (let i = 0; i < 60; i++) {
+  const tAtual = Date.now();
+  while (Date.now() - tAtual < 150000) {
     log = adb('logcat', '-d', '-s', 'PradariaPacote');
     if (/pronto|em dia|não atualizou/.test(log)) break;
     await espera(1500);
   }
+  info(`atualização: resposta do app ${((Date.now() - tAtual) / 1000).toFixed(1)} s depois de começar a olhar`);
   console.log(log.split('\n').filter((l) => /PradariaPacote/.test(l)).map((l) => '     ' + l.replace(/^.*PradariaPacote\s*:?\s*/, '')).join('\n'));
   const baixou = /pronto/.test(log);
   if (baixou) ok(true, 'atualização: baixou o jogo do site e conferiu cada arquivo');
@@ -219,6 +266,7 @@ try {
   adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
   await espera(800);
   ok(aberto(), 'fechar a pergunta continua no app');
+  if (tempos.length) info(`tempo de abertura a frio (am start -W, TotalTime): ${tempos.join(', ')} ms`);
 } catch (e) {
   ok(false, 'erro: ' + (e.stack || e.message));
   try { fotoApp('erro'); } catch {}
