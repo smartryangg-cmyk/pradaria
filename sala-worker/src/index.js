@@ -8,10 +8,11 @@ import { opcoesEcon, econLigada, normalizar, aplicar, dar, liberado, temMochila,
 import { lugarVazio, gastoDe, oQueCai, MAIOR_ITEM, geloViraAgua } from '../../public/js/receitas.js';
 import { normalizarForno, avancar, conteudo, fornoPublico } from '../../public/js/fornalha-regras.js';
 import { BAU, normalizarBau, conteudoBau, vazioBau } from '../../public/js/bau-regras.js';
+import { SUPORTE, normalizarSuporte, avancar as avancarSuporte, conteudoSuporte, suportePublico, LUGARES as LUGARES_SUPORTE } from '../../public/js/pocoes-regras.js';
 import { MINERIOS, minerioPossivel, NIVEL_MAR, G as BLOCOS_GERADOR } from '../../public/js/gerador.js';
 import { contarEstantes } from '../../public/js/encantos-regras.js';
 import {
-  PORTAL, PEDRA_BRASA, LUZITA, MINERIO_BRASA, AREIA_CINZA, acharVao, molduraNova, paraBrasa, paraCima, naBrasa, minerioBrasaPossivel,
+  PORTAL, PEDRA_BRASA, LUZITA, MINERIO_BRASA, AREIA_CINZA, FUNGO_BRASA, fungoPossivel, acharVao, molduraNova, paraBrasa, paraCima, naBrasa, minerioBrasaPossivel,
   RAIO_BUSCA_BRASA, RAIO_BUSCA_CIMA,
 } from '../../public/js/brasa-regras.js';
 const MESA_ENCANTAR = 194;
@@ -180,6 +181,23 @@ export class Sala extends DurableObject {
     this.fornos.delete(k);
     await this.ctx.storage.delete('f:' + k);
     this.enviarTodos({ t: 'forno', x, y, z, f: null });
+    if (tem.length && temMochila(this.op())) await this.soltarNoChao(tem.map(([id, n]) => [id, n, x + 0.5, y + 0.4, z + 0.5]), '', q);
+  }
+  // suportes de poções: carrega quando alguém usa (fica guardado em "s:x,y,z")
+  async suporteDe(k) {
+    this.suportes ??= new Map();
+    let s = this.suportes.get(k);
+    if (!s) { s = normalizarSuporte(await this.ctx.storage.get('s:' + k)); this.suportes.set(k, s); if (this.suportes.size > 500) this.suportes.clear(); }
+    return s;
+  }
+  // o suporte saiu dali: o que estava dentro cai no chão
+  async suporteSumiu(x, y, z, q) {
+    const k = x + ',' + y + ',' + z, s = await this.suporteDe(k);
+    avancarSuporte(s, Date.now());
+    const tem = conteudoSuporte(s);
+    this.suportes.delete(k);
+    await this.ctx.storage.delete('s:' + k);
+    this.enviarTodos({ t: 'pocao', x, y, z, f: null });
     if (tem.length && temMochila(this.op())) await this.soltarNoChao(tem.map(([id, n]) => [id, n, x + 0.5, y + 0.4, z + 0.5]), '', q);
   }
   // baús: carrega quando alguém abre (fica guardado em "k:x,y,z")
@@ -658,6 +676,7 @@ export class Sala extends DurableObject {
       }
       const eraForno = ed.get(k) === FORNALHA && b !== FORNALHA;
       const eraBau = ed.get(k) === BAU && b !== BAU;
+      const eraSuporte = ed.get(k) === SUPORTE && b !== SUPORTE;
       // coletar e criar: gelo quebrado com as mãos vira água parada (receitas.js geloViraAgua); quem quebrou
       // também recebe, para o aparelho dele ficar igual à sala
       const kAbaixo0 = x + ',' + (y - 1) + ',' + z;
@@ -681,6 +700,7 @@ export class Sala extends DurableObject {
       }
       if (eraForno) await this.fornoSumiu(x, y, z, eu.uid); // quebrou a fornalha: o que tinha dentro cai no chão
       if (eraBau) await this.bauSumiu(x, y, z, eu.uid); // quebrou o baú: o que tinha dentro cai no chão
+      if (eraSuporte) await this.suporteSumiu(x, y, z, eu.uid); // quebrou o suporte de poções: os frascos caem
     } else if (m.t === 'vnovo') {
       if (eu.semVeiculos || !LUGARES[m.tipo] || MILITARES.has(m.tipo) || !posOk(m.p) || m.p.length !== 3 || !Number.isFinite(m.r)) return;
       const cor = Number.isInteger(m.cor) && m.cor >= 0 && m.cor < 8 ? m.cor : 0;
@@ -867,7 +887,7 @@ export class Sala extends DurableObject {
       this.verSono(null, eu.nome);
     } else if (m.t === 'acordar') {
       if (eu.dorme) { eu.dorme = false; ws.serializeAttachment(eu); this.verSono(); }
-    } else if (m.t === 'ev' || m.t === 'vender' || m.t === 'comprar' || m.t === 'criar' || m.t === 'moer' || m.t === 'assar' || m.t === 'alimentar' || m.t === 'acender' || m.t === 'comer' || m.t === 'golpe' || m.t === 'armadura' || m.t === 'comprarV' || m.t === 'montarV' || m.t === 'chave') {
+    } else if (m.t === 'ev' || m.t === 'vender' || m.t === 'comprar' || m.t === 'criar' || m.t === 'moer' || m.t === 'assar' || m.t === 'alimentar' || m.t === 'acender' || m.t === 'comer' || m.t === 'beber' || m.t === 'encher' || m.t === 'golpe' || m.t === 'armadura' || m.t === 'comprarV' || m.t === 'montarV' || m.t === 'chave') {
       const op = this.op();
       const deVeiculo = m.t === 'comprarV' || m.t === 'montarV' || m.t === 'chave';
       if (!econLigada(op) && !deVeiculo) return; // chave de veículo vale mesmo sem mercado
@@ -1013,6 +1033,28 @@ export class Sala extends DurableObject {
       } else avancar(f, agora);
       const msg = { t: 'forno', x: m.x, y: m.y, z: m.z, f: fornoPublico(f, agora) };
       if (m.t === 'forno-ver') ws.send(JSON.stringify(msg)); else this.enviarTodos(msg);
+    } else if (m.t === 'pocao-ver' || m.t === 'pocao-por' || m.t === 'pocao-tirar') {
+      // suporte de poções (pocoes-regras.js): como a fornalha, o estado é do mundo e fica na sala
+      const op = this.op();
+      if (!op.fome || ![m.x, m.y, m.z].every(Number.isInteger)) return;
+      const k = m.x + ',' + m.y + ',' + m.z, ed = await this.carregarEdicoes();
+      const recusar = async (f) => { if (m.t !== 'pocao-ver') ws.send(JSON.stringify({ t: 'econ', s: await this.econDe(eu.uid) })); if (f !== undefined) ws.send(JSON.stringify({ t: 'pocao', x: m.x, y: m.y, z: m.z, f })); };
+      if (ed.get(k) !== SUPORTE) { await recusar(null); return; }
+      if (!eu.p || Math.hypot(eu.p[0] - m.x - 0.5, eu.p[1] - m.y, eu.p[2] - m.z - 0.5) > 9 || !this.balde(ws, eu, 'po', 12, 1000)) {
+        const s0 = await this.suporteDe(k); avancarSuporte(s0, Date.now()); await recusar(suportePublico(s0)); return;
+      }
+      const s = await this.suporteDe(k), agora = Date.now();
+      if (m.t !== 'pocao-ver') {
+        if (!LUGARES_SUPORTE.includes(m.k)) { await recusar(suportePublico(s, agora)); return; }
+        const econ = await this.econDe(eu.uid);
+        const a = m.t === 'pocao-por'
+          ? { t: m.t, k: m.k, id: m.id | 0, n: Math.max(1, Math.min(64, m.n | 0)), f: s, agora }
+          : { t: m.t, k: m.k, n: Math.max(1, Math.min(64, m.n | 0 || 64)), f: s, agora };
+        const r = await this.econAplicar(ws, eu, econ, a, true);
+        if (r.ok) await this.ctx.storage.put('s:' + k, s);
+      } else avancarSuporte(s, agora);
+      const msg = { t: 'pocao', x: m.x, y: m.y, z: m.z, f: suportePublico(s, agora) };
+      if (m.t === 'pocao-ver') ws.send(JSON.stringify(msg)); else this.enviarTodos(msg);
     } else if (m.t === 'bau-ver' || m.t === 'bau-por' || m.t === 'bau-tirar') {
       // baú (bau-regras.js): o que tem dentro é do mundo (todos usam o mesmo) e fica na sala
       const op = this.op();
@@ -1286,7 +1328,9 @@ export class Sala extends DurableObject {
   // bloco do mundo original que o aparelho diz ter quebrado: fornalha, baú, mesa de encantar e blocos de metal só existem feitos por alguém
   // (aí já estão nas edições); minério só no terreno clássico e só onde passou um veio dele (gerador.js)
   podeSerDoMundo(x, y, z, de) {
-    if ((de >= FORNALHA && de <= 192) || de === BAU || de === MESA_ENCANTAR || de === PORTAL) return false;
+    if ((de >= FORNALHA && de <= 192) || de === BAU || de === MESA_ENCANTAR || de === PORTAL || de === SUPORTE) return false;
+    // fungo-de-brasa: só onde o terreno da Brasa pôs (sorteio fixo pela posição, brasa-regras.js)
+    if (de === FUNGO_BRASA) return !!(this.info && this.info.classico) && fungoPossivel(this.info.semente, x, y, z, de);
     // Mundo de Brasa (brasa-regras.js): os blocos de lá só existem na faixa da Brasa de um mundo clássico
     if (de === PEDRA_BRASA || de === LUZITA || de === MINERIO_BRASA || de === AREIA_CINZA) {
       if (!(this.info && this.info.classico) || !naBrasa(z)) return false;
