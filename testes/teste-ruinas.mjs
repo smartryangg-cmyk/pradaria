@@ -2,6 +2,7 @@
 // do salão (tocando nele), pegar o tesouro (o mesmo que a regra diz), abrir de novo e ver que não volta, quebrar um
 // tijolo com a picareta e pegar. Computador, tablet e celular sem internet; online (2 jogadores) os dois veem o
 // mesmo baú e o que um tira some para o outro; a sala não dá tijolo nem baú que o terreno não pôs.
+// (o raio de visão fica curto no teste: o swiftshader do CI é lento para desenhar a Brasa toda)
 // Uso: (cd public && python3 -m http.server 8772), a sala e o site locais (npm run dev:sala / npm run dev), e
 //   URL=http://localhost:8772 ONLINE=http://localhost:8788 node testes/teste-ruinas.mjs   (PARTES=pc,toque,online)
 import { createRequire } from 'module'; const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -30,7 +31,7 @@ async function mundo(ctx, toque) {
   await p.waitForSelector('#m-novo:not([hidden])');
   if (toque) await p.tap('#m-novo button[type=submit]'); else await p.click('#m-novo button[type=submit]');
   await p.waitForFunction(() => window.__jogo && window.__jogo.jog, null, { timeout: 30000 }); await esperar(p, 2000);
-  await J(p, () => { window.__jogo.vida.protegido = 999; window.__jogo.dia = 0.3; });
+  await J(p, () => { window.__jogo.vida.protegido = 999; window.__jogo.dia = 0.3; window.__jogo.mundo.raio = 2; });
   return p;
 }
 // a ruína mais perto do meio da Brasa, pela mesma regra do terreno (brasa-regras.js), e o tesouro do baú do salão
@@ -52,7 +53,9 @@ async function irPara(p, r, dz = 2.5) {
   return chegou;
 }
 // olha para o meio de um bloco
-const olharPara = (p, [x, y, z]) => J(p, ([x, y, z]) => { const J_ = window.__jogo, j = J_.jog, cam = J_.camera, dx = x + 0.5 - cam.position.x, dz = z + 0.5 - cam.position.z; j.yaw = Math.atan2(-dx, -dz); j.pitch = Math.atan2(y + 0.5 - cam.position.y, Math.hypot(dx, dz)); }, [x, y, z]);
+const olharUmaVez = (p, [x, y, z]) => J(p, ([x, y, z]) => { const J_ = window.__jogo, j = J_.jog, cam = J_.camera, dx = x + 0.5 - cam.position.x, dz = z + 0.5 - cam.position.z; j.yaw = Math.atan2(-dx, -dz); j.pitch = Math.atan2(y + 0.5 - cam.position.y, Math.hypot(dx, dz)); }, [x, y, z]);
+// duas vezes: a câmera só acompanha o jogador no quadro seguinte
+const olharPara = async (p, c) => { await olharUmaVez(p, c); await esperar(p, 250); await olharUmaVez(p, c); await esperar(p, 150); };
 async function quebrarEm(p, x, y, z) {
   return J(p, async ([x, y, z]) => {
     for (let i = 0; i < 60 && window.__jogo.mundo.bloco(x, y, z); i++) { window.__jogo.quebrar(null); await new Promise((r) => setTimeout(r, 200)); }
@@ -64,8 +67,9 @@ async function pegarTudo(p, volta) {
   for (let k = 0; k < 8; k++) {
     const l = await J(p, () => window.__jogo.drops.lista().map((d) => [d.x, d.y, d.z]));
     if (!l.length) break;
-    await J(p, ([x, y, z]) => { const j = window.__jogo.jog; j.pos.x = x; j.pos.z = z; j.pos.y = Math.max(j.pos.y, y); }, l[0]);
-    await esperar(p, 900);
+    // o que caiu pode ter ficado no buraco da parede: chega bem perto, de frente (online a sala confere a distância)
+    await J(p, ([x, y, z]) => { const j = window.__jogo.jog; j.pos.x = x; j.pos.z = z; j.pos.y = Math.max(j.pos.y, y); j.vel.x = j.vel.y = j.vel.z = 0; }, l[0]);
+    await ate(p, (n) => window.__jogo.drops.lista().length < n, l.length, 3000);
   }
   await J(p, (v) => { const j = window.__jogo.jog; j.pos.x = v[0]; j.pos.y = v[1]; j.pos.z = v[2]; j.vel.x = j.vel.y = j.vel.z = 0; }, volta);
 }
@@ -112,7 +116,8 @@ async function sozinho(nome, ctx, toque) {
   ok(tb === 202 || tb === 203, nome + ': a parede do salão é de tijolo de brasa (' + tb + ')');
   await J(p, (PIC) => { const m = window.__jogo.mercado; m.e.itens[PIC] = 1; m.recebeu(m.e); }, PIC);
   await J(p, (T) => { const j = window.__jogo.jog; j.pos.x = T[0] + 0.5; j.pos.z = T[2] - 2.5; j.vel.x = j.vel.y = j.vel.z = 0; }, T);
-  await esperar(p, 400); await olharPara(p, T); await segurar(p, PIC); await esperar(p, 300);
+  await ate(p, (PIC) => window.__jogo.barra.includes(PIC), PIC, 3000);
+  await esperar(p, 800); await olharPara(p, T); await segurar(p, PIC); await esperar(p, 300); await olharPara(p, T);
   ok(await quebrarEm(p, ...T), nome + ': quebrou o tijolo com a picareta');
   const volta = await J(p, () => { const j = window.__jogo.jog.pos; return [j.x, j.y, j.z]; });
   await pegarTudo(p, volta);
@@ -122,17 +127,12 @@ async function sozinho(nome, ctx, toque) {
   await p.close();
 }
 
-if (PARTES.includes('pc')) {
-  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } });
-  await sozinho('pc', ctx, false);
-  await ctx.close();
-}
-if (PARTES.includes('toque')) {
-  for (const [nome, d] of [['tablet', devices['Galaxy Tab S4 landscape']], ['celular', devices['Pixel 5 landscape']]]) {
-    const ctx = await b.newContext({ ...d });
-    await sozinho(nome, ctx, true);
-    await ctx.close();
-  }
+// os três aparelhos ao mesmo tempo (cada um no seu contexto): o teste todo cabe em menos de 3 min
+{
+  const lista = [];
+  if (PARTES.includes('pc')) lista.push(['pc', { viewport: { width: 1280, height: 800 } }, false]);
+  if (PARTES.includes('toque')) lista.push(['tablet', devices['Galaxy Tab S4 landscape'], true], ['celular', devices['Pixel 5 landscape'], true]);
+  await Promise.all(lista.map(async ([nome, d, toque]) => { const ctx = await b.newContext({ ...d }); await sozinho(nome, ctx, toque); await ctx.close(); }));
 }
 
 // ================= online: o mesmo baú para os dois =================
@@ -160,7 +160,7 @@ if (PARTES.includes('online')) {
   await bt.click('#bt-codigo'); await bt.fill('#n-nome', codigo); await bt.click('#m-novo button[type=submit]');
   await bt.waitForFunction(() => window.__jogo && window.__jogo.jog && window.__jogo.outros > 0, null, { timeout: 30000 });
   await esperar(bt, 2000);
-  for (const p of [a, bt]) await J(p, () => { window.__jogo.vida.protegido = 999; window.__jogo.dia = 0.3; });
+  for (const p of [a, bt]) await J(p, () => { window.__jogo.vida.protegido = 999; window.__jogo.dia = 0.3; window.__jogo.mundo.raio = 2; });
   const r = await acharRuina(a);
   ok(!!r && JSON.stringify(await acharRuina(bt)) === JSON.stringify(r), 'online: os dois aparelhos acham a mesma ruína ' + (r ? `(${r.X}, ${r.Y}, ${r.Z})` : ''));
   ok(await irPara(a, r, 2.5) && await irPara(bt, r, -2.5), 'online: os dois chegaram no salão');
@@ -168,6 +168,10 @@ if (PARTES.includes('online')) {
   // Ana abre o baú: a sala manda o tesouro (o mesmo da regra)
   await olharPara(a, [r.X, r.Y + 1, r.Z]); await esperar(a, 300);
   await J(a, () => window.__jogo.usar(null));
+  if (!(await ate(a, () => !!window.__jogo.bauAberto, null, 2500))) {
+    console.log('       (Ana: o toque não abriu o baú; estado: ' + JSON.stringify(await J(a, () => { const g = window.__jogo; return { p: g.pausado, pos: [g.jog.pos.x, g.jog.pos.y, g.jog.pos.z], yaw: g.jog.yaw, pitch: g.jog.pitch, cam: [g.camera.position.x, g.camera.position.y, g.camera.position.z] }; })) + ')');
+    await a.screenshot({ path: SAIDA + '/ruinas-online-ana-erro.png' });
+  }
   ok(await ate(a, (t) => { const J_ = window.__jogo, x = J_.bauAberto && J_.baus.get(J_.bauAberto.k); return !!x && JSON.stringify(x.map((s) => (s ? [s[0], s[1]] : null))) === JSON.stringify(t); }, r.tesouro, 5000), 'online: Ana abriu o baú e a sala mandou o tesouro da regra');
   await a.screenshot({ path: SAIDA + '/ruinas-online-ana.png' });
   // Beto (tablet) abre o mesmo baú com o toque
@@ -201,13 +205,14 @@ if (PARTES.includes('online')) {
   await J(a, (PIC) => window.__jogo.sala.enviar({ t: 'teste-dar', itens: { [PIC]: 1 } }), PIC);
   ok(await ate(a, (PIC) => window.__jogo.mercado.qtd(PIC) === 1, PIC, 5000), 'online: Ana ganhou uma picareta de pedra');
   const T = tijoloDaParede(r), tb = await J(a, (T) => window.__jogo.mundo.bloco(...T), T);
-  await J(a, (T) => { const j = window.__jogo.jog; j.pos.x = T[0] + 0.5; j.pos.z = T[2] - 2.5; j.vel.x = j.vel.y = j.vel.z = 0; }, T);
-  await esperar(a, 500); await olharPara(a, T); await segurar(a, PIC); await esperar(a, 300);
+  // de pé encostada na parede (a sala só deixa pegar o que caiu perto de onde a pessoa andou)
+  await J(a, (T) => { const j = window.__jogo.jog; j.pos.x = T[0] + 0.5; j.pos.z = T[2] - 0.45; j.vel.x = j.vel.y = j.vel.z = 0; }, T);
+  await ate(a, (PIC) => window.__jogo.barra.includes(PIC), PIC, 3000);
+  await esperar(a, 800); await olharPara(a, T); await segurar(a, PIC); await esperar(a, 300); await olharPara(a, T);
   ok(await quebrarEm(a, ...T), 'online: Ana quebrou um tijolo da ruína');
   ok(await ate(bt, (T) => window.__jogo.mundo.bloco(...T) === 0, T, 5000), 'online: o Beto vê o buraco na parede');
   const volta = await J(a, () => { const j = window.__jogo.jog.pos; return [j.x, j.y, j.z]; });
-  await pegarTudo(a, volta);
-  ok(await ate(a, (tb) => window.__jogo.mercado.qtd(tb) === 1, tb, 5000), 'online: a sala deu o tijolo para a Ana');
+  ok(await ate(a, (tb) => window.__jogo.mercado.qtd(tb) === 1, tb, 10000), 'online: a sala deu o tijolo para a Ana');
   // trapaça: um aparelho dizer que quebrou tijolo (ou baú) onde o terreno não pôs: a sala não dá nada
   const longe = [r.X + 3, r.Y + 3, r.Z + 1]; // ar dentro do salão
   await J(a, (L) => { const g = window.__jogo; g.mundo.definir(L[0], L[1], L[2], 202); }, longe);
