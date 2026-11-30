@@ -73,7 +73,7 @@ import { Lobby } from './lobby.js';
 import { criarAmigos } from './amigos.js';
 import { jogo as dadosJogo } from './jogos.js';
 import { criarPortal } from './portal.js';
-import { naBrasa } from './brasa-regras.js';
+import { naBrasa, bauDaRuina, tesouroBau } from './brasa-regras.js';
 
 const $ = (s) => document.querySelector(s);
 ligarThree(THREE);
@@ -1019,20 +1019,33 @@ function painelForno() {
 let bauAberto = null;
 const baus = new Map(); // "x,y,z" -> 27 espaços
 const chaveBaus = () => chaveInv().replace('pradaria.inv.', 'pradaria.baus.');
+// baús das ruínas da Brasa (brasa-regras.js) que já foram abertos ou quebrados neste aparelho: o tesouro sai só
+// uma vez (depois o baú é como outro qualquer). Online quem lembra é a sala.
+const ruinasAbertas = new Set();
+const chaveRuinas = () => chaveInv().replace('pradaria.inv.', 'pradaria.ruinas.');
 function carregarBaus() {
-  baus.clear();
+  baus.clear(); ruinasAbertas.clear();
   if (sala) return;
   try { const o = JSON.parse(localStorage.getItem(chaveBaus()) || '{}'); for (const k in o) baus.set(k, normalizarBau(o[k])); } catch {}
+  try { for (const k of JSON.parse(localStorage.getItem(chaveRuinas()) || '[]')) if (typeof k === 'string') ruinasAbertas.add(k); } catch {}
 }
 function salvarBaus() {
   if (sala) return;
   const o = {};
   for (const [k, b] of baus) if (!vazioBau(b)) o[k] = b;
-  try { localStorage.setItem(chaveBaus(), JSON.stringify(o)); } catch {}
+  try { localStorage.setItem(chaveBaus(), JSON.stringify(o)); localStorage.setItem(chaveRuinas(), JSON.stringify([...ruinasAbertas])); } catch {}
+}
+// sem internet: o baú das ruínas nunca mexido ganha o tesouro dele (sai da semente e do lugar) na primeira vez
+function bauDaRuinaLocal(x, y, z, k) {
+  if (sala || ruinasAbertas.has(k) || !mundo || !mundo.gen || !naBrasa(z) || !bauDaRuina(mundo.semente, x, y, z)) return;
+  ruinasAbertas.add(k);
+  if (!baus.has(k)) baus.set(k, normalizarBau(tesouroBau(mundo.semente, x, y, z)));
+  salvarBaus();
 }
 function abrirBau(x, y, z) {
   fecharFornalha(); fecharMesa();
   bauAberto = { x, y, z, k: fornoK(x, y, z) };
+  bauDaRuinaLocal(x, y, z, bauAberto.k);
   if (sala) sala.enviar({ t: 'bau-ver', x, y, z });
   inv.mudarGrade(2);
   abrirInventario('mochila');
@@ -1180,9 +1193,10 @@ function bauSumiu(x, y, z) {
   const k = fornoK(x, y, z);
   if (bauAberto && bauAberto.k === k && !$('#inventario').hidden) fecharJanelas();
   if (sala) return;
+  bauDaRuinaLocal(x, y, z, k); // quebrou o baú das ruínas sem abrir: o tesouro cai do mesmo jeito
   const b = baus.get(k);
   baus.delete(k);
-  if (!b) return;
+  if (!b) { salvarBaus(); return; }
   for (const [id, n, c, d] of conteudoBau(b)) drops.novoLocal(id, n, x + 0.5, y + 0.4, z + 0.5, null, '', c, d ? [d] : null);
   salvarBaus();
 }
@@ -2524,7 +2538,7 @@ function jogarLocal(novo = null, idadeOk = false) {
   if (novo) salvarLocal();
   cmd.entrouLocal();
   mercado.iniciar({ opcoes: opcoesMundo, novo: !!novo });
-  if (novo) try { localStorage.removeItem('pradaria.inv.local'); localStorage.removeItem('pradaria.corpo.local'); localStorage.removeItem('pradaria.fornos.local'); localStorage.removeItem('pradaria.baus.local'); } catch {}
+  if (novo) try { localStorage.removeItem('pradaria.inv.local'); localStorage.removeItem('pradaria.corpo.local'); localStorage.removeItem('pradaria.fornos.local'); localStorage.removeItem('pradaria.baus.local'); localStorage.removeItem('pradaria.ruinas.local'); } catch {}
   prepararInventario();
   desenharBarra();
   $('#status').innerHTML = comIcone('casa', 'Sem internet');

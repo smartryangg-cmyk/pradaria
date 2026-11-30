@@ -12,7 +12,7 @@ import { MINERIOS, minerioPossivel, NIVEL_MAR, G as BLOCOS_GERADOR } from '../..
 import { contarEstantes } from '../../public/js/encantos-regras.js';
 import {
   PORTAL, PEDRA_BRASA, LUZITA, MINERIO_BRASA, AREIA_CINZA, acharVao, molduraNova, paraBrasa, paraCima, naBrasa, minerioBrasaPossivel,
-  RAIO_BUSCA_BRASA, RAIO_BUSCA_CIMA,
+  RAIO_BUSCA_BRASA, RAIO_BUSCA_CIMA, TIJOLO_BRASA, TIJOLO_ENTALHADO, ruinaPossivel, bauDaRuina, tesouroBau,
 } from '../../public/js/brasa-regras.js';
 const MESA_ENCANTAR = 194;
 const FORNALHA = 188;
@@ -188,6 +188,18 @@ export class Sala extends DurableObject {
     let b = this.baus.get(k);
     if (!b) { b = normalizarBau(await this.ctx.storage.get('k:' + k)); this.baus.set(k, b); if (this.baus.size > 500) this.baus.clear(); }
     return b;
+  }
+  // baú das ruínas da Brasa (brasa-regras.js): nasce do terreno, ninguém colocou. Na primeira vez que alguém mexe,
+  // a sala grava o baú nas edições com o tesouro (que sai da semente e do lugar); daí em diante é um baú comum:
+  // o que alguém tirou sumiu para todos e não volta (nem quebrando e pondo de novo)
+  async bauDaRuinaVira(k, x, y, z, ed) {
+    if (ed.has(k) || !(this.info && this.info.classico) || ed.size >= MAX_EDICOES || !bauDaRuina(this.info.semente, x, y, z)) return false;
+    const b = normalizarBau(tesouroBau(this.info.semente, x, y, z));
+    ed.set(k, BAU);
+    await this.ctx.storage.put('b:' + k, BAU);
+    await this.ctx.storage.put('k:' + k, b);
+    (this.baus ??= new Map()).set(k, b);
+    return true;
   }
   // o baú saiu dali: o que estava dentro cai no chão (com a marca de comprado e o desgaste)
   async bauSumiu(x, y, z, q) {
@@ -572,6 +584,8 @@ export class Sala extends DurableObject {
       if (econ && op.sobrevivencia && m.j && b === 32) return;
       const ed = await this.carregarEdicoes();
       const k = x + ',' + y + ',' + z;
+      // quebrou um baú das ruínas que ninguém abriu: vira baú gravado (o tesouro cai no chão, como um baú comum)
+      if (m.j && b !== BAU && (m.de | 0) === BAU && !ed.has(k)) await this.bauDaRuinaVira(k, x, y, z, ed);
       // sem "j" (não foi a mão do jogador): só toques (porta, forno, alavanca...) e a física (areia caindo, folhas...)
       // no mundo de Guerra o forte inimigo (radar, canhões) é destruído pelos tiros: some bloco do mundo original
       // sem a mão do jogador. O que alguém construiu (já está nas edições) continua protegido.
@@ -1020,6 +1034,7 @@ export class Sala extends DurableObject {
       const k = m.x + ',' + m.y + ',' + m.z, ed = await this.carregarEdicoes();
       // recusou: devolve a mochila certa e o baú certo (o aparelho já tinha mexido nos dois)
       const recusar = async (b) => { if (m.t !== 'bau-ver') ws.send(JSON.stringify({ t: 'econ', s: await this.econDe(eu.uid) })); if (b !== undefined) ws.send(JSON.stringify({ t: 'bau', x: m.x, y: m.y, z: m.z, b })); };
+      if (!ed.has(k)) await this.bauDaRuinaVira(k, m.x, m.y, m.z, ed); // baú das ruínas da Brasa (nasceu do terreno)
       if (ed.get(k) !== BAU) { await recusar(null); return; }
       if (!eu.p || Math.hypot(eu.p[0] - m.x - 0.5, eu.p[1] - m.y, eu.p[2] - m.z - 0.5) > 9 || !this.balde(ws, eu, 'ba', 15, 1000)) { await recusar(await this.bauDe(k)); return; }
       const b = await this.bauDe(k);
@@ -1288,6 +1303,8 @@ export class Sala extends DurableObject {
   podeSerDoMundo(x, y, z, de) {
     if ((de >= FORNALHA && de <= 192) || de === BAU || de === MESA_ENCANTAR || de === PORTAL) return false;
     // Mundo de Brasa (brasa-regras.js): os blocos de lá só existem na faixa da Brasa de um mundo clássico
+    // ruínas da Brasa: os tijolos, a grade e o enfeite só onde o terreno pôs a ruína (conta da semente)
+    if (de >= TIJOLO_BRASA && de <= TIJOLO_ENTALHADO) return !!(this.info && this.info.classico) && ruinaPossivel(this.info.semente, x, y, z, de);
     if (de === PEDRA_BRASA || de === LUZITA || de === MINERIO_BRASA || de === AREIA_CINZA) {
       if (!(this.info && this.info.classico) || !naBrasa(z)) return false;
       return de !== MINERIO_BRASA || minerioBrasaPossivel(this.info.semente, x, y, z, de);
