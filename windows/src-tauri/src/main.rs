@@ -72,6 +72,7 @@ fn main() {
                 versao
             );
             let fora = app.handle().clone();
+            let fora_janela = app.handle().clone();
             WebviewWindowBuilder::new(app, "principal", WebviewUrl::App("index.html".into()))
                 .title("Pradaria")
                 .inner_size(1280.0, 760.0)
@@ -89,6 +90,14 @@ fn main() {
                         let _ = fora.opener().open_url(u.as_str(), None::<&str>);
                     }
                     false
+                })
+                // target="_blank" / window.open (ex.: "Informações para pais"): sem isto o WebView2 só ignora o clique.
+                // Abre no navegador do computador e não cria janela nova dentro do app.
+                .on_new_window(move |u, _| {
+                    if matches!(u.scheme(), "http" | "https" | "mailto") {
+                        let _ = fora_janela.opener().open_url(u.as_str(), None::<&str>);
+                    }
+                    tauri::webview::NewWindowResponse::Deny
                 })
                 .build()?;
             Ok(())
