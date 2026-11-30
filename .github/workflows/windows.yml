@@ -1,0 +1,104 @@
+# Gera o app do Pradaria para Windows (windows/): Tauri 2 + WebView2 (o Edge que já vem no Windows 10/11).
+# Sai um instalador pequeno (pradaria-windows.exe, instala sem pedir administrador) e um portátil (pradaria-windows-portatil.exe).
+# Teste de verdade num Windows do GitHub: instala, abre o app, entra numa conta, cria mundo, joga e joga online com um segundo jogador.
+# No main, anexa os dois arquivos na release "latest" (a mesma do APK): .../releases/latest/download/pradaria-windows.exe
+name: windows
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['windows/**', '.github/workflows/windows.yml', 'testes/teste-app-windows.mjs']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    env:
+      VERSAO: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: windows/src-tauri -> target
+          cache-on-failure: true
+      - name: Ícones do app (a partir do ícone do jogo)
+        working-directory: windows
+        run: npx --yes @tauri-apps/cli@2 icon ../public/icone-512.png
+      - name: Gerar app e instalador
+        working-directory: windows
+        shell: bash
+        run: |
+          npx --yes @tauri-apps/cli@2 build --config "{\"version\":\"$VERSAO\"}"
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe ../pradaria-windows.exe
+          cp src-tauri/target/release/pradaria.exe ../pradaria-windows-portatil.exe
+          ls -la ../pradaria-windows*.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pradaria-windows
+          path: pradaria-windows*.exe
+      - name: Instalar (como uma pessoa faria, sem administrador) e abrir o app
+        shell: pwsh
+        run: |
+          Start-Process -Wait -FilePath .\pradaria-windows.exe -ArgumentList '/S'
+          $exe = Get-ChildItem "$env:LOCALAPPDATA" -Filter pradaria.exe -Recurse -Depth 3 -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { Write-Error "o instalador não instalou o pradaria.exe"; exit 1 }
+          Write-Host "Instalado em $($exe.FullName)"
+          $atalho = Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Filter *.lnk -Recurse | Where-Object Name -like 'Pradaria*'
+          if (-not $atalho) { Write-Error "sem atalho do Pradaria no menu Iniciar"; exit 1 }
+          Write-Host "Atalho: $($atalho.FullName)"
+          $env:PRADARIA_DEPURAR = '9222'
+          Start-Process -FilePath $exe.FullName
+      - name: Navegador do segundo jogador (Playwright + Chromium)
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install chromium
+      - name: Teste de verdade do app
+        shell: bash
+        run: |
+          mkdir -p saida-win
+          SAIDA=$PWD/saida-win node testes/teste-app-windows.mjs
+      - name: Foto da tela inteira do Windows
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $img = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($img)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          New-Item -ItemType Directory -Force saida-win | Out-Null
+          $img.Save("$PWD\saida-win\area-de-trabalho.png")
+          Get-Process pradaria -ErrorAction SilentlyContinue | Format-Table Id, WorkingSet64, CPU
+      - name: Fotos pequenas no registro (para conferir sem baixar o artefato)
+        if: always()
+        shell: bash
+        run: |
+          pip install -q pillow
+          for f in saida-win/*.png; do
+            [ -f "$f" ] || continue
+            python -c "import sys;from PIL import Image;i=Image.open(sys.argv[1]).convert('RGB');i.thumbnail((800,800));i.save('p.jpg',quality=60)" "$f"
+            echo "FOTO-INICIO $(basename "$f")"; base64 -w0 p.jpg; echo; echo "FOTO-FIM"
+          done
+      - name: Guardar fotos
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: teste-windows
+          path: saida-win
+      - name: Publicar na release latest (junto do APK)
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(gh release view --json tagName -q .tagName)
+          gh release upload "$TAG" pradaria-windows.exe pradaria-windows-portatil.exe --clobber
+          echo "Publicado em $TAG: https://github.com/${{ github.repository }}/releases/latest/download/pradaria-windows.exe"
