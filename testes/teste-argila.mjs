@@ -4,7 +4,7 @@
 // Não há item de tijolo no jogo (o Tijolo é bloco): a bola de argila não vai para a fornalha.
 // Regras no node, tablet (toques) e PC (mouse) sem internet.
 // Uso: (cd public && python3 -m http.server 8765) e
-//   node testes/teste-argila.mjs        (PARTES=regras,tablet,pc)
+//   node testes/teste-argila.mjs        (PARTES=regras,tablet,pc,online; online precisa da sala de teste)
 import { createRequire } from 'module'; const { chromium, devices } = createRequire(import.meta.url)('playwright');
 import { ITENS } from '../public/js/blocos.js';
 import { tempoQuebrar } from '../public/js/quebra-regras.js';
@@ -15,7 +15,8 @@ import { FORNO_FAZ } from '../public/js/fornalha-regras.js';
 import { normalizarOpcoes, PADRAO_NOVO } from '../public/js/opcoes-mundo.js';
 import { aplicar, opcoesEcon, estadoNovo, normalizar } from '../public/js/economia.js';
 const URL = process.env.URL || 'http://localhost:8765', SAIDA = process.env.SAIDA || '/tmp';
-const PARTES = (process.env.PARTES || 'regras,tablet,pc').split(',');
+const ONLINE = process.env.ONLINE || 'http://localhost:8788';
+const PARTES = (process.env.PARTES || 'regras,tablet,pc,online').split(',');
 let falhas = 0; const erros = [];
 const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALHA ') + m); if (!c) falhas++; };
 const BARRO = 145, BOLA = 1024, PA = 1005, PICARETA = 1001;
@@ -185,6 +186,81 @@ async function local(nome, toque, ctx) {
 
 if (PARTES.includes('tablet')) await local('tablet', true, await b.newContext({ ...devices['Galaxy Tab S4'] }));
 if (PARTES.includes('pc')) await local('pc', false, await b.newContext({ viewport: { width: 1280, height: 800 } }));
+
+if (PARTES.includes('online')) {
+  const sfx = Array.from({ length: 6 }, () => 'bdgkmvwxyz'[Math.floor(Math.random() * 10)]).join('');
+  async function pagina(nome, toque) {
+    const ctx = await b.newContext(toque ? { ...devices['Galaxy Tab S4'] } : { viewport: { width: 1100, height: 720 } });
+    const p = await ctx.newPage(); vigiar(p, nome);
+    await p.goto(ONLINE + '/#teste');
+    return p;
+  }
+  async function conta(p, nome) {
+    await p.click('#bt-criar-conta'); await p.fill('#c-nome', nome); await p.fill('#c-senha', 'senha123');
+    if (await p.isVisible('#c-adulto-ok')) await p.check('#c-adulto-ok');
+    if (await p.isVisible('#c-nasc .d-ano')) { await p.selectOption('#c-nasc .d-dia', '1'); await p.selectOption('#c-nasc .d-mes', '1'); await p.selectOption('#c-nasc .d-ano', '1990'); }
+    await p.click('#c-ok');
+    await p.waitForSelector('#m-jogos:not([hidden]), #m-mundos:not([hidden])', { timeout: 90000 }); if (await p.isVisible('#m-jogos')) await p.click('.jogo[data-jogo=pradaria]');
+    await p.waitForSelector('#m-mundos:not([hidden])', { timeout: 90000 });
+  }
+  const a = await pagina('Ana', true);
+  await conta(a, 'Ana' + sfx);
+  await a.click('#bt-novo-mundo'); await a.fill('#n-nome', 'Argila');
+  await a.click('#m-novo button[type=submit]');
+  await a.waitForFunction(() => window.__jogo && window.__jogo.jog && window.__jogo.sala, null, { timeout: 30000 });
+  await esperar(a, 2500);
+  await J(a, () => { window.__jogo.dia = 0.3; window.__jogo.vida.protegido = 1e9; });
+  const codigo = await J(a, () => window.__jogo.sala.codigo);
+  const bt = await pagina('Beto', false);
+  await conta(bt, 'Beto' + sfx);
+  await bt.click('#bt-codigo'); await bt.fill('#n-nome', codigo); await bt.click('#m-novo button[type=submit]');
+  await bt.waitForFunction(() => window.__jogo && window.__jogo.jog && window.__jogo.outros > 0, null, { timeout: 30000 });
+  await esperar(bt, 2000);
+  // aparelho modificado: "quebrei barro do mundo" num lugar onde o gerador nunca põe argila; a sala não dá bolas
+  const longe = await J(a, () => { const j = window.__jogo.jog; return { x: Math.floor(j.pos.x) + 2, y: 120, z: Math.floor(j.pos.z) }; });
+  await J(a, (f) => window.__jogo.sala.enviar({ t: 'bloco', x: f.x, y: f.y, z: f.z, b: 0, de: 145, j: 1, mao: 0 }), longe);
+  await esperar(a, 2500);
+  ok(!await qtd(a, BOLA) && !await J(a, () => window.__jogo.drops.lista().some((d) => d.id === 1024)), 'online: barro inventado no ar não dá bolas de argila');
+  // uma mancha de verdade: a Ana mergulha até ela e quebra segurando, olhando para baixo
+  const alvo = await J(a, async () => {
+    const { argilaPerto, NIVEL_MAR, ARGILA_FUNDO } = await import('/js/gerador.js');
+    const J_ = window.__jogo, m = J_.mundo, x0 = Math.floor(J_.jog.pos.x), z0 = Math.floor(J_.jog.pos.z);
+    for (let r = 0; r < 600; r += 1) for (let k = -r; k <= r; k++) for (const [x, z] of [[x0 + k, z0 - r], [x0 + k, z0 + r], [x0 - r, z0 + k], [x0 + r, z0 + k]]) {
+      if (!argilaPerto(m.semente, x, z)) continue;
+      const c = m.gen.coluna(x, z);
+      if (c.h < NIVEL_MAR && NIVEL_MAR - c.h <= ARGILA_FUNDO && [0, 1, 3, 12].includes(c.b)) return { x, y: c.h, z };
+    }
+    return null;
+  });
+  ok(!!alvo, `online: o gerador tem uma mancha de argila (${JSON.stringify(alvo)})`);
+  if (alvo) {
+    for (const p of [a, bt]) await J(p, (q) => { const j = window.__jogo.jog; j.voando = true; j.pos.x = q.x + 0.5; j.pos.y = q.y + 1.2; j.pos.z = q.z + (q.beto ? 4.5 : 0.5); j.vel.x = j.vel.y = j.vel.z = 0; j.yaw = 0; j.pitch = q.beto ? -0.5 : -Math.PI / 2 + 0.01; }, { ...alvo, beto: p === bt });
+    const ok1 = await ate(a, (q) => window.__jogo.mundo.bloco(q.x, q.y, q.z) === 145, alvo, 30000);
+    const ok2 = await ate(bt, (q) => window.__jogo.mundo.bloco(q.x, q.y, q.z) === 145, alvo, 30000);
+    ok(ok1 && ok2, 'online: os dois veem o barro no fundo da água');
+    await esperar(a, 1500);
+    const s = await J(a, async (q) => {
+      const J_ = window.__jogo, t0 = performance.now();
+      while (performance.now() - t0 < 20000) {
+        const j = J_.jog; j.voando = true; j.pos.x = q.x + 0.5; j.pos.z = q.z + 0.5; j.pos.y = q.y + 1.2; j.vel.x = j.vel.y = j.vel.z = 0; j.pitch = -Math.PI / 2 + 0.01;
+        J_.quebrar(null); await new Promise((r) => setTimeout(r, 50));
+        if (J_.mundo.bloco(q.x, q.y, q.z) !== 145) return (performance.now() - t0) / 1000;
+      }
+      return null;
+    }, alvo);
+    ok(s !== null, `online: a Ana quebrou o barro debaixo da água em ${s && s.toFixed(2)} s`);
+    ok(await ate(bt, (q) => window.__jogo.mundo.bloco(q.x, q.y, q.z) !== 145, alvo, 6000), 'online: o barro sumiu para o Beto');
+    await ate(a, () => window.__jogo.drops.lista().some((d) => d.id === 1024), null, 6000);
+    for (let k = 0; k < 10 && (await qtd(a, BOLA)) !== 4; k++) {
+      await J(a, () => { const d = window.__jogo.drops.lista().find((q) => q.id === 1024); if (!d) return; const j = window.__jogo.jog; j.voando = true; j.pos.x = d.x; j.pos.y = d.y; j.pos.z = d.z; j.vel.x = j.vel.y = j.vel.z = 0; });
+      await ate(a, () => window.__jogo.mercado.qtd(1024) === 4, null, 1500);
+    }
+    await esperar(a, 1500);
+    ok(await qtd(a, BOLA) === 4 && !await qtd(a, BARRO), `online: a sala deu 4 bolas de argila para a Ana (${await qtd(a, BOLA)})`);
+    await bt.screenshot({ path: SAIDA + '/argila-online-beto.png' });
+  }
+  await a.context().close(); await bt.context().close();
+}
 
 console.log(erros.length ? 'ERROS NO CONSOLE: ' + erros.join(' | ') : 'sem erros no console');
 console.log(falhas || erros.length ? `FALHOU (${falhas})` : 'TUDO OK');
