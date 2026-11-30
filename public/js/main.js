@@ -1563,7 +1563,7 @@ addEventListener('keydown', (e) => {
 let tetoMemoria = 0;
 const distVisao = () => { const d = tvLeve() && !ajustes.distManual ? Math.min(ajustes.dist, TV_LEVE.dist) : Math.max(ajustes.dist, opcoesGraficas().visao || 0); return tetoMemoria ? Math.min(d, tetoMemoria) : d; };
 const raioVisao = () => Math.min(9, distVisao() + raioExtraMundo());
-$('#aj-dist').addEventListener('input', (e) => { ajustes.dist = +e.target.value; ajustes.distManual = true; if (mundo) mundo.raio = raioVisao(); salvarAjustes(); ajustarNevoa(); });
+$('#aj-dist').addEventListener('input', (e) => { ajustes.dist = +e.target.value; ajustes.distManual = true; tetoMemoria = 0; if (mundo) mundo.raio = raioVisao(); salvarAjustes(); ajustarNevoa(); });
 $('#aj-graf').addEventListener('change', (e) => {
   ajustes.graf = e.target.value;
   ajustes.grafManual = ajustes.graf !== 'auto';
