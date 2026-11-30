@@ -13,8 +13,12 @@ import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
@@ -51,15 +55,27 @@ public class Principal extends Activity {
     private ValueCallback<Uri[]> escolhaArquivo;
     private PermissionRequest pedidoMicrofone;
     private String textoParaSalvar;
+    /** quedas seguidas do WebView: recria até QUEDAS_MAX vezes em JANELA_QUEDAS; depois para (evita laço) */
+    private static final int QUEDAS_MAX = 3;
+    private static final long JANELA_QUEDAS = 60_000;
+    private final long[] quedas = new long[QUEDAS_MAX];
+    private int nQuedas;
 
     @Override
     protected void onCreate(Bundle salvo) {
         super.onCreate(salvo);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        Window w = getWindow();
+        w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= 28) {
-            getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            WindowManager.LayoutParams a = w.getAttributes();
+            a.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            w.setAttributes(a);
         }
+        // o jogo desenha atrás das barras (que ficam escondidas); quando aparecem por um instante, são pretas
+        if (Build.VERSION.SDK_INT >= 30) w.setDecorFitsSystemWindows(false);
+        barrasPretas(w);
         raiz = new FrameLayout(this);
+        raiz.setBackground(null); // por baixo fica o fundo de abertura da janela
         setContentView(raiz);
         seguirTeclado();
         telaCheia();
@@ -93,13 +109,8 @@ public class Principal extends Activity {
             web = new WebView(this);
         } catch (Throwable e) {
             // aparelho sem o "Android System WebView" (ou desativado)
-            TextView t = new TextView(this);
-            t.setText("Este aparelho precisa do \"Android System WebView\" atualizado para abrir o Pradaria.\n\nAtualize pela Play Store e abra de novo.");
-            t.setTextSize(22);
-            t.setTextColor(Color.WHITE);
-            t.setBackgroundColor(Color.parseColor("#1F4F7A"));
-            t.setPadding(60, 60, 60, 60);
-            raiz.addView(t, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            web = null;
+            mostrarAviso("Este aparelho precisa do \"Android System WebView\" atualizado para abrir o Pradaria.\n\nAtualize pela Play Store e abra de novo.");
             return;
         }
         // transparente até o jogo desenhar: aparece o fundo de abertura (céu + desenho)
@@ -133,6 +144,9 @@ public class Principal extends Activity {
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
+        web.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
+        web.setSoundEffectsEnabled(false); // sem "clique" do sistema a cada toque
+        if (Build.VERSION.SDK_INT >= 26) web.setDefaultFocusHighlightEnabled(false); // sem moldura de foco do Android
         if (Build.VERSION.SDK_INT >= 26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
 
         web.addJavascriptInterface(new PonteApp(), "PradariaApp");
@@ -162,10 +176,15 @@ public class Principal extends Activity {
 
             @Override
             public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail detalhe) {
-                // o jogo derrubou o WebView (pouca memória): recria e abre de novo
-                raiz.removeView(web);
-                web.destroy();
-                web = null;
+                // o jogo derrubou o WebView (pouca memória): recria e abre de novo — mas não em laço
+                raiz.removeView(v);
+                v.destroy();
+                if (v == web) web = null;
+                if (web != null) return true; // já recriado
+                if (!podeRecriar()) {
+                    mostrarAviso("O Pradaria fechou várias vezes seguidas (pouca memória no aparelho).\n\nFeche outros apps e abra o Pradaria de novo.");
+                    return true;
+                }
                 criarWeb();
                 if (web != null) web.loadUrl(endereco(null));
                 return true;
@@ -234,6 +253,15 @@ public class Principal extends Activity {
      * cobriria o campo de senha e o botão Entrar. Aqui o jogo encolhe para caber em cima do teclado.
      */
     private void seguirTeclado() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            // Android 11+: a janela vai até a borda (setDecorFitsSystemWindows false); a altura do teclado vem dos insets
+            raiz.setOnApplyWindowInsetsListener((v, ins) -> {
+                int fundo = ins.isVisible(WindowInsets.Type.ime()) ? ins.getInsets(WindowInsets.Type.ime()).bottom : 0;
+                if (v.getPaddingBottom() != fundo) v.setPadding(0, 0, 0, fundo);
+                return ins;
+            });
+            return;
+        }
         raiz.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
             Rect r = new Rect();
             raiz.getWindowVisibleDisplayFrame(r);
@@ -342,12 +370,48 @@ public class Principal extends Activity {
     }
 
     private void perguntarSair() {
-        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
+        if (isFinishing()) return;
+        AlertDialog d = new AlertDialog.Builder(this, R.style.Tema_Dialogo)
                 .setTitle("Sair do Pradaria?")
-                .setPositiveButton("Sair", (d, q) -> finish())
-                .setNegativeButton("Continuar", (d, q) -> d.dismiss())
-                .setOnDismissListener(d -> telaCheia())
-                .show();
+                .setPositiveButton("Sair", (x, q) -> finish())
+                .setNegativeButton("Continuar", (x, q) -> x.dismiss())
+                .setOnDismissListener(x -> telaCheia())
+                .create();
+        // o diálogo tem janela própria e, ao ganhar foco, faria as barras do sistema aparecerem.
+        // Técnica clássica: mostra sem foco, já em tela cheia, e só depois devolve o foco.
+        Window dw = d.getWindow();
+        if (dw == null) { d.show(); return; }
+        dw.setFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams a = dw.getAttributes();
+            a.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            dw.setAttributes(a);
+        }
+        esconderBarras(dw);
+        d.show();
+        esconderBarras(dw);
+        dw.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+    }
+
+    /** permite recriar o WebView no máximo QUEDAS_MAX vezes por minuto */
+    private boolean podeRecriar() {
+        long agora = SystemClock.elapsedRealtime();
+        int recentes = 0;
+        for (long t : quedas) if (t != 0 && agora - t < JANELA_QUEDAS) recentes++;
+        if (recentes >= QUEDAS_MAX) return false;
+        quedas[nQuedas++ % QUEDAS_MAX] = agora;
+        return true;
+    }
+
+    /** tela de aviso nativa (sem WebView), na cor do jogo */
+    private void mostrarAviso(String txt) {
+        TextView t = new TextView(this);
+        t.setText(txt);
+        t.setTextSize(22);
+        t.setTextColor(Color.WHITE);
+        t.setBackgroundColor(Color.parseColor("#1F4F7A"));
+        t.setPadding(60, 60, 60, 60);
+        raiz.addView(t, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
     private boolean temInternet() {
@@ -377,14 +441,64 @@ public class Principal extends Activity {
         }
     }
 
-    @SuppressWarnings("deprecation")
     private void telaCheia() {
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        esconderBarras(getWindow());
+    }
+
+    /**
+     * Tela cheia de app: esconde barra de status e de navegação; um deslize da borda mostra por um instante.
+     * Android 11+ usa WindowInsetsController; antes disso, as flags antigas (minSdk 21).
+     */
+    @SuppressWarnings("deprecation")
+    private static void esconderBarras(Window w) {
+        if (w == null) return;
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController c = w.getInsetsController();
+            if (c != null) {
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+            }
+            return;
+        }
+        w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+
+    /** barras do sistema pretas (quando aparecem por um instante), sem véu de contraste por cima */
+    @SuppressWarnings("deprecation")
+    private static void barrasPretas(Window w) {
+        if (Build.VERSION.SDK_INT >= 35) return; // Android 15 ignora a cor: as barras ficam por cima do jogo
+        w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        w.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+        w.setStatusBarColor(Color.BLACK);
+        w.setNavigationBarColor(Color.BLACK);
+        if (Build.VERSION.SDK_INT >= 29) {
+            w.setNavigationBarContrastEnforced(false);
+            w.setStatusBarContrastEnforced(false);
+        }
+    }
+
+    /** pouca memória no aparelho: o jogo pode soltar texturas, pedaços do mundo longe etc. */
+    private void avisarPoucaMemoria(int nivel) {
+        if (web == null) return;
+        web.evaluateJavascript("(function(n){try{if(typeof window.pradariaPoucaMemoria==='function')window.pradariaPoucaMemoria(n);}catch(e){}})(" + nivel + ")", null);
+    }
+
+    @Override
+    public void onTrimMemory(int nivel) {
+        super.onTrimMemory(nivel);
+        avisarPoucaMemoria(nivel);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onLowMemory() {
+        super.onLowMemory();
+        avisarPoucaMemoria(80); // 80 = TRIM_MEMORY_COMPLETE (o pior nível)
     }
 
     @Override
