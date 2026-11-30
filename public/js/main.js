@@ -74,6 +74,7 @@ import { criarAmigos } from './amigos.js';
 import { jogo as dadosJogo } from './jogos.js';
 import { criarPortal } from './portal.js';
 import { naBrasa } from './brasa-regras.js';
+import { protegerAtalhos } from './atalhos.js';
 
 const $ = (s) => document.querySelector(s);
 ligarThree(THREE);
@@ -1506,6 +1507,8 @@ $('#bt-tela').addEventListener('click', alternarTela);
 $('#bt-tela2').addEventListener('click', alternarTela);
 document.addEventListener('fullscreenchange', atualizarBotaoTela);
 document.addEventListener('webkitfullscreenchange', atualizarBotaoTela);
+// atalhos do navegador (Ctrl+D favorito, Ctrl+S salvar, Tab, Alt...) não roubam o jogo
+protegerAtalhos(() => jogando);
 
 // ---------- instalar o app ----------
 if (!appAndroid && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('/sw.js').catch(() => {});
