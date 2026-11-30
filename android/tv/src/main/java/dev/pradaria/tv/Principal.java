@@ -6,13 +6,9 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
-import android.view.WindowInsets;
-import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.RenderProcessGoneDetail;
@@ -42,11 +38,6 @@ public class Principal extends Activity {
     private Pacote pacote;
     private boolean semInternet = false;
     private boolean perguntouSair = false;
-    /** quedas seguidas do WebView: recria até QUEDAS_MAX vezes em JANELA_QUEDAS; depois para (evita laço) */
-    private static final int QUEDAS_MAX = 3;
-    private static final long JANELA_QUEDAS = 60_000;
-    private final long[] quedas = new long[QUEDAS_MAX];
-    private int nQuedas;
 
     @Override
     protected void onCreate(Bundle salvo) {
@@ -68,8 +59,13 @@ public class Principal extends Activity {
             web = new WebView(this);
         } catch (Throwable e) {
             // aparelho sem o "Android System WebView" (ou desativado)
-            web = null;
-            mostrarAviso("Este aparelho precisa do \"Android System WebView\" atualizado para abrir o Pradaria.\n\nAtualize pela Play Store da TV e abra de novo.");
+            TextView t = new TextView(this);
+            t.setText("Este aparelho precisa do \"Android System WebView\" atualizado para abrir o Pradaria.\n\nAtualize pela Play Store da TV e abra de novo.");
+            t.setTextSize(24);
+            t.setTextColor(Color.WHITE);
+            t.setBackgroundColor(Color.parseColor("#1F4F7A"));
+            t.setPadding(80, 80, 80, 80);
+            raiz.addView(t, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             return;
         }
         web.setBackgroundColor(Color.parseColor("#8FD3FF"));
@@ -135,16 +131,10 @@ public class Principal extends Activity {
 
             @Override
             public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail detalhe) {
-                // o jogo travou o WebView (pouca memória): recria e abre de novo — mas não em laço
-                raiz.removeView(v);
-                v.destroy();
-                if (v == web) web = null;
-                if (web != null) return true; // já recriado
-                if (!podeRecriar()) {
-                    mostrarAviso("O Pradaria fechou várias vezes seguidas (pouca memória na TV).\n\nFeche outros apps e abra o Pradaria de novo.\n\nAperte Voltar para sair.");
-                    return true;
-                }
-                semInternet = false;
+                // o jogo travou o WebView (pouca memória): recria e abre de novo
+                raiz.removeView(web);
+                web.destroy();
+                web = null;
                 criarWeb();
                 if (web != null) web.loadUrl(getString(R.string.endereco));
                 return true;
@@ -199,26 +189,8 @@ public class Principal extends Activity {
     }
 
     private void telaCheia() {
-        esconderBarras(getWindow());
-    }
-
-    /**
-     * Tela cheia: esconde barra de status e de navegação (TV Box com menu comum mostra as duas).
-     * Android 11+ usa WindowInsetsController; antes disso, as flags antigas (minSdk 21).
-     * Só mexe nas barras: o foco e as teclas do controle remoto continuam iguais.
-     */
-    @SuppressWarnings("deprecation")
-    private static void esconderBarras(Window w) {
-        if (w == null) return;
-        if (Build.VERSION.SDK_INT >= 30) {
-            WindowInsetsController c = w.getInsetsController();
-            if (c != null) {
-                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-                c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
-            }
-            return;
-        }
-        w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        View d = getWindow().getDecorView();
+        d.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
@@ -269,58 +241,11 @@ public class Principal extends Activity {
     }
 
     private void perguntarSair() {
-        if (isFinishing()) return;
-        // o diálogo continua focável: na TV o controle remoto precisa navegar entre os botões
-        AlertDialog d = new AlertDialog.Builder(this, R.style.Tema_Dialogo)
+        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle("Sair do Pradaria?")
                 .setPositiveButton("Sair", (dlg, q) -> finish())
                 .setNegativeButton("Continuar jogando", (dlg, q) -> dlg.dismiss())
-                .setOnDismissListener(dlg -> telaCheia())
-                .create();
-        Window dw = d.getWindow();
-        esconderBarras(dw);
-        d.show();
-        esconderBarras(dw);
-    }
-
-    /** permite recriar o WebView no máximo QUEDAS_MAX vezes por minuto */
-    private boolean podeRecriar() {
-        long agora = SystemClock.elapsedRealtime();
-        int recentes = 0;
-        for (long t : quedas) if (t != 0 && agora - t < JANELA_QUEDAS) recentes++;
-        if (recentes >= QUEDAS_MAX) return false;
-        quedas[nQuedas++ % QUEDAS_MAX] = agora;
-        return true;
-    }
-
-    /** tela de aviso nativa (sem WebView), na cor do jogo; o Voltar do controle fecha o app */
-    private void mostrarAviso(String txt) {
-        TextView t = new TextView(this);
-        t.setText(txt);
-        t.setTextSize(24);
-        t.setTextColor(Color.WHITE);
-        t.setBackgroundColor(Color.parseColor("#1F4F7A"));
-        t.setPadding(80, 80, 80, 80);
-        raiz.addView(t, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-    }
-
-    /** pouca memória na TV/TV Box: o jogo pode soltar texturas, pedaços do mundo longe etc. */
-    private void avisarPoucaMemoria(int nivel) {
-        if (web == null) return;
-        web.evaluateJavascript("(function(n){try{if(typeof window.pradariaPoucaMemoria==='function')window.pradariaPoucaMemoria(n);}catch(e){}})(" + nivel + ")", null);
-    }
-
-    @Override
-    public void onTrimMemory(int nivel) {
-        super.onTrimMemory(nivel);
-        avisarPoucaMemoria(nivel);
-    }
-
-    @Override
-    @SuppressWarnings("deprecation")
-    public void onLowMemory() {
-        super.onLowMemory();
-        avisarPoucaMemoria(80); // 80 = TRIM_MEMORY_COMPLETE (o pior nível)
+                .show();
     }
 
     @Override

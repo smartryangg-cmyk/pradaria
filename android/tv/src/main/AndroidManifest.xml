@@ -18,7 +18,7 @@
         android:label="@string/nome"
         android:hardwareAccelerated="true"
         android:usesCleartextTraffic="false"
-        android:theme="@style/Tema">
+        android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
 
         <activity
             android:name=".Principal"
