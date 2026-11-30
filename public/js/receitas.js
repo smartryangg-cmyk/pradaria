@@ -43,6 +43,8 @@ export const IDS = {
   MINERIO_AZUL: 193, MESA_ENCANTAR: 194, OBSIDIANA: 220, CANA: 224, ESTANTE: 186,
   PEDRA_AZUL: 1129, PAPEL: 1130, LIVRO: 1131, CRISTAL_BRASA: 1132, PO_LUZITA: 1133,
   PEDRA_BRASA: 196, LUZITA: 197, MINERIO_BRASA: 198, AREIA_CINZA: 199, PORTAL_BRASA: 195,
+  // ruínas da Brasa (brasa-regras.js)
+  TIJOLO_BRASA: 202, TIJOLO_RACHADO: 203, GRADE_BRASA: 204, TIJOLO_ENTALHADO: 205,
 };
 const I = IDS;
 // vidro colorido (blocos.js VIDRO_COLORIDO), na ordem das lãs que tingem: 8 vidros em volta de 1 lã = 8 vidros da cor
@@ -86,7 +88,7 @@ const VIRA = { [I.GRAMA]: I.TERRA, [I.GRAMA_NEVE]: I.TERRA, [I.TERRA_ARADA]: I.T
 // com a mão ou picareta fraca o bloco quebra (devagar) e não dá nada, como no clássico
 export const PRECISA_PICARETA = {
   [I.PEDRA]: 1, [I.PEDRISCO]: 1, [I.TIJOLO]: 1, [I.TIJOLO_PEDRA]: 1, [I.ARENITO]: 1, [I.ARENITO_ENTALHADO]: 1, [I.CARVAO_MINERIO]: 1, [I.FERRO_MINERIO]: 2, [I.OURO_MINERIO]: 3,
-  [I.DIAMANTE_MINERIO]: 3, [I.MINERIO_AZUL]: 2, [I.MESA_ENCANTAR]: 1, [I.PEDRA_BRASA]: 1, [I.MINERIO_BRASA]: 1, [I.FORNALHA]: 1, 189: 1, [I.BLOCO_FERRO]: 2, [I.BLOCO_OURO]: 3, [I.BLOCO_DIAMANTE]: 3,
+  [I.DIAMANTE_MINERIO]: 3, [I.MINERIO_AZUL]: 2, [I.MESA_ENCANTAR]: 1, [I.PEDRA_BRASA]: 1, [I.MINERIO_BRASA]: 1, [I.FORNALHA]: 1, 189: 1, [I.TIJOLO_BRASA]: 1, [I.TIJOLO_RACHADO]: 1, [I.GRADE_BRASA]: 1, [I.TIJOLO_ENTALHADO]: 1, [I.BLOCO_FERRO]: 2, [I.BLOCO_OURO]: 3, [I.BLOCO_DIAMANTE]: 3,
   83: 1, 86: 1, 87: 1, 88: 1, 90: 1, 91: 1, 92: 1, 93: 1, 94: 1, // formas de pedra e tijolo
 };
 export const NOME_NIVEL = ['', 'de madeira', 'de pedra', 'de ferro', 'de diamante'];
@@ -151,7 +153,7 @@ TIPO_DO_BLOCO[223] = 'machado'; // baú
 TIPO_DO_BLOCO[242] = 'machado'; // abóbora (como no clássico)
 TIPO_DO_BLOCO[247] = 'machado'; // melancia
 TIPO_DO_BLOCO[246] = 'picareta'; // tijolo de pedra
-for (const b of [196, 198]) TIPO_DO_BLOCO[b] = 'picareta'; // pedra-de-brasa e minério de brasa
+for (const b of [196, 198, 202, 203, 204, 205]) TIPO_DO_BLOCO[b] = 'picareta'; // pedra-de-brasa, minério de brasa e os tijolos das ruínas
 TIPO_DO_BLOCO[199] = 'pa'; // areia-cinza
 for (const b of [51, 52, 55, 56]) TIPO_DO_BLOCO[b] = 'picareta';
 for (const b of [I.TERRA, I.GRAMA, I.AREIA, I.TERRA_ARADA]) TIPO_DO_BLOCO[b] = 'pa';
@@ -230,6 +232,9 @@ export const RECEITAS = [
   { id: 'melancia', faz: [I.MELANCIA, 1], usa: [[I.FATIA_MELANCIA, 9]], bancada: true, grupo: 'construir', forma: ['LLL', 'LLL', 'LLL'] }, // 9 fatias = 1 melancia
   { id: 'arenito', faz: [I.ARENITO, 1], usa: [[I.AREIA, 4]], grupo: 'construir', forma: ['LL', 'LL'] }, // como no clássico: 4 areias = 1 arenito
   { id: 'bloco-neve', faz: [I.BLOCO_NEVE, 1], usa: [[I.BOLA_NEVE, 4]], grupo: 'construir', forma: ['LL', 'LL'] }, // 4 bolas de neve = 1 bloco
+  // ruínas da Brasa: o tijolo de brasa sai da fornalha (pedra-de-brasa assada); com ele, na bancada, a grade e o entalhado
+  { id: 'grade-brasa', faz: [I.GRADE_BRASA, 6], usa: [[I.TIJOLO_BRASA, 6]], bancada: true, grupo: 'construir', soClassico: true, forma: ['LLL', 'LLL'] },
+  { id: 'tijolo-entalhado-brasa', faz: [I.TIJOLO_ENTALHADO, 1], usa: [[I.TIJOLO_BRASA, 1], [I.PO_LUZITA, 1]], bancada: true, grupo: 'construir', soClassico: true },
   // vidro colorido: 8 vidros em volta de 1 lã da cor (a lã tinge, como a tinta no clássico)
   { id: 'vidro-branco', faz: [35, 8], usa: [[14, 1], [I.VIDRO, 8]], bancada: true, grupo: 'cores', forma: ['VVV', 'VLV', 'VVV'] },
   { id: 'vidro-vermelho', faz: [36, 8], usa: [[15, 1], [I.VIDRO, 8]], bancada: true, grupo: 'cores', forma: ['VVV', 'VLV', 'VVV'] },

@@ -128,6 +128,12 @@ def(PEDRA_BRASA, 'Pedra-de-brasa', 209);
 def(LUZITA, 'Luzita', 211, { brilho: 1 });
 def(MINERIO_BRASA, 'Minério de brasa', 212);
 def(AREIA_CINZA, 'Areia-cinza', 213);
+// ruínas de brasa (brasa-regras.js): tijolo de brasa, rachado, grade (deixa ver através) e o entalhado (brilha)
+export const TIJOLO_BRASA = 202, TIJOLO_RACHADO = 203, GRADE_BRASA = 204, TIJOLO_ENTALHADO = 205;
+def(TIJOLO_BRASA, 'Tijolo de brasa', 250);
+def(TIJOLO_RACHADO, 'Tijolo de brasa rachado', 251);
+def(GRADE_BRASA, 'Grade de brasa', 252, { opaco: false });
+def(TIJOLO_ENTALHADO, 'Tijolo entalhado de brasa', 161, { brilho: 0.6 });
 
 // ---------- itens (não são blocos: não vão para o mundo) ----------
 // Números a partir de 1000, longe de todos os blocos (0..255). Receitas e força das ferramentas: receitas.js.
@@ -319,7 +325,7 @@ export const INVENTARIO = [
   ...VIDRO_COLORIDO,
   B.FLOR_VERMELHA, B.FLOR_AMARELA, B.FLOR_AZUL, B.COGUMELO_MARROM, B.COGUMELO_VERMELHO, B.ABOBORA, B.MELANCIA, B.TEIA_BLOCO, B.CAPIM, B.TRIGO, B.MUDA, B.MUDA_PINHEIRO, B.AGUA, LAVA, OBSIDIANA,
   BE.BLOCO_NEVE, BE.GELO, BE.ARENITO, BE.ARENITO_ENTALHADO,
-  B.CACTO, B.CASCALHO, B.CARVAO, B.FERRO, B.OURO, B.DIAMANTE, PEDRA_BRASA, AREIA_CINZA, LUZITA, MINERIO_BRASA,
+  B.CACTO, B.CASCALHO, B.CARVAO, B.FERRO, B.OURO, B.DIAMANTE, PEDRA_BRASA, AREIA_CINZA, LUZITA, MINERIO_BRASA, TIJOLO_BRASA, TIJOLO_RACHADO, GRADE_BRASA, TIJOLO_ENTALHADO,
   B.TRONCO_PINHEIRO, B.FOLHAS_PINHEIRO, B.TRONCO_BETULA, B.FOLHAS_SELVA, B.ARBUSTO_SECO,
   M.PORTA, 84, 85, 90, 95, M.FORNO, M.FARINHA, M.PAO,
   MV.CAMA, MV.CADEIRA, MV.MESA, MV.BALCAO, MV.ESTANTE, MV.ESTANTE_PAO,

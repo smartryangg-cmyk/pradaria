@@ -16,6 +16,8 @@ export const FORNO_FAZ = {
   [I.AREIA]: I.VIDRO, [I.PEDRISCO]: I.PEDRA, [I.CARNE]: I.CARNE_ASSADA,
   [I.TRONCO]: I.CARVAO, 71: I.CARVAO, 73: I.CARVAO, 131: I.CARVAO, // carvão de madeira
   [I.FARINHA]: I.PAO,
+  // Mundo de Brasa: pedra-de-brasa assada vira tijolo de brasa; o tijolo assado de novo racha (como no clássico)
+  [I.PEDRA_BRASA]: I.TIJOLO_BRASA, [I.TIJOLO_BRASA]: I.TIJOLO_RACHADO,
 };
 // combustível: segundos de fogo
 export const FOGO_DE = {
