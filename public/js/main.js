@@ -15,7 +15,7 @@ import { Mundo, ALT, NIVEL_AGUA } from './mundo.js';
 import { vento as forcaVento } from './energia.js';
 import { Jogador, OLHOS } from './jogador.js';
 import { Controles } from './controles.js';
-import { Bichos } from './animais.js';
+import { Bichos, COMEM_TRIGO, comeEsse } from './animais.js';
 import { Aldeoes } from './aldeoes.js';
 import { Garagem } from './garagem.js';
 import { Som, VOL_PADRAO } from './som.js';
@@ -1336,6 +1336,8 @@ let xpVisto = -1, nivelVisto = -1;
 // armadura (jogo clássico): o dano de fora (bicho, monstro, fogo, lava) passa por ela e ela gasta
 // encanto (encantos-regras.js) da coisa daquele id que está em uso: a da mão, ou a peça vestida (a primeira da lista)
 function encDe(id, k) { const l = invPronto && mercado.e && mercado.e.desg && mercado.e.desg[id]; return l ? nivelEnc(l[0] | 0, k) : 0; }
+// sementes (receitas.js): só no jogo clássico de verdade (a sala usa o mesmo op.fome para cobrar e para o que cai)
+function semeiaClassico() { return invPronto && sobrev() && !!mercado.op.fome; }
 function armaduraLigada() { return invPronto && sobrev() && !!mercado.op.fome && vida.classico(); }
 function danoDeFora(n, motivo) {
   vida.motivo = motivo;
@@ -1891,10 +1893,16 @@ function usar(ponto) {
   if (novo === ISQUEIRO) { if (portal.acender(x, y, z)) { if (sobrev()) mercado.acender(); } else acenderFogo(x, y, z); return; }
   // segunda mão (como no clássico): com a mão vazia ou com ferramenta, coloca o bloco da segunda mão
   if (novo === BOLO_ITEM) novo = BOLO_B; // o bolo da mochila vira o bolo inteiro no chão
+  // jogo clássico: sementes na Terra de plantar viram o trigo crescendo (a sala cobra 1 semente: receitas.js gastoDe)
+  if (novo === ITEM.SEMENTES) {
+    if (!semeiaClassico()) return;
+    if (mundo.bloco(x, y - 1, z) !== B.TERRA_ARADA) { aviso('Plante as sementes na Terra de plantar (crie com Terra na Mochila). Perto da água cresce mais rápido', 3200, 'milho'); return; }
+    novo = B.TRIGO_BROTO;
+  }
   let daMao2 = false;
   if ((!novo || ehItem(novo)) && invPronto && inv.s[MAO2] && !ehItem(inv.s[MAO2].id)) { novo = inv.s[MAO2].id; daMao2 = true; }
   if (!novo || ehItem(novo)) return; // mão vazia ou ferramenta: não coloca nada
-  if (sobrev() && qtd(gastoDe(novo)) < 1) { aviso(`Acabou ${nomeDe(novo)}! Quebre mais ou crie`, 1500, 'mochila'); return; }
+  if (sobrev() && qtd(gastoDe(novo, semeiaClassico())) < 1) { aviso(`Acabou ${nomeDe(novo)}! Quebre mais ou crie`, 1500, 'mochila'); return; }
   if (y < 1 || y >= ALT) return;
   if (!mercado.podeColocar(novo)) { aviso(`${BLOCOS[novo].nome}: compre na loja de uma vila por ${mercado.precoDe(novo)} moedas`, 2500, 'cadeado'); return; }
   const atual = mundo.bloco(x, y, z);
@@ -1907,6 +1915,8 @@ function usar(ponto) {
   } else if (PRECISA_CHAO[novo] && !SOLIDO[mundo.bloco(x, y - 1, z)]) return;
   // trigo: na Terra de plantar vira broto e cresce sozinho; coletando, só dá para plantar nela
   if (novo === B.TRIGO) {
+    // jogo clássico: o trigo é para o pão, o feno e os bichos; quem planta são as sementes
+    if (semeiaClassico()) { aviso('O trigo não se planta: plante sementes (caem do capim e do trigo colhido)', 3000, 'milho'); return; }
     if (mundo.bloco(x, y - 1, z) === B.TERRA_ARADA) novo = B.TRIGO_BROTO;
     else if (sobrev()) { aviso('Plante o trigo na Terra de plantar (crie com Terra na Mochila). Perto da água cresce mais rápido', 3200, 'milho'); return; }
   }
@@ -2061,11 +2071,20 @@ function mostrarRecarga() {
   recargaRaf = requestAnimationFrame(passo);
 }
 // trigo na mão: o bicho de fazenda come (adulto fica apaixonado e cruza; filhote cresce mais rápido)
+// (jogo clássico: a galinha come sementes, e não trigo)
 function darTrigo(b) {
-  if (naMao() !== B.TRIGO || b.I.selvagem) return false;
-  if (sobrev() && qtd(B.TRIGO) < 1) { aviso('Acabou o trigo! Colha mais na plantação', 1600, 'milho'); return true; }
-  if (!bichos.alimentar(b)) { aviso(b.filhote ? 'Esse filhote não come trigo' : b.amor > 0 ? 'Já está procurando um par' : 'Já comeu: descansando um pouco antes de outra cria', 1800, 'coracao'); return true; }
-  if (sobrev()) mercado.enviar({ t: 'alimentar' });
+  const item = naMao();
+  if ((item !== B.TRIGO && item !== ITEM.SEMENTES) || b.I.selvagem) return false;
+  const sem = item === ITEM.SEMENTES, cl = bichos.comidaClassica;
+  if (sem && !cl) return false;
+  if (sobrev() && qtd(item) < 1) { aviso(sem ? 'Acabaram as sementes! Quebre capim ou colha trigo' : 'Acabou o trigo! Colha mais na plantação', 1600, 'milho'); return true; }
+  if (!comeEsse(b.especie, item, cl)) {
+    if (!COMEM_TRIGO.has(b.especie)) return false;
+    aviso(sem ? 'Só a galinha come sementes' : cl && b.especie === 'galinha' ? 'A galinha come sementes (quebre capim ou colha trigo)' : 'Esse bicho não come trigo', 2200, 'milho');
+    return true;
+  }
+  if (!bichos.alimentar(b, item)) { aviso(b.filhote ? 'Esse filhote não come agora' : b.amor > 0 ? 'Já está procurando um par' : 'Já comeu: descansando um pouco antes de outra cria', 1800, 'coracao'); return true; }
+  if (sobrev()) mercado.enviar(sem ? { t: 'alimentar', id: item } : { t: 'alimentar' });
   return true;
 }
 // tesoura na ovelha (como no clássico): cai 1 a 3 lãs da cor dela e ela fica sem lã até crescer de novo
@@ -2989,6 +3008,8 @@ function laco(agora) {
   if (!pausado) vigiarPlaca();
   if (jog.quicou) { jog.quicou = false; som.boing(); }
   bichos.trigoNaMao = naMao() === B.TRIGO && (!sobrev() || qtd(B.TRIGO) > 0);
+  bichos.comidaClassica = semeiaClassico();
+  bichos.sementesNaMao = naMao() === ITEM.SEMENTES && (!sobrev() || qtd(ITEM.SEMENTES) > 0);
   bichos.atualizar(pausado ? 0 : dt, jog, tempoTotal, tempoDia);
   if (mundo.matSuave) graf.pisar(bichos.pequenosPerto(jog.pos.x, jog.pos.z, 6));
   aldeoes.atualizar(dt, jog, Math.sin(tempoDia * Math.PI * 2));

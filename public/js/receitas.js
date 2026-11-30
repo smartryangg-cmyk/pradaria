@@ -43,6 +43,8 @@ export const IDS = {
   MINERIO_AZUL: 193, MESA_ENCANTAR: 194, OBSIDIANA: 220, CANA: 224, ESTANTE: 186,
   PEDRA_AZUL: 1129, PAPEL: 1130, LIVRO: 1131, CRISTAL_BRASA: 1132, PO_LUZITA: 1133,
   PEDRA_BRASA: 196, LUZITA: 197, MINERIO_BRASA: 198, AREIA_CINZA: 199, PORTAL_BRASA: 195,
+  // jogo clássico: sementes (caem do capim e do trigo; plantadas na Terra de plantar viram trigo crescendo)
+  SEMENTES: 1018,
 };
 const I = IDS;
 // vidro colorido (blocos.js VIDRO_COLORIDO), na ordem das lãs que tingem: 8 vidros em volta de 1 lã = 8 vidros da cor
@@ -60,7 +62,7 @@ export const MAIOR_ITEM = ULTIMO_CLASSICO;
 export const MAX_BLOCO = 255;
 
 // pode ficar guardado na mochila: blocos (menos as águas correntes) e os itens conhecidos
-export const guardavel = (id) => Number.isInteger(id) && ((id > 0 && id <= MAX_BLOCO && !(id >= 23 && id <= 30)) || (id >= 1000 && id <= ULTIMO_ITEM) || (id >= PRIMEIRO_CLASSICO && id <= ULTIMO_CLASSICO));
+export const guardavel = (id) => Number.isInteger(id) && ((id > 0 && id <= MAX_BLOCO && !(id >= 23 && id <= 30)) || (id >= 1000 && id <= ULTIMO_ITEM) || id === I.SEMENTES || (id >= PRIMEIRO_CLASSICO && id <= ULTIMO_CLASSICO));
 
 // ---------- o que cai ao quebrar ----------
 // as peças ligadas (101, 103...) voltam a ser a peça desligada; esteiras viradas viram esteira
@@ -100,7 +102,15 @@ const EXTRA = {
   [I.FOLHAS]: [[35, I.GRAVETO], [10, 78]], [72]: [[10, 79]], [74]: [[10, 78]],
   [I.CAPIM]: [[30, I.TRIGO]], [I.TRIGO]: [[75, I.TRIGO]],
 };
-const sorteio = (x, y, z) => (((Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(z | 0, 83492791)) >>> 0) % 100);
+// jogo clássico: o capim às vezes solta sementes (1 em 8) em vez do trigo; o trigo maduro dá 1 trigo e 0 a 3
+// sementes; o trigo ainda crescendo dá só 1 semente (o trigo fica para o pão, o feno e os bichos)
+const sementesDe = (b, x, y, z) => {
+  if (b === I.CAPIM) return (misturar(x + 7, y, z - 5) & 7) === 0 ? 1 : 0;
+  if (b === I.TRIGO) return misturar(x + 31, y, z - 17) & 3;
+  return 0;
+};
+const misturar = (x, y, z) => (Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(z | 0, 83492791)) >>> 0;
+const sorteio = (x, y, z) => misturar(x, y, z) % 100;
 
 // natural = bloco do mundo original (o extra só vale nele; senão era só pôr e tirar folha no lugar da sorte); mao = ferramenta
 export function oQueCai(b, x = 0, y = 0, z = 0, natural = true, mao = 0, classico = false) {
@@ -122,7 +132,14 @@ export function oQueCai(b, x = 0, y = 0, z = 0, natural = true, mao = 0, classic
   if (b === I.PORTAL_BRASA) return []; // o portal some (apaga) e não vira item
   if (b === I.MINERIO_BRASA) return [[I.CRISTAL_BRASA, 1]]; // Mundo de Brasa (brasa-regras.js)
   if (b === I.LUZITA) return [[I.PO_LUZITA, 2 + (sorteio(x, y, z) % 3)]]; // 2 a 4 pós, como no clássico
+  if (classico && (b === 76 || b === 77)) return [[I.SEMENTES, 1]]; // trigo verde: só a semente de volta
   const r = [[VIRA[b] ?? baseDe(b), 1]];
+  if (classico && (b === I.CAPIM || b === I.TRIGO)) {
+    // o capim só dá sementes com o bloco do mundo (colocar e quebrar não multiplica); o trigo maduro sempre
+    const n = b === I.TRIGO || natural ? sementesDe(b, x, y, z) : 0;
+    if (n) r.push([I.SEMENTES, n]);
+    return r;
+  }
   // o extra só vem de bloco do mundo (colocar e quebrar não multiplica nada), menos o trigo maduro e as folhas:
   // eles também nascem crescendo (trigo plantado, muda que virou árvore; a sala confere), e render é o motivo de plantar
   const cresce = b === I.TRIGO || b === I.FOLHAS || b === 72 || b === 74;
@@ -134,7 +151,8 @@ export function oQueCai(b, x = 0, y = 0, z = 0, natural = true, mao = 0, classic
 // colocar só gasta quando o lugar estava vazio (ar, água ou plantinha); ligar uma alavanca não gasta
 const PLANTAS = new Set([11, 12, 13, 22, 32, 75, 76, 77, 129, 130, 135]); // 75 = arbusto seco; 76, 77 = trigo crescendo
 export const lugarVazio = (de) => !de || de === 5 || (de >= 23 && de <= 30) || (de >= 216 && de <= 219) || PLANTAS.has(de); // 216..219 lava corrente
-export const gastoDe = (b) => baseDe(b);
+// jogo clássico: o trigo crescendo (76, 77) se planta com sementes; fora dele, com o próprio trigo
+export const gastoDe = (b, classico = false) => (classico && (b === 76 || b === 77) ? I.SEMENTES : baseDe(b));
 
 // ---------- ferramentas ----------
 // [tipo, força (divide os toques), nível (1 madeira, 2 pedra, 3 ferro, 4 diamante)]

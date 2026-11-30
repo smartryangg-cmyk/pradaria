@@ -10,8 +10,9 @@ import { aplicarTrabalho, normalizarTrabalho, negocioNovo, livreDe, marcarCompra
 import { parteDe } from './armadura-regras.js';
 import { ofertas, comEncantos, gastarNiveis, PEDRA_AZUL } from './encantos-regras.js';
 import { nivelDe } from './xp-regras.js';
-import { RECEITAS, guardavel, oQueCai, lugarVazio, gastoDe, receita, criarEm, faltaBancada, temTudo, por, tirar, qtdEm, cabe, cabeQuanto, pilhaDe, DURA, ajustarDesg, desgastar, tirarDesg, porDesg, desgLista, receitaNoMundo, semExtras } from './receitas.js';
+import { IDS, RECEITAS, guardavel, oQueCai, lugarVazio, gastoDe, receita, criarEm, faltaBancada, temTudo, por, tirar, qtdEm, cabe, cabeQuanto, pilhaDe, DURA, ajustarDesg, desgastar, tirarDesg, porDesg, desgLista, receitaNoMundo, semExtras } from './receitas.js';
 import { ehComida } from './fome-regras.js';
+const SEMENTES = IDS.SEMENTES; // jogo clássico (receitas.js)
 
 // ids dos blocos (iguais aos de blocos.js)
 const BALDE = 1009; // receitas.js I.BALDE
@@ -289,7 +290,7 @@ export function aplicar(e, op, a, ctx = {}) {
     if (op.sobrevivencia) {
       if (a.b > 0 && lugarVazio(a.de)) {
         // colocou coisa comprada: o lugar fica marcado (quem chamou guarda: a sala para o mundo todo)
-        const g = gastoDe(a.b), comprado = livreDe(e, g) < 1;
+        const g = gastoDe(a.b, !!op.fome), comprado = livreDe(e, g) < 1;
         if (!tirar(e.itens, g, 1)) return falha('Você não tem esse bloco.');
         if (comprado) { e.compra[g] = Math.max(0, (e.compra[g] || 0) - 1); r.marca = 1; }
         if (a.b === AG || a.b === LAVA) por(e.itens, BALDE, 1); // despejou a água (ou a lava): o balde volta vazio
@@ -502,9 +503,10 @@ export function aplicar(e, op, a, ctx = {}) {
     if (!r.ferramenta) return falha('Você não tem isqueiro.');
     r.mudou = true;
   } else if (a.t === 'alimentar') {
-    // deu trigo na mão para um bicho de fazenda (animais.js: cruzar)
+    // deu trigo na mão para um bicho de fazenda (animais.js: cruzar); no jogo clássico a galinha come sementes
     if (!op.sobrevivencia) return falha('?');
-    if (!tirar(e.itens, TRI, 1)) return falha('Você não tem trigo.');
+    const sem = op.fome && (a.id | 0) === SEMENTES;
+    if (!tirar(e.itens, sem ? SEMENTES : TRI, 1)) return falha(sem ? 'Você não tem sementes.' : 'Você não tem trigo.');
     r.mudou = true;
   } else if (a.t === 'forno-por' || a.t === 'forno-tirar') {
     // fornalha (fornalha-regras.js). a.f = o estado da fornalha: quem chama (a sala, ou o jogo sem internet) põe,

@@ -142,6 +142,7 @@ export const ITEM = {
   FATIA_MELANCIA: 1013, // cai da melancia (receitas.js); 9 fatias fazem a melancia de volta
   BOLA_NEVE: 1014, // cai do bloco de neve quebrado com pá; 4 bolas fazem o bloco de volta
   TESOURA: 1015, // tosa a ovelha (1 a 3 lãs) e corta folhas, lã e teia rápido (receitas.js, quebra-regras.js)
+  SEMENTES: 1018, // jogo clássico: caem do capim e do trigo; plantadas na Terra de plantar viram trigo crescendo
   BALDE: 1009, // balde vazio: pega a água parada (fonte). Cheio, é a Água na mão; colocar a água devolve o balde
   // jogo clássico (receitas.js IDS): minérios, fornalha, ferramentas de ferro e diamante
   CARVAO: 1100, BARRA_FERRO: 1101, BARRA_OURO: 1102, DIAMANTE: 1103, CARNE_ASSADA: 1104,
@@ -172,6 +173,7 @@ export const ITENS = {
   [1013]: { nome: 'Fatia de melancia', tile: 232 },
   [1014]: { nome: 'Bola de neve', tile: 233 },
   [1015]: { nome: 'Tesoura', tile: 250 },
+  [1018]: { nome: 'Sementes', tile: 254 },
   [ITEM.CARVAO]: { nome: 'Carvão', tile: 173 },
   [ITEM.BARRA_FERRO]: { nome: 'Barra de ferro', tile: 174 },
   [ITEM.BARRA_OURO]: { nome: 'Barra de ouro', tile: 175 },
@@ -567,6 +569,17 @@ function pintarCriacao(img) {
     if (d > 5.2) return [0, 0, 0, 0];
     if (d > 4.4) return var_(hex(0xa9bccd), r, 0.04);
     return var_(x - y > 2 ? hex(0xd5e1ec) : x + y < 11 ? hex(0xffffff) : hex(0xf0f5fa), r, 0.03);
+  });
+  // 254 sementes: punhado de grãos ovais, verde-amarelados, com ponta mais escura
+  pintarTile(img, 254, (x, y, r) => {
+    for (const [cx, cy, inc] of [[5, 6, 1], [10, 5, -1], [7.5, 10, 1], [3.5, 11.5, -1], [12, 10.5, 1], [9.5, 13.5, -1]]) {
+      const dx = x - cx, dy = y - cy, u = (dx + inc * dy * 0.6) / 1.4, v = (dy - inc * dx * 0.3) / 2.1;
+      const d = u * u + v * v;
+      if (d > 1) continue;
+      if (v > 0.55) return var_(hex(0x6e6a2a), r, 0.06); // pontinha
+      return var_(d < 0.3 && u < 0 ? hex(0xd8d88a) : hex(0x9fa64a), r, 0.06);
+    }
+    return [0, 0, 0, 0];
   });
   // 158 bolo: massa com cobertura branca e pontinhos vermelhos
   pintarTile(img, 158, (x, y, r) => {
