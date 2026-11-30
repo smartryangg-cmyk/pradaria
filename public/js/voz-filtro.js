@@ -1,6 +1,8 @@
 // Chat de voz sem mostrar o endereço de internet de casa (IP público) para os outros jogadores.
-// A sala passa só os caminhos seguros: endereço da rede de casa (192.168..., 10..., .local) e servidor de retransmissão (relay).
-// Resultado: a voz funciona entre aparelhos da mesma casa/rede; entre casas diferentes precisa de um servidor TURN.
+// A sala passa só os caminhos seguros: endereço da rede de casa (192.168..., 10..., .local).
+// Resultado: a voz funciona entre aparelhos da mesma casa/rede; entre casas diferentes precisaria de um servidor TURN nosso.
+// Candidato "relay" é barrado: não temos TURN, então um relay só pode ser inventado por outro jogador, com o IP dele;
+// o navegador da criança mandaria pacotes para lá e ele veria o IP de casa. Se um dia houver TURN, aceitar só o IP dele.
 // Não importa nada: a sala (sala-worker) usa este arquivo direto.
 
 const privadoV4 = (ip) => {
@@ -25,7 +27,6 @@ export function candidatoSeguro(c) {
   const i = p.indexOf('typ');
   if (i < 0 || p.length < 8) return false;
   const tipo = p[i + 1];
-  if (tipo === 'relay') return true; // passa por um servidor; o outro só vê o servidor
   if (tipo !== 'host') return false; // srflx/prflx = o IP público de casa
   return enderecoSeguro(p[4]);
 }
