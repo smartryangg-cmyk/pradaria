@@ -4,7 +4,8 @@
 
 import { caberNoBau, porNoBau, tirarDoBau, ESPACOS_BAU } from './bau-regras.js';
 import { ganharXp, normalizarXp, xpDoMinerio, XP_FORNO, XP_CACA, XP_MONSTRO } from './xp-regras.js';
-import { CAI_MONSTRO, ehMonstro } from './monstros-regras.js';
+import { CAI_MONSTRO, CAI_ACASO, ehMonstro, ehMonstroBrasa } from './monstros-regras.js';
+import { naBrasa } from './brasa-regras.js';
 import { avancar, caberNoForno, porNoForno, tirarDoForno, PILHA_FORNO } from './fornalha-regras.js';
 import { aplicarTrabalho, normalizarTrabalho, negocioNovo, livreDe, marcarCompra, ajustarCompra, converter } from './trabalho.js';
 import { parteDe } from './armadura-regras.js';
@@ -267,8 +268,13 @@ export function aplicar(e, op, a, ctx = {}) {
       else {
         if (!op.sobrevivencia && !op.mercado) return falha('?');
         if (ehMonstro(String(a.b)) && !op.fome) return falha('?'); // monstro só existe no jogo clássico
+        // monstro do Mundo de Brasa só cai lá embaixo (online a sala põe o lugar perto de onde o jogador está)
+        if (ehMonstroBrasa(String(a.b)) && !(noChao && naBrasa(a.z))) return falha('?');
         cai = caiDoBicho(String(a.b), !!a.f);
         if (!cai.length) return falha('?');
+        // às vezes cai mais alguma coisa (o cascudo, um cristal de brasa); quem sorteia é quem aplica (a sala, online)
+        const acaso = Object.prototype.hasOwnProperty.call(CAI_ACASO, a.b) && !a.f ? CAI_ACASO[a.b] : [];
+        if (acaso.length) { const sorte = ctx.acaso || Math.random; cai = [...cai, ...acaso.filter(([, , ch]) => sorte() < ch).map(([id, q]) => [id, q])]; }
         if (op.fome) r.xp = ganharXp(e, XP_MONSTRO[a.b] || XP_CACA); // caçar dá experiência (jogo clássico); monstro dá mais
       }
       if (noChao) r.cai = cai.map(([id, q]) => [id, q, 0]);

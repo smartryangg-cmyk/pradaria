@@ -153,6 +153,8 @@ export const ITEM = {
   CAPACETE_DIAMANTE: 1125, PEITORAL_DIAMANTE: 1126, CALCA_DIAMANTE: 1127, BOTAS_DIAMANTE: 1128,
   // encantar (encantos-regras.js)
   PEDRA_AZUL: 1129, PAPEL: 1130, LIVRO: 1131, CRISTAL_BRASA: 1132, PO_LUZITA: 1133,
+  // monstros do Mundo de Brasa (monstros-regras.js)
+  VARA_BRASA: 1145,
 };
 export const ITENS = {
   [ITEM.GRAVETO]: { nome: 'Graveto', tile: 130 },
@@ -202,6 +204,7 @@ export const ITENS = {
   [ITEM.PEDRA_AZUL]: { nome: 'Pedra-azul', tile: 206 },
   [ITEM.CRISTAL_BRASA]: { nome: 'Cristal de brasa', tile: 205 },
   [ITEM.PO_LUZITA]: { nome: 'Pó de luzita', tile: 253 },
+  [ITEM.VARA_BRASA]: { nome: 'Vara de brasa', tile: 145 },
   [ITEM.PAPEL]: { nome: 'Papel', tile: 207 },
   [ITEM.LIVRO]: { nome: 'Livro', tile: 208 },
 };
@@ -751,6 +754,13 @@ function pintarCriacao(img) {
     if (y > 13 || d > 1) return [0, 0, 0, 0];
     if ((x * 7 + y * 3) % 11 === 0) return var_(hex(0xfff6c0), r, 0.05);
     return var_(d > 0.8 ? hex(0xb0801e) : hex(0xf0c040), r, 0.08);
+  });
+  // 145 vara de brasa (cai do fagulhão): varinha na diagonal, miolo amarelo e casca laranja, com fagulhas
+  pintarTile(img, 145, (x, y, r) => {
+    const a = x - 7.5, b = y - 7.5, u = (a - b) * 0.7071, v = (a + b) * 0.7071;
+    if (Math.abs(u) > 6.6 || Math.abs(v) > 1.6) return (x * 5 + y * 3) % 17 === 0 && Math.abs(v) < 3.2 && Math.abs(u) < 6 ? var_(hex(0xffd860), r, 0.1) : [0, 0, 0, 0];
+    if (Math.abs(v) > 0.9) return var_(Math.abs(u) > 5.6 ? hex(0x5a2a12) : hex(0xb8400e), r, 0.06);
+    return var_(Math.abs(u) > 5.6 ? hex(0x8a3a12) : (Math.round(u) % 3 === 0 ? hex(0xfff0a0) : hex(0xffa82a)), r, 0.06);
   });
   // 207 papel: folha clara com as linhas
   pintarTile(img, 207, (x, y, r) => {

@@ -1697,7 +1697,7 @@ function morrer() {
     else for (const [id, n, c, dg] of r.cai || []) drops.novoLocal(id, n, p.x, p.y + 0.6, p.z, [(Math.random() - 0.5) * 4, 3 + Math.random() * 2, (Math.random() - 0.5) * 4], '', c, dg);
     desenharBarra();
   }
-  $('#morte-txt').textContent = MORREU[vida.motivo] || '';
+  $('#morte-txt').textContent = (vida.motivo === 'monstro' && jog && naBrasa(jog.pos.z) ? 'Um monstro da Brasa te pegou' : MORREU[vida.motivo]) || '';
   // como no clássico: a pontuação é a experiência que tinha (e que se perde)
   $('#morte-pontos').textContent = r && r.xpPerdido ? `Pontuação: ${r.xpPerdido} (nível ${nivelAntes})` : 'Pontuação: 0';
   vida.motivo = null;
@@ -2434,7 +2434,7 @@ function iniciarMundo({ semente, edicoes = [], pos = null, yaw = 0, opcoes = nul
       if (tempoTotal - ultimoAvisoBicho < 20) return;
       ultimoAvisoBicho = tempoTotal;
       const quem = b.I.nome;
-      aviso(quem[0].toUpperCase() + quem.slice(1) + ' vem atrás de você! Lute (a espada é a melhor) ou fuja para perto de uma tocha', 2600, 'pata');
+      aviso(b.I.aviso || quem[0].toUpperCase() + quem.slice(1) + ' vem atrás de você! Lute (a espada é a melhor) ou fuja para perto de uma tocha', 2600, 'pata'); // os da Brasa têm aviso próprio
       return;
     }
     if (bravo) { // apanhou e veio para cima

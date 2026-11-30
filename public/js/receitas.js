@@ -42,6 +42,8 @@ export const IDS = {
   // encantar (encantos-regras.js): minério e pedra-azul, papel, livro e a mesa de encantar
   MINERIO_AZUL: 193, MESA_ENCANTAR: 194, OBSIDIANA: 220, CANA: 224, ESTANTE: 186,
   PEDRA_AZUL: 1129, PAPEL: 1130, LIVRO: 1131, CRISTAL_BRASA: 1132, PO_LUZITA: 1133,
+  // monstros do Mundo de Brasa (monstros-regras.js): a vara de brasa cai do fagulhão
+  VARA_BRASA: 1145,
   PEDRA_BRASA: 196, LUZITA: 197, MINERIO_BRASA: 198, AREIA_CINZA: 199, PORTAL_BRASA: 195,
 };
 const I = IDS;
@@ -55,7 +57,7 @@ export function geloViraAgua(de, z, abaixo) {
   return (de | 0) === I.GELO && !naBrasa(z) && abaixo !== 0;
 }
 export const ULTIMO_ITEM = 1014; // 1010 isqueiro (fogo-regras.js); 1011 açúcar, 1012 bolo (cana-regras.js); 1013 fatia de melancia; 1014 bola de neve
-export const PRIMEIRO_CLASSICO = 1100, ULTIMO_CLASSICO = 1133; // itens do jogo clássico (minérios, fornalha, monstros, espadas, armadura, encantar, Brasa)
+export const PRIMEIRO_CLASSICO = 1100, ULTIMO_CLASSICO = 1145; // itens do jogo clássico (minérios, fornalha, monstros, espadas, armadura, encantar, Brasa)
 export const MAIOR_ITEM = ULTIMO_CLASSICO;
 export const MAX_BLOCO = 255;
 
