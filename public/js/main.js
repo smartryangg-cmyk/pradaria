@@ -1486,8 +1486,10 @@ const pedirTela = el.requestFullscreen || el.webkitRequestFullscreen;
 const emTelaCheia = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 // app Android: o jogo vem de dentro do app (android/pacote) e o app se apresenta no user agent como PradariaApp/1.0.N
 const appAndroid = (navigator.userAgent.match(/PradariaApp\/([\w.]{1,20})/) || [])[1] || null;
+// app Windows (Tauri/WebView2): abre o site com ?appw=1.0.N e se apresenta no user agent como PradariaWindows/1.0.N
+const appWindows = (navigator.userAgent.match(/PradariaWindows\/([\w.]{1,20})/) || [])[1] || (/^[\w.]{1,20}$/.test(new URLSearchParams(location.search).get('appw') || '') ? new URLSearchParams(location.search).get('appw') : null);
 // window.pradariaApp vem de js/app.js (user agent PradariaApp/x, ?appv= ou já marcado nesta aba)
-const ehApp = !!appAndroid || !!window.pradariaApp || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone || new URLSearchParams(location.search).get('app') === 'android' || new URLSearchParams(location.search).has('appv');
+const ehApp = !!appAndroid || !!appWindows || !!window.pradariaApp || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone || new URLSearchParams(location.search).get('app') === 'android' || new URLSearchParams(location.search).has('appv');
 function alternarTela() {
   som.iniciar();
   if (emTelaCheia()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
@@ -1505,8 +1507,10 @@ function atualizarBotaoTela() {
   $('#bt-tela').innerHTML = icone(cheia ? 'sairtela' : 'telacheia');
   $('#bt-tela2').innerHTML = icone(cheia ? 'sairtela' : 'telacheia') + (cheia ? 'Sair da tela cheia' : 'Tela cheia');
 }
-$('#bt-tela').hidden = !!ehApp;
-$('#bt-tela2').hidden = !!ehApp;
+// no app Windows (uma janela comum) a tela cheia continua útil; no Android o app já abre em tela cheia
+$('#bt-tela').hidden = !!ehApp && !appWindows;
+$('#bt-tela2').hidden = !!ehApp && !appWindows;
+if (appWindows) addEventListener('keydown', (e) => { if (e.code === 'F11') { e.preventDefault(); if (!e.repeat) alternarTela(); } });
 $('#bt-tela').addEventListener('click', alternarTela);
 $('#bt-tela2').addEventListener('click', alternarTela);
 document.addEventListener('fullscreenchange', atualizarBotaoTela);
@@ -1526,12 +1530,14 @@ addEventListener('appinstalled', () => { pedidoInstalar = null; mostrarInstalar(
 const versaoApp = appAndroid || (/^[\w.]{1,20}$/.test(new URLSearchParams(location.search).get('appv') || '') ? new URLSearchParams(location.search).get('appv') : null);
 function textoVersao() {
   const jogo = VERSAO.numero === 'teste' ? 'Versão de teste' : `Versão ${VERSAO.numero}` + (VERSAO.data ? ` · ${VERSAO.data}` : '') + (VERSAO.hash ? ` · ${VERSAO.hash}` : '');
-  const app = versaoApp ? ` · App Android ${versaoApp}` : (new URLSearchParams(location.search).get('app') === 'android' ? ' · App Android' : '');
+  const app = appWindows ? ` · App Windows ${appWindows}` : versaoApp ? ` · App Android ${versaoApp}` : (new URLSearchParams(location.search).get('app') === 'android' ? ' · App Android' : '');
   return jogo + app;
 }
 document.querySelectorAll('.versao').forEach((el) => { el.textContent = textoVersao(); });
 // no Android (fora do app) oferece baixar o APK, que abre o jogo em tela cheia
 if (/Android/i.test(navigator.userAgent) && !ehApp) document.querySelectorAll('.baixar-apk').forEach((b) => { b.hidden = false; });
+// no Windows (navegador, fora do app) oferece baixar o app Windows
+if (/Windows NT/i.test(navigator.userAgent) && !ehApp) document.querySelectorAll('.baixar-windows').forEach((b) => { b.hidden = false; });
 if (ehIOS) mostrarInstalar(true); // no iPhone/iPad não tem pedido automático: mostramos o passo a passo
 document.querySelectorAll('.instalar').forEach((b) => b.addEventListener('click', async () => {
   if (pedidoInstalar) {

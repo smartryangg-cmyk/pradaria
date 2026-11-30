@@ -4,7 +4,7 @@
 // A marca fica guardada na aba (sessionStorage) porque as outras páginas (xadrez, dama, pais...) abrem sem o ?appv.
 (function () {
   var q = new URLSearchParams(location.search);
-  var app = /PradariaApp\//.test(navigator.userAgent) || q.has('appv') || q.get('app') === 'android' ||
+  var app = /Pradaria(App|Windows)\//.test(navigator.userAgent) || q.has('appv') || q.has('appw') || q.get('app') === 'android' ||
     !!navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   try { if (app) sessionStorage.setItem('pradaria.app', '1'); else app = sessionStorage.getItem('pradaria.app') === '1'; } catch (e) {}
   window.pradariaApp = app;
