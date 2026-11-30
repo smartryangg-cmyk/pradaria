@@ -127,7 +127,7 @@ export function criarPortalCeu(j) {
   }
   function chegar(p, ida) {
     const jog = j.jog();
-    j.teleportar(p[0], p[1], p[2], ida ? Math.PI : (jog ? jog.yaw : 0), null);
+    j.teleportar(p[0], p[1], p[2], ida ? 0 : (jog ? jog.yaw : 0), null); // chega olhando para o meio da ilha
     j.aviso(ida ? 'Céu Partido! Cuidado com o vazio: cair lá é o fim. O portal de volta fica no meio da ilha' : 'Você voltou do Céu Partido', 4000, ida ? 'estrela' : 'casa');
   }
   // resposta da sala ao 'ceu-ir'

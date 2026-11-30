@@ -969,10 +969,10 @@ function pedraClara(t, sem = 16601) {
   t.cada((u, v, i) => {
     const q = pc(u + (n(u, v) - 0.5) * 2.5, v + (n(v, u) - 0.5) * 2.5);
     const e = sst(0, 0.55, q.borda), f = nf(u, v), furo = f.d1 < 0.32 && f.val < 0.45;
-    t.H[i] = e * 0.8 + n(u, v) * 0.7 - (furo ? 0.6 : 0);
-    return furo ? hex(0x8a8098) : cor(cl(e * 0.4 + q.val * 0.35 + n(u, v) * 0.3));
+    t.H[i] = e * 0.5 + n(u, v) * 0.4 - (furo ? 0.35 : 0);
+    return furo ? hex(0xa49cb2) : cor(cl(0.35 + e * 0.3 + q.val * 0.25 + n(u, v) * 0.2));
   });
-  t.relevo(0.8, 1, 1); t.grao(0.05);
+  t.relevo(0.45, 0.6, 1); t.grao(0.025);
 }
 PINT[166] = (t) => pedraClara(t);
 // encaixe da moldura do céu (de cima): beirada de pedra-clara, um aro escuro e o buraco redondo no meio
