@@ -39,14 +39,18 @@ d(0, [11, 12, 13, 22, 32, 75, 76, 77, 78, 79, 129, 130, 221, 222, 224, 243, 244]
 export const durezaDe = (b, def = null) => (b in DUREZA ? DUREZA[b] : def && (def.planta || (def.forma && def.forma !== 'esteira' && def.forma !== 'bolo')) && !def.solido ? 0 : 1);
 // velocidade do que está na mão para este bloco
 const ESPADAS = new Set([1113, 1114, 1115, 1116]);
+const TESOURA = 1015;
+// tesoura (como no clássico): corta folhas e teia muito rápido e lã mais rápido que a mão
+const VEL_TESOURA = { 7: 15, 72: 15, 74: 15, 245: 15, 14: 5, 15: 5, 16: 5, 17: 5, 18: 5, 19: 5, 232: 5, 233: 5, 234: 5, 235: 5, 236: 5, 237: 5, 238: 5, 239: 5, 240: 5, 241: 5 };
 // efic = nível de Eficiência da ferramenta (encantos-regras.js): na ferramenta certa soma nível² + 1
 export function velocidade(b, mao, efic = 0) {
+  if (mao === TESOURA) return VEL_TESOURA[b] || 1;
   if (b === 245) return ESPADAS.has(mao) ? 15 : 1; // espada corta teia
   const f = FERRAMENTAS[mao];
   return f && f[0] === tipoDoBloco(b) ? VEL[f[2]] + bonusEficiencia(efic) : 1;
 }
 // o bloco cai com o que está na mão? (pedra e minério precisam da picareta certa)
-export const cai = (b, mao) => b === 245 ? ESPADAS.has(mao) : nivelPicareta(mao) >= (PRECISA_PICARETA[b] || 0);
+export const cai = (b, mao) => b === 245 ? ESPADAS.has(mao) || mao === TESOURA : nivelPicareta(mao) >= (PRECISA_PICARETA[b] || 0);
 // segundos segurando para quebrar (0 = na hora; Infinity = não quebra)
 export function tempoQuebrar(b, mao, def = null, efic = 0) {
   const h = durezaDe(b, def);
