@@ -14,7 +14,5 @@ adb logcat -c
 SAIDA="$SAIDA" node testes/teste-app-apk.mjs || falhou=1
 adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1
 adb logcat -d > "$SAIDA/logcat.txt"
-# tempo até a primeira tela de cada abertura (o sistema registra "Displayed ...", também na aberta pelo ícone)
-grep -E "Displayed dev\.pradaria\.jogo" "$SAIDA/logcat.txt" | sed -E 's/^.*(Displayed)/\1/' | tee "$SAIDA/abertura-displayed.txt"
 grep -E "PradariaPacote|chromium.*(Uncaught|Error)|AndroidRuntime|lowmemorykiller|ActivityManager.*(Kill|died)|dev.pradaria.jogo.*(died|crash)" "$SAIDA/logcat.txt" | tail -60
 exit $falhou
