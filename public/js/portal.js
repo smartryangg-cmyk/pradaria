@@ -1,5 +1,5 @@
 // Portal do Mundo de Brasa no jogo (as regras puras estão em brasa-regras.js).
-// - acender: isqueiro dentro de uma moldura de obsidiana (vão 2x3) enche o vão de portal
+// - acender: isqueiro dentro de uma moldura de obsidiana (vão de 2x3 até 21x21) enche o vão de portal
 // - atravessar: ficar ESPERA_PORTAL segundos dentro do portal leva para o outro lado (Brasa <-> lá em cima);
 //   do outro lado usa o portal que já existe perto, ou faz um novo (moldura + degrau)
 // - a moldura quebrada apaga o portal
@@ -7,7 +7,7 @@
 // aparelho faz sozinho.
 import {
   PORTAL, acharVao, vaoEm, molduraNova, lugarDeChegada, paraBrasa, paraCima, naBrasa, ESPERA_PORTAL, LARG, ALTURA_VAO,
-  RAIO_BUSCA_BRASA, RAIO_BUSCA_CIMA,
+  RAIO_BUSCA_BRASA, RAIO_BUSCA_CIMA, LARG_MAX, ALTURA_MAX_VAO,
 } from './brasa-regras.js';
 import { ALT, CX, CZ } from './mundo.js';
 
@@ -48,7 +48,7 @@ export function criarPortal(j) {
   function vaoValido(x, y, z) { return !!acharVao(bloco, x, y, z, (b) => b === PORTAL); }
   function apagarDesde(x, y, z) {
     const m = j.mundo(), fila = [[x, y, z]], visto = new Set();
-    while (fila.length && visto.size < 64) {
+    while (fila.length && visto.size < LARG_MAX * ALTURA_MAX_VAO) {
       const [a, b, c] = fila.pop(), k = a + ',' + b + ',' + c;
       if (visto.has(k) || m.bloco(a, b, c) !== PORTAL) continue;
       visto.add(k);

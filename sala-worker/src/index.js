@@ -1269,7 +1269,17 @@ export class Sala extends DurableObject {
       // o vão: ar (do mundo ou de alguém), fogo; a moldura: obsidiana que alguém pôs
       const v = acharVao(pega, x, y, z, (b) => b === -1 || b === 0 || b === FOGO);
       if (!v) return;
-      for (const [cx, cy, cz] of v.celulas) await gravar(cx, cy, cz, PORTAL);
+      // vão de até 21x21 (brasa-regras.js): grava em lotes e manda para todos de uma vez
+      const l = [];
+      let lote = {}, n = 0;
+      for (const [cx, cy, cz] of v.celulas) {
+        const k = cx + ',' + cy + ',' + cz;
+        if (!ed.has(k) && ed.size >= MAX_EDICOES) break;
+        ed.set(k, PORTAL); lote['b:' + k] = PORTAL; l.push([cx, cy, cz, PORTAL]);
+        if (++n >= 120) { await this.ctx.storage.put(lote); lote = {}; n = 0; }
+      }
+      if (n) await this.ctx.storage.put(lote);
+      if (l.length) this.enviarTodos({ t: 'blocos', l });
       return;
     }
     if (m.t === 'portal-ir') {

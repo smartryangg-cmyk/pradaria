@@ -49,9 +49,9 @@ ok(r1.agua === AGUA && r1.agua5 === 0, `mão vazia não quebra a água (bloco ${
 await p.evaluate(() => { const J = window.__jogo; J.mercado.e.itens[5] = 1; J.mercado.recebeu(J.mercado.e); J.barra[0] = 5; J.slot = 0; });
 await p.evaluate(() => window.__jogo.quebrar(null)); await p.waitForTimeout(200);
 ok(await p.evaluate(([x, y, z]) => window.__jogo.mundo.bloco(x, y, z), [ax, ay, az]) === AGUA, 'Água na mão não tira a água');
-// receita do balde na bancada
-const rec = await p.evaluate(async () => { const { RECEITAS } = await import('/js/receitas.js'); const r = RECEITAS.find((x) => x.id === 'balde'); return r && JSON.stringify([r.faz, r.usa, r.bancada]); });
-ok(rec === '[[1009,1],[[8,3]],true]', 'balde: 3 tábuas na bancada ' + rec);
+// receita do balde na bancada: 3 tábuas nos mundos com mods, 3 barras de ferro no clássico
+const rec = await p.evaluate(async () => { const { RECEITAS } = await import('/js/receitas.js'); return ['balde', 'balde-ferro'].map((id) => { const r = RECEITAS.find((x) => x.id === id); return r && JSON.stringify([r.faz, r.usa, r.bancada, r.classico !== false]); }).join(' '); });
+ok(rec === '[[1009,1],[[8,3]],true,false] [[1009,1],[[1101,3]],true,true]', 'balde: 3 tábuas (mods) e 3 barras de ferro (clássico) na bancada ' + rec);
 // balde vazio na mão: pega a água parada, o balde enche (Água na mochila) e a mão passa a segurar a Água
 await p.evaluate(() => { const J = window.__jogo; J.mercado.e.itens[5] = 0; J.mercado.e.itens[1009] = 1; J.mercado.recebeu(J.mercado.e); J.barra[0] = 1009; J.barra[1] = 0; J.slot = 0; });
 await p.waitForTimeout(300);

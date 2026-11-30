@@ -30,33 +30,58 @@ export const paraCima = (x, z) => [prender(x * ESCALA, -LARG_BRASA * ESCALA, LAR
 export const paredeBrasa = (x, z) => z < BRASA_Z + PAREDE || z >= FIM_BRASA || x < -LARG_BRASA || x >= LARG_BRASA;
 
 // ---------------------------------------------------------------- portal
-// Moldura de obsidiana em pé (como no clássico): vão de 2 de largura e 3 de altura, no eixo x ou no z.
-// Os cantos não precisam ter obsidiana. Acende com o isqueiro dentro do vão.
+// Moldura de obsidiana em pé (como no clássico): vão retangular de 2x3 até 21x21 (largura 2..21, altura 3..21),
+// no eixo x ou no z. Os cantos não precisam ter obsidiana. Acende com o isqueiro dentro do vão.
+// LARG e ALTURA_VAO são o tamanho do portal de chegada (molduraNova) e o menor vão que acende.
 export const LARG = 2, ALTURA_VAO = 3;
-// procura um vão de portal que contém (x,y,z); devolve { eixo, x0, y0, z0, celulas: [[x,y,z]...] } ou null.
+export const LARG_MAX = 21, ALTURA_MAX_VAO = 21;
+// procura um vão de portal que contém (x,y,z); devolve { eixo, x0, y0, z0, larg, alt, celulas: [[x,y,z]...] } ou null.
 // bloco(x,y,z) -> id; vazio(id) -> true se o vão pode ser aceso ali (ar, fogo...).
+// Como no clássico: desce até o chão de obsidiana, anda para os lados até as paredes, sobe até o teto. O trabalho é
+// limitado (no máximo 21 para cada lado e 21x21 células), então serve para a sala e para o tablet.
 export function acharVao(bloco, x, y, z, vazio = (b) => b === 0) {
   for (const eixo of ['x', 'z']) {
-    for (let dy = 0; dy < ALTURA_VAO; dy++) for (let dl = 0; dl < LARG; dl++) {
-      const y0 = y - dy, x0 = eixo === 'x' ? x - dl : x, z0 = eixo === 'z' ? z - dl : z;
-      const v = vaoEm(bloco, eixo, x0, y0, z0, vazio);
-      if (v) return v;
-    }
+    const v = vaoNoEixo(bloco, eixo, x, y, z, vazio);
+    if (v) return v;
   }
   return null;
 }
-// confere a moldura com o canto de baixo do vão em (x0,y0,z0)
-export function vaoEm(bloco, eixo, x0, y0, z0, vazio = (b) => b === 0) {
-  const p = (l, h) => (eixo === 'x' ? [x0 + l, y0 + h, z0] : [x0, y0 + h, z0 + l]);
-  const celulas = [];
-  for (let h = 0; h < ALTURA_VAO; h++) for (let l = 0; l < LARG; l++) {
-    const c = p(l, h);
-    if (!vazio(bloco(...c))) return null;
-    celulas.push(c);
+function vaoNoEixo(bloco, eixo, x, y, z, vazio) {
+  // l = posição ao longo do eixo (x ou z), h = altura
+  const pega = (l, h) => (eixo === 'x' ? bloco(l, h, z) : bloco(x, h, l));
+  const l = eixo === 'x' ? x : z;
+  if (!vazio(pega(l, y))) return null;
+  // chão: desce enquanto é vão
+  let y0 = y, n = 0;
+  while (vazio(pega(l, y0 - 1))) { y0--; if (++n >= ALTURA_MAX_VAO) return null; }
+  if (pega(l, y0 - 1) !== OBSIDIANA) return null;
+  // paredes: anda para os dois lados na fileira de baixo (cada célula com obsidiana embaixo)
+  let a = l, b = l;
+  while (vazio(pega(a - 1, y0))) { a--; if (b - a + 1 > LARG_MAX || pega(a, y0 - 1) !== OBSIDIANA) return null; }
+  while (vazio(pega(b + 1, y0))) { b++; if (b - a + 1 > LARG_MAX || pega(b, y0 - 1) !== OBSIDIANA) return null; }
+  const larg = b - a + 1;
+  if (larg < LARG || pega(a - 1, y0) !== OBSIDIANA || pega(b + 1, y0) !== OBSIDIANA) return null;
+  // sobe fileira por fileira até o teto (uma fileira toda de obsidiana)
+  let alt = 0;
+  for (;;) {
+    const hy = y0 + alt;
+    let teto = true;
+    for (let k = a; k <= b && teto; k++) if (pega(k, hy) !== OBSIDIANA) teto = false;
+    if (teto) break;
+    if (alt === ALTURA_MAX_VAO) return null;
+    for (let k = a; k <= b; k++) if (!vazio(pega(k, hy))) return null;
+    if (pega(a - 1, hy) !== OBSIDIANA || pega(b + 1, hy) !== OBSIDIANA) return null;
+    alt++;
   }
-  for (let l = 0; l < LARG; l++) { if (bloco(...p(l, -1)) !== OBSIDIANA || bloco(...p(l, ALTURA_VAO)) !== OBSIDIANA) return null; }
-  for (let h = 0; h < ALTURA_VAO; h++) { if (bloco(...p(-1, h)) !== OBSIDIANA || bloco(...p(LARG, h)) !== OBSIDIANA) return null; }
-  return { eixo, x0, y0, z0, celulas };
+  if (alt < ALTURA_VAO) return null;
+  const celulas = [];
+  for (let h = 0; h < alt; h++) for (let k = a; k <= b; k++) celulas.push(eixo === 'x' ? [k, y0 + h, z] : [x, y0 + h, k]);
+  return { eixo, x0: eixo === 'x' ? a : x, y0, z0: eixo === 'x' ? z : a, larg, alt, celulas };
+}
+// confere a moldura de um vão larg x alt com o canto de baixo em (x0,y0,z0)
+export function vaoEm(bloco, eixo, x0, y0, z0, vazio = (b) => b === 0, larg = LARG, alt = ALTURA_VAO) {
+  const v = vaoNoEixo(bloco, eixo, x0, y0, z0, vazio);
+  return v && v.x0 === x0 && v.y0 === y0 && v.z0 === z0 && v.larg === larg && v.alt === alt ? v : null;
 }
 // os blocos de uma moldura nova (portal de chegada): obsidiana em volta + portal no vão + chão firme dos dois lados
 export function molduraNova(eixo, x0, y0, z0) {
