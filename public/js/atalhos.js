@@ -29,7 +29,8 @@ export function protegerAtalhos(jogando) {
   const pegar = (e) => {
     if (e.ctrlKey || e.metaKey) ultimoCtrl = performance.now();
     if (!jogando() || escrevendo(e.target)) return;
-    if (atalhoDoNavegador(e)) e.preventDefault(); // o jogo continua recebendo a tecla (só o navegador não age)
+    // Tab com o mouse solto (menu de pausa, opções) continua passando de um botão para o outro
+    if (atalhoDoNavegador(e) && !(e.code === 'Tab' && !document.pointerLockElement)) e.preventDefault(); // o jogo continua recebendo a tecla
   };
   addEventListener('keydown', pegar, { capture: true });
   // soltar o Alt sozinho põe o foco no menu do navegador (Windows)
@@ -43,16 +44,16 @@ export function protegerAtalhos(jogando) {
     e.preventDefault();
     e.returnValue = '';
   });
-  // em tela cheia o navegador deixa o jogo ficar com Ctrl+W, Ctrl+T, Ctrl+N (Chrome/Edge). O Esc fica com o navegador
+  // em tela cheia o navegador deixa o jogo ficar com Ctrl+W, Ctrl+T, Ctrl+N (Chrome/Edge). Alt+Tab, a tecla do Windows e o Esc ficam com o navegador
   // (continua soltando o mouse e abrindo o menu do jogo).
   const kb = navigator.keyboard;
   if (kb && kb.lock) {
-    const TECLAS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyT', 'KeyN', 'KeyQ', 'KeyE', 'KeyR', 'KeyF', 'KeyP', 'KeyM', 'KeyC', 'KeyZ', 'Space', 'Tab', 'AltLeft', 'AltRight',
-      'ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight', 'MetaLeft', 'MetaRight', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9',
+    const TECLAS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyT', 'KeyN', 'KeyQ', 'KeyE', 'KeyR', 'KeyF', 'KeyP', 'KeyM', 'KeyC', 'KeyZ', 'Space',
+      'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9',
       'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F1', 'F3', 'F5'];
     const mudou = () => {
       try {
-        if (document.fullscreenElement) kb.lock(TECLAS).catch(() => {});
+        if (document.fullscreenElement && jogando()) kb.lock(TECLAS).catch(() => {});
         else kb.unlock();
       } catch {}
     };
