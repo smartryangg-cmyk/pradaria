@@ -1176,3 +1176,8 @@ body.morto #efeitos { display: none !important; }
 #creditos .cred-dica, #creditos .cred-pular { z-index: 2; }
 /* o mundo 3D por baixo fica escondido enquanto os créditos passam (o navegador não precisa juntá-lo à tela) */
 body.com-creditos #tela { visibility: hidden; }
+/* ---------- dentro do app (html.app, marcado por js/app.js): nada com cara de site ---------- */
+html, body { overscroll-behavior: none; }
+html.app * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-user-drag: none; }
+html.app input, html.app textarea, html.app select, html.app [contenteditable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+html.app button, html.app a, html.app label, html.app summary { cursor: default; }

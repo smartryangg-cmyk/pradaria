@@ -17,7 +17,7 @@ const CDP = process.env.CDP || 'http://127.0.0.1:9222';
 const HOST = new globalThis.URL(URL).host;
 try { mkdirSync(SAIDA, { recursive: true }); } catch {}
 
-const ok = (cond, txt) => { console.log((cond ? 'OK   ' : 'FALHOU ') + txt); if (!cond) process.exitCode = 1; };
+const ok = (cond, txt) => { passo = txt; console.log((cond ? 'OK   ' : 'FALHOU ') + txt); if (!cond) process.exitCode = 1; };
 const info = (txt) => console.log('INFO ' + txt);
 const aviso = (txt) => console.log('AVISO ' + txt);
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -26,6 +26,9 @@ const foto = async (p, nome) => { const f = `${SAIDA}/app-win-${String(++n).padS
 const letras = () => Array.from({ length: 6 }, () => 'abcdefghjkmnpqrstuvwxyz'[Math.floor(Math.random() * 23)]).join('');
 const api = (cam, corpo, token, metodo = 'POST') => fetch(URL + cam, { method: metodo, headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify(corpo) });
 
+// vigia: se algo travar, falha com aviso antes do GitHub cancelar o job (cancelado, o registro some)
+let passo = 'início';
+setTimeout(() => { console.log('FALHOU o teste passou de 35 min (último passo: ' + passo + ')'); process.exit(1); }, 35 * 60000).unref();
 const senha = 'senha123';
 const contas = [{ nome: 'win' + letras() }, { nome: 'wib' + letras() }];
 const [ana, beto] = contas;
@@ -38,8 +41,12 @@ async function entrarPelaTela(p, conta) {
   // num run a tela inicial do Beto levou mais de 90 s para aparecer. Os prazos aqui são folgados de propósito.
   await p.waitForSelector('#m-inicio:not([hidden]), #m-jogos:not([hidden]), #m-mundos:not([hidden])', { timeout: 240000 });
   if (!(await p.isVisible('#m-jogos')) && !(await p.isVisible('#m-mundos'))) {
-    await p.click('#bt-entrar');
-    await p.waitForSelector('#m-conta:not([hidden])', { timeout: 120000 });
+    // com a máquina lenta o clique às vezes chega antes do jogo ligar o botão: tenta de novo
+    for (let vez = 1; !(await p.isVisible('#m-conta')); vez++) {
+      if (vez > 10) throw new Error('o botão Entrar não abriu a tela da conta');
+      await p.click('#bt-entrar', { timeout: 30000 }).catch(() => {});
+      await p.waitForSelector('#m-conta:not([hidden])', { timeout: 15000 }).catch(() => {});
+    }
     await p.fill('#c-nome', conta.nome);
     await p.fill('#c-senha', senha);
     await p.click('#c-ok');
@@ -107,6 +114,19 @@ try {
   await entrarPelaTela(p, ana);
   ok(true, `Ana (${ana.nome}) entrou na conta pela tela do app`);
   await foto(p, 'mundos');
+  // ---------- Beto abre o site num navegador comum e entra na conta ANTES da Ana entrar no mundo ----------
+  // (com o app desenhando o mundo, o Windows do GitHub fica sem CPU e o segundo navegador quase não anda)
+  local = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  // o Beto joga com gráficos leves e tela pequena: o que se testa é o app (Ana); o Beto só precisa entrar e ver
+  const ctxB = await local.newContext({ viewport: { width: 640, height: 400 } });
+  await ctxB.addInitScript(() => { try { if (!localStorage.getItem('pradaria.ajustes')) localStorage.setItem('pradaria.ajustes', JSON.stringify({ graf: 'baixa', grafManual: true, dist: 2, qual: 0.5, fpsMax: 10, som: false })); } catch {} });
+  const pb = await ctxB.newPage();
+  pb.setDefaultTimeout(180000);
+  const errosB = [];
+  pb.on('pageerror', (e) => errosB.push(e.message));
+  await pb.goto(URL + '/#teste', { waitUntil: 'load', timeout: 240000 });
+  await entrarPelaTela(pb, beto);
+  ok(true, `Beto (${beto.nome}) entrou na conta no site (fora do app)`);
   await p.click('#bt-novo-mundo');
   await p.waitForSelector('#m-novo:not([hidden])', { timeout: 30000 });
   await p.fill('#n-nome', 'Janela da Ana');
@@ -126,20 +146,11 @@ try {
   if (andou > 0.3) ok(true, `andou segurando W (${andou.toFixed(1)} blocos)`);
   else aviso(`segurando W andou só ${andou.toFixed(2)} blocos (quadros muito lentos sem placa de vídeo?)`);
 
-  // ---------- 3. Beto, num navegador comum, entra no mundo da Ana pelo código ----------
-  local = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const ctxB = await local.newContext({ viewport: { width: 1024, height: 640 } });
-  const pb = await ctxB.newPage();
-  pb.setDefaultTimeout(180000);
-  const errosB = [];
-  pb.on('pageerror', (e) => errosB.push(e.message));
-  await pb.goto(URL + '/#teste', { waitUntil: 'load', timeout: 240000 });
-  await entrarPelaTela(pb, beto);
-  ok(true, `Beto (${beto.nome}) entrou na conta no site (fora do app)`);
+  // ---------- 3. Beto (já esperando na tela do código) entra no mundo da Ana pelo código ----------
   await pb.click('#bt-codigo');
-  await pb.waitForSelector('#m-novo:not([hidden])', { timeout: 30000 });
-  await pb.fill('#n-nome', codigo);
-  await pb.click('#m-novo button[type=submit]');
+  await pb.waitForSelector('#m-novo:not([hidden])', { timeout: 60000 });
+  // preenche e envia pelo próprio formulário (sem esperar a página "parar quieta", que com a CPU cheia demora minutos)
+  await pb.evaluate((c) => { const n = document.querySelector('#n-nome'); n.value = c; n.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#m-novo form, form#m-novo, #m-novo').querySelector('button[type=submit]').click(); }, codigo);
   await noMundo(pb, 1);
   ok(true, 'Beto entrou no mundo da Ana pelo código e vê a Ana');
   ok(await p.waitForFunction(() => window.__jogo.outros >= 1, null, { timeout: 60000 }).then(() => true, () => false), 'a Ana (no app) vê o Beto');
