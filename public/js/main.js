@@ -3112,8 +3112,7 @@ function laco(agora) {
   }
   // segurando para quebrar (depois de a câmera estar no lugar deste quadro: a mira confere o bloco)
   camera.updateMatrixWorld(); quadroQuebra(dt); if (rachas) rachas.atualizar((x, y, z) => mundo.bloco(x, y, z));
-  // créditos passando: a tela escura cobre tudo, então não desenha o mundo (leve no tablet)
-  if (creditosAbertos()) {} else if (pos.ativo) pos.render(null, graf.U); else renderer.render(cena, camera);
+  if (pos.ativo) pos.render(null, graf.U); else renderer.render(cena, camera);
   quadros++; tempoFps += dt;
   if (tempoFps > 1) {
     if (ajustes.fps) $('#fps').textContent = `${quadros} fps · ${renderer.info.render.calls} draws · ${opcoesGraficas().nome}`;

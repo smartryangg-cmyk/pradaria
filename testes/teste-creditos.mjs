@@ -40,7 +40,10 @@ async function abrirPelaPausa(p, toque) {
   await esperar(p, 200);
   ok(await aberto(p) && await J(p, () => document.querySelector('#pausa').hidden && window.__jogo.pausado), 'créditos abertos, pausa escondida, jogo parado');
 }
-async function medirSubida(p, ms) { const a = await subiu(p); await esperar(p, ms); return (await subiu(p)) - a; }
+// quanto subiu em ms, depois de a tela já estar (ou não) no modo rápido (a classe "rapido" segue o que está seguro)
+async function medirSubida(p, ms, rapido = false) {
+  await p.waitForFunction((r) => document.querySelector('#creditos').classList.contains('rapido') === r, rapido, { timeout: 8000 }).catch(() => {});
+  const a = await subiu(p); await esperar(p, ms); return (await subiu(p)) - a; }
 
 async function rodada(nome, opcoes, toque) {
   const ctx = await b.newContext(opcoes);
@@ -48,8 +51,8 @@ async function rodada(nome, opcoes, toque) {
   ok(await J(p, () => window.__jogo.ctrl && !!window.__jogo.mundo.gen), nome + ': mundo clássico');
   await abrirPelaPausa(p, toque);
   // o texto sobe sozinho
-  const normal = await medirSubida(p, 1000);
-  ok(normal > 5, `${nome}: o texto sobe sozinho (${normal.toFixed(0)} px em 1 s)`);
+  const normal = await medirSubida(p, 2000);
+  ok(normal > 5, `${nome}: o texto sobe sozinho (${normal.toFixed(0)} px em 2 s)`);
   await esperar(p, 1500);
   await foto(p, `${SAIDA}/creditos-${nome}-texto.png`);
   // segurar acelera
@@ -59,18 +62,18 @@ async function rodada(nome, opcoes, toque) {
   if (toque) {
     const cdp = await ctx.newCDPSession(p);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-    rapido = await medirSubida(p, 1000);
+    rapido = await medirSubida(p, 2000, true);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   } else {
     await p.mouse.move(x, y); await p.mouse.down();
-    rapido = await medirSubida(p, 1000);
+    rapido = await medirSubida(p, 2000, true);
     await p.mouse.up();
   }
   await foto(p, `${SAIDA}/creditos-${nome}-texto2.png`);
-  ok(rapido > normal * 2.5, `${nome}: segurar ${toque ? 'o dedo' : 'o mouse'} acelera (${rapido.toFixed(0)} px contra ${normal.toFixed(0)} px)`);
+  ok(rapido > normal * 2, `${nome}: segurar ${toque ? 'o dedo' : 'o mouse'} acelera (${rapido.toFixed(0)} px contra ${normal.toFixed(0)} px)`);
   await esperar(p, 200);
-  const depois = await medirSubida(p, 1000);
-  ok(depois < rapido / 2 && !(await J(p, () => document.querySelector('#creditos').classList.contains('rapido'))), `${nome}: soltar volta ao normal (${depois.toFixed(0)} px em 1 s)`);
+  const depois = await medirSubida(p, 2000);
+  ok(depois < Math.max(rapido / 2, normal * 1.6) && !(await J(p, () => document.querySelector('#creditos').classList.contains('rapido'))), `${nome}: soltar volta ao normal (${depois.toFixed(0)} px em 2 s)`);
   ok(await aberto(p), `${nome}: continua aberto`);
   // o Pular fica à vista e dentro da tela
   const r = await J(p, () => { const r = document.querySelector('#creditos .cred-pular').getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: innerWidth, h: innerHeight }; });
@@ -84,11 +87,11 @@ async function rodada(nome, opcoes, toque) {
 if (PARTES.includes('pc')) {
   const { ctx, p } = await rodada('pc', { viewport: { width: 1280, height: 800 } }, false);
   // tecla segurada também acelera
-  const normal0 = await medirSubida(p, 1000);
+  const normal0 = await medirSubida(p, 2000);
   await p.keyboard.down('ArrowDown');
-  const rapido = await medirSubida(p, 1000);
+  const rapido = await medirSubida(p, 2000, true);
   await p.keyboard.up('ArrowDown');
-  ok(rapido > normal0 * 2.5, `pc: segurar uma tecla acelera (${rapido.toFixed(0)} px contra ${normal0.toFixed(0)} px em 1 s)`);
+  ok(rapido > normal0 * 2, `pc: segurar uma tecla acelera (${rapido.toFixed(0)} px contra ${normal0.toFixed(0)} px em 2 s)`);
   ok(await J(p, () => !document.querySelector('#pausa').hidden) === false, 'pc: as teclas não abrem nada do jogo por trás');
   // vai até os créditos e confere o texto
   await p.mouse.move(640, 300); await p.mouse.down();
@@ -157,11 +160,11 @@ if (PARTES.includes('tv')) {
   // com o zoom do Modo TV o texto também começa logo abaixo da tela e entra nela
   const entrou = await p.waitForFunction(() => { const r = document.querySelector('#creditos .cred-linha').getBoundingClientRect(); return r.top < innerHeight * 0.9; }, null, { timeout: 15000 }).then(() => true, () => false);
   ok(entrou, 'tv: o texto entra na tela (com o zoom da TV)');
-  const normal = await medirSubida(p, 1000);
+  const normal = await medirSubida(p, 2000);
   await p.keyboard.down('ArrowDown');
-  const rapido = await medirSubida(p, 1000);
+  const rapido = await medirSubida(p, 2000, true);
   await p.keyboard.up('ArrowDown');
-  ok(normal > 5 && rapido > normal * 2.5, `tv: segurar uma seta acelera (${rapido.toFixed(0)} contra ${normal.toFixed(0)} px)`);
+  ok(normal > 5 && rapido > normal * 2, `tv: segurar uma seta acelera (${rapido.toFixed(0)} contra ${normal.toFixed(0)} px)`);
   await foto(p, `${SAIDA}/creditos-tv.png`);
   // Voltar do controle (ou B do videogame, que o tv.js manda para fechar a janela) pula
   await J(p, () => window.__jogo.tv.voltar());

@@ -1130,5 +1130,5 @@ body.morto #aviso, body.morto #dica-toque { display: none !important; }
 #creditos::before { top: 0; background: linear-gradient(#07050a, rgba(7, 5, 10, 0)); }
 #creditos::after { bottom: 0; background: linear-gradient(rgba(18, 12, 8, 0), #120c08 70%); }
 #creditos .cred-dica, #creditos .cred-pular { z-index: 2; }
-/* o mundo 3D por baixo não aparece nem é desenhado enquanto os créditos passam (main.js) */
+/* o mundo 3D por baixo fica escondido enquanto os créditos passam (o navegador não precisa juntá-lo à tela) */
 body.com-creditos #tela { visibility: hidden; }
