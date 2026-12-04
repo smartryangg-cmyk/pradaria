@@ -172,6 +172,8 @@ export const ITEM = {
   PICARETA_FERRO: 1105, MACHADO_FERRO: 1106, PA_FERRO: 1107, PICARETA_DIAMANTE: 1108, MACHADO_DIAMANTE: 1109, PA_DIAMANTE: 1110,
   // monstros da noite (monstros-regras.js)
   TEIA: 1111, CARNE_ESTRAGADA: 1112, ESPADA_MADEIRA: 1113, ESPADA_PEDRA: 1114, ESPADA_FERRO: 1115, ESPADA_DIAMANTE: 1116,
+  // ferramentas e espada de ouro (jogo clássico, receitas.js)
+  PICARETA_OURO: 1019, MACHADO_OURO: 1020, PA_OURO: 1021, ESPADA_OURO: 1022,
   // armadura (armadura-regras.js)
   CAPACETE_COURO: 1117, PEITORAL_COURO: 1118, CALCA_COURO: 1119, BOTAS_COURO: 1120,
   CAPACETE_FERRO: 1121, PEITORAL_FERRO: 1122, CALCA_FERRO: 1123, BOTAS_FERRO: 1124,
@@ -228,6 +230,11 @@ export const ITENS = {
   [ITEM.ESPADA_PEDRA]: { nome: 'Espada de pedra', tile: 185 },
   [ITEM.ESPADA_FERRO]: { nome: 'Espada de ferro', tile: 186 },
   [ITEM.ESPADA_DIAMANTE]: { nome: 'Espada de diamante', tile: 187 },
+  // ouro: o mesmo desenho das de ferro, com o metal pintado de ouro na hora (tinta; o atlas não tem tile livre)
+  [ITEM.PICARETA_OURO]: { nome: 'Picareta de ouro', tile: 178, tinta: 'ouro' },
+  [ITEM.MACHADO_OURO]: { nome: 'Machado de ouro', tile: 179, tinta: 'ouro' },
+  [ITEM.PA_OURO]: { nome: 'Pá de ouro', tile: 180, tinta: 'ouro' },
+  [ITEM.ESPADA_OURO]: { nome: 'Espada de ouro', tile: 186, tinta: 'ouro' },
   [ITEM.CAPACETE_COURO]: { nome: 'Capacete de couro', tile: 190 },
   [ITEM.PEITORAL_COURO]: { nome: 'Peitoral de couro', tile: 191 },
   [ITEM.CALCA_COURO]: { nome: 'Calça de couro', tile: 192 },
@@ -259,6 +266,18 @@ export const ITENS = {
   [ITEM.POCAO_CURA_FORTE]: { nome: 'Poção de cura II', tile: 139 },
   [ITEM.OLHO_CEU]: { nome: 'Olho-do-céu', tile: 254 },
 };
+// tintas: repintam o metal cinza de um tile de ferro (o cabo de madeira fica como está).
+// escuro/claro: as cores do ouro para a sombra e o brilho do ferro (as da barra de ouro);
+// mult: a mesma ideia para o 3D (itens no chão), que só pode multiplicar a cor do atlas
+export const TINTAS = {
+  ouro: { escuro: [168, 121, 15], claro: [255, 214, 70], mult: [1, 0.82, 0.3] },
+};
+// cor nova de um pixel [r,g,b] com a tinta (só o que é cinza muda)
+export function tingir(r, g, b, t) {
+  if (Math.max(r, g, b) - Math.min(r, g, b) > 30) return null; // colorido: cabo, guarda
+  const k = Math.max(0, Math.min(1.15, (0.3 * r + 0.59 * g + 0.11 * b - 147) / 79)); // 147 sombra, 226 brilho do ferro
+  return t.escuro.map((e, i) => Math.max(0, Math.min(255, Math.round(e + (t.claro[i] - e) * k))));
+}
 export const ehItem = (id) => id >= 1000;
 // nome de qualquer coisa que cabe na mão (bloco ou item)
 export const nomeDe = (id) => (ehItem(id) ? ITENS[id] && ITENS[id].nome : BLOCOS[id] && BLOCOS[id].nome) || '?';
@@ -969,6 +988,15 @@ export function iconeBloco(atlasCanvas, id, tam = 40) {
         tc.globalCompositeOperation = 'multiply'; tc.fillStyle = it.bola.cor; tc.fillRect(0, 0, TILE, TILE);
         tc.globalCompositeOperation = 'destination-in'; tc.drawImage(atlasCanvas, sx, sy, TILE, TILE, 0, 0, TILE, TILE);
         tc.globalCompositeOperation = 'source-over';
+      }
+      if (it.tinta && TINTAS[it.tinta]) {
+        const im = tc.getImageData(0, 0, TILE, TILE), d = im.data;
+        for (let i = 0; i < d.length; i += 4) {
+          if (!d[i + 3]) continue;
+          const c = tingir(d[i], d[i + 1], d[i + 2], TINTAS[it.tinta]);
+          if (c) { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; }
+        }
+        tc.putImageData(im, 0, 0);
       }
       ctx.drawImage(t, 0, 0, TILE, TILE, Math.round(tam * 0.08), Math.round(tam * 0.08), Math.round(tam * 0.84), Math.round(tam * 0.84));
     }

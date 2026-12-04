@@ -31,6 +31,8 @@ export const IDS = {
   PICARETA_FERRO: 1105, MACHADO_FERRO: 1106, PA_FERRO: 1107, PICARETA_DIAMANTE: 1108, MACHADO_DIAMANTE: 1109, PA_DIAMANTE: 1110,
   // monstros da noite (monstros-regras.js): o que eles deixam e as espadas
   TEIA: 1111, CARNE_ESTRAGADA: 1112, ESPADA_MADEIRA: 1113, ESPADA_PEDRA: 1114, ESPADA_FERRO: 1115, ESPADA_DIAMANTE: 1116,
+  // ferramentas e espada de ouro (só no jogo clássico): as mais rápidas, mas pegam só o que a de madeira pega
+  PICARETA_OURO: 1019, MACHADO_OURO: 1020, PA_OURO: 1021, ESPADA_OURO: 1022,
   // blocos do clássico (blocos.js): tijolo de pedra e melancia; a fatia é item
   TIJOLO_PEDRA: 246, MELANCIA: 247, FATIA_MELANCIA: 1013,
   // neve, gelo e arenito (blocos-eras.js; o mundo clássico também tem)
@@ -73,11 +75,12 @@ export function geloViraAgua(de, z, abaixo) {
 }
 export const ULTIMO_ITEM = 1024; // 1010 isqueiro (fogo-regras.js); 1011 açúcar, 1012 bolo (cana-regras.js); 1013 fatia de melancia; 1014 bola de neve; 1015 tesoura; 1016-1023 (pederneira, maçã, sementes, ouro); 1024 bola de argila
 export const PRIMEIRO_CLASSICO = 1100, ULTIMO_CLASSICO = 1150; // itens do jogo clássico (minérios, fornalha, monstros, espadas, armadura, encantar, Brasa, poções 1134..1144, vara de brasa 1145, Céu Partido 1150)
+export const PRIMEIRO_OURO = 1019, ULTIMO_OURO = 1022; // picareta, machado, pá e espada de ouro (jogo clássico)
 export const MAIOR_ITEM = ULTIMO_CLASSICO; // 1016 pederneira (do cascalho, jogo clássico) é guardável à parte em guardavel()
 export const MAX_BLOCO = 255;
 
 // pode ficar guardado na mochila: blocos (menos as águas correntes) e os itens conhecidos
-export const guardavel = (id) => Number.isInteger(id) && ((id > 0 && id <= MAX_BLOCO && !(id >= 23 && id <= 30)) || (id >= 1000 && id <= ULTIMO_ITEM) || id === I.SEMENTES || id === I.PEDERNEIRA || (id >= PRIMEIRO_CLASSICO && id <= ULTIMO_CLASSICO));
+export const guardavel = (id) => Number.isInteger(id) && ((id > 0 && id <= MAX_BLOCO && !(id >= 23 && id <= 30)) || (id >= 1000 && id <= ULTIMO_ITEM) || id === I.SEMENTES || id === I.PEDERNEIRA || (id >= PRIMEIRO_OURO && id <= ULTIMO_OURO) || (id >= PRIMEIRO_CLASSICO && id <= ULTIMO_CLASSICO));
 
 // ---------- o que cai ao quebrar ----------
 // as peças ligadas (101, 103...) voltam a ser a peça desligada; esteiras viradas viram esteira
@@ -151,7 +154,7 @@ export function oQueCai(b, x = 0, y = 0, z = 0, natural = true, mao = 0, classic
   if ((b === I.VIDRO || VIDROS.has(b)) && !(FERRAMENTAS[mao] && FERRAMENTAS[mao][0] === 'picareta')) return [];
   if (b >= 215 && b <= 219) return []; // lava não se quebra: só sai com balde (lava-regras.js)
   if (b === 222) return []; // fogo (fogo-regras.js)
-  if (b === 245) return (mao >= 1113 && mao <= 1116) || mao === I.TESOURA ? [[I.TEIA, 1]] : []; // teia: só a espada ou a tesoura tiram o fio (com a mão some)
+  if (b === 245) return ESPADAS.has(mao) || mao === I.TESOURA ? [[I.TEIA, 1]] : []; // teia: só a espada ou a tesoura tiram o fio (com a mão some)
   const folha = b === I.FOLHAS || b === 72 || b === 74;
   if (folha && mao === I.TESOURA) return [[b, 1]]; // tesoura: a folha sai inteira
   if (b === I.GELO) return []; // gelo quebrado não dá nada (como no clássico)
@@ -191,14 +194,22 @@ export const lugarVazio = (de) => !de || de === 5 || (de >= 23 && de <= 30) || (
 export const gastoDe = (b, classico = false) => (classico && (b === 76 || b === 77) ? I.SEMENTES : baseDe(b));
 
 // ---------- ferramentas ----------
-// [tipo, força (divide os toques), nível (1 madeira, 2 pedra, 3 ferro, 4 diamante)]
+// [tipo, força (divide os toques), nível (1 madeira, 2 pedra, 3 ferro, 4 diamante), material]
+// nível = o que a picareta consegue tirar (PRECISA_PICARETA); material = a velocidade de quebrar (quebra-regras.js VEL)
+// e o quanto aceita encanto (encantos-regras.js). Sem material, ele é o próprio nível. O ouro (material 5)
+// é o mais rápido de todos, mas tem o nível da madeira (como no clássico: picareta de ouro não tira ferro).
+export const MAT_OURO = 5;
+export const materialDe = (id) => (FERRAMENTAS[id] ? FERRAMENTAS[id][3] ?? FERRAMENTAS[id][2] : 0);
 export const FERRAMENTAS = {
   [I.PICARETA_MADEIRA]: ['picareta', 2, 1], [I.PICARETA_PEDRA]: ['picareta', 3, 2],
   [I.MACHADO_MADEIRA]: ['machado', 2, 1], [I.MACHADO_PEDRA]: ['machado', 3, 2],
   [I.PA_MADEIRA]: ['pa', 2, 1], [I.PA_PEDRA]: ['pa', 3, 2],
   [I.PICARETA_FERRO]: ['picareta', 4, 3], [I.MACHADO_FERRO]: ['machado', 4, 3], [I.PA_FERRO]: ['pa', 4, 3],
   [I.PICARETA_DIAMANTE]: ['picareta', 6, 4], [I.MACHADO_DIAMANTE]: ['machado', 6, 4], [I.PA_DIAMANTE]: ['pa', 6, 4],
+  [I.PICARETA_OURO]: ['picareta', 9, 1, MAT_OURO], [I.MACHADO_OURO]: ['machado', 9, 1, MAT_OURO], [I.PA_OURO]: ['pa', 9, 1, MAT_OURO],
 };
+// espadas (madeira, pedra, ferro, diamante e ouro): cortam teia, gastam 1 por golpe
+export const ESPADAS = new Set([I.ESPADA_MADEIRA, I.ESPADA_PEDRA, I.ESPADA_FERRO, I.ESPADA_DIAMANTE, I.ESPADA_OURO]);
 const TIPO_DO_BLOCO = {};
 export const tipoDoBloco = (b) => TIPO_DO_BLOCO[b];
 for (const b of [I.PEDRA, I.PEDRISCO, I.TIJOLO, I.LAMPIAO, I.VIDRO, 108, 109, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122]) TIPO_DO_BLOCO[b] = 'picareta';
@@ -276,6 +287,11 @@ export const RECEITAS = [
   { id: 'espada-pedrisco', faz: [I.ESPADA_PEDRA, 1], usa: [[I.PEDRISCO, 2], [I.GRAVETO, 1]], bancada: true, grupo: 'ferramentas', soClassico: true, forma: ['R', 'R', 'G'] },
   { id: 'espada-ferro', faz: [I.ESPADA_FERRO, 1], usa: [[I.BARRA_FERRO, 2], [I.GRAVETO, 1]], bancada: true, grupo: 'ferramentas', forma: ['F', 'F', 'G'] },
   { id: 'espada-diamante', faz: [I.ESPADA_DIAMANTE, 1], usa: [[I.DIAMANTE, 2], [I.GRAVETO, 1]], bancada: true, grupo: 'ferramentas', forma: ['D', 'D', 'G'] },
+  // ouro (só no jogo clássico): rápido e fraco, gasta logo (32 usos)
+  { id: 'picareta-ouro', faz: [I.PICARETA_OURO, 1], usa: [[I.BARRA_OURO, 3], [I.GRAVETO, 2]], bancada: true, grupo: 'ferramentas', soClassico: true, forma: ['OOO', '.G.', '.G.'] },
+  { id: 'machado-ouro', faz: [I.MACHADO_OURO, 1], usa: [[I.BARRA_OURO, 3], [I.GRAVETO, 2]], bancada: true, grupo: 'ferramentas', soClassico: true, forma: ['OO', 'OG', '.G'] },
+  { id: 'pa-ouro', faz: [I.PA_OURO, 1], usa: [[I.BARRA_OURO, 1], [I.GRAVETO, 2]], bancada: true, grupo: 'ferramentas', soClassico: true, forma: ['O', 'G', 'G'] },
+  { id: 'espada-ouro', faz: [I.ESPADA_OURO, 1], usa: [[I.BARRA_OURO, 2], [I.GRAVETO, 1]], bancada: true, grupo: 'ferramentas', soClassico: true, forma: ['O', 'O', 'G'] },
   // armadura (só no jogo clássico, onde ela protege: armadura-regras.js)
   { id: 'capacete-couro', faz: [I.CAPACETE_COURO, 1], usa: [[I.COURO, 5]], bancada: true, grupo: 'armadura', soClassico: true, forma: ['LLL', 'L.L'] },
   { id: 'peitoral-couro', faz: [I.PEITORAL_COURO, 1], usa: [[I.COURO, 8]], bancada: true, grupo: 'armadura', soClassico: true, forma: ['L.L', 'LLL', 'LLL'] },
@@ -558,7 +574,7 @@ export function criarEm(itens, r, temBancada, limite = false) {
 // e.desg[id] = lista com o uso já gasto de cada ferramenta desse tipo (a primeira é a da mão: gasta primeiro).
 // Quebrar um bloco com a ferramenta gasta 1 (plantas e coisas de um toque não); acender com o isqueiro gasta 1.
 // Quando chega no máximo, a ferramenta quebra. Largar no chão leva o desgaste junto (pegar de volta não conserta).
-export const DURA = { 1015: 238, 1001: 59, 1003: 59, 1005: 59, 1002: 131, 1004: 131, 1006: 131, 1010: 64, 1105: 250, 1106: 250, 1107: 250, 1108: 1561, 1109: 1561, 1110: 1561, 1113: 59, 1114: 131, 1115: 250, 1116: 1561, ...DURA_ARMADURA };
+export const DURA = { 1015: 238, 1001: 59, 1003: 59, 1005: 59, 1002: 131, 1004: 131, 1006: 131, 1010: 64, 1105: 250, 1106: 250, 1107: 250, 1108: 1561, 1109: 1561, 1110: 1561, 1113: 59, 1114: 131, 1115: 250, 1116: 1561, 1019: 32, 1020: 32, 1021: 32, 1022: 32, ...DURA_ARMADURA };
 // o número guarda os usos e o encanto (encantos-regras.js): os usos não passam do que a coisa aguenta
 const lim = (id, v) => { const w = limparMascara(id, v); return BASE * mascaraDe(w) + Math.max(0, Math.min(duraDe(id, w) - 1, usosDe(w))); };
 // desgaste válido para n ferramentas id (lista de números; o que faltar é ferramenta nova)

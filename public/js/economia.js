@@ -11,7 +11,7 @@ import { aplicarTrabalho, normalizarTrabalho, negocioNovo, livreDe, marcarCompra
 import { parteDe } from './armadura-regras.js';
 import { ofertas, comEncantos, gastarNiveis, PEDRA_AZUL } from './encantos-regras.js';
 import { nivelDe } from './xp-regras.js';
-import { IDS, RECEITAS, guardavel, oQueCai, lugarVazio, gastoDe, receita, criarEm, faltaBancada, temTudo, por, tirar, qtdEm, cabe, cabeQuanto, pilhaDe, DURA, ajustarDesg, desgastar, tirarDesg, porDesg, desgLista, receitaNoMundo, semExtras } from './receitas.js';
+import { IDS, RECEITAS, guardavel, oQueCai, lugarVazio, gastoDe, receita, criarEm, faltaBancada, temTudo, por, tirar, qtdEm, cabe, cabeQuanto, pilhaDe, DURA, ESPADAS, ajustarDesg, desgastar, tirarDesg, porDesg, desgLista, receitaNoMundo, semExtras } from './receitas.js';
 import { ehComida } from './fome-regras.js';
 const SEMENTES = IDS.SEMENTES; // jogo clássico (receitas.js)
 import { avancar as avancarSuporte, caberNoSuporte, porNoSuporte, tirarDoSuporte, ehPocao, P as POC, LUGARES as LUGARES_SUPORTE } from './pocoes-regras.js';
@@ -122,7 +122,6 @@ export function caiDoBicho(especie, filhote) {
   const l = Object.prototype.hasOwnProperty.call(CAI_BICHO, especie) ? CAI_BICHO[especie] : [];
   return filhote ? l.slice(0, 1).map(([id]) => [id, 1]) : l;
 }
-const ESPADAS = new Set([1113, 1114, 1115, 1116]); // receitas.js I.ESPADA_*
 const MAX_ITEM = 9999, MAX_MOEDAS = 999999;
 
 // ---------- veículos (só valem com a opção Veículos ligada no mundo) ----------
