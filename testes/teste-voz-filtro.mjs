@@ -1,4 +1,4 @@
-// Voz sem mostrar o IP de casa: a sala só deixa passar endereço da rede de casa (.local, 192.168...) e relay.
+// Voz sem mostrar o IP de casa: a sala só deixa passar endereço da rede de casa (.local, 192.168...); relay é barrado (sem TURN nosso, relay só pode ser o IP de outro jogador).
 // Uso: node testes/teste-voz-filtro.mjs
 import { candidatoSeguro, sdpSemIp } from '../public/js/voz-filtro.js';
 let falhas = 0;
@@ -10,7 +10,8 @@ conferir(!candidatoSeguro(c('189.45.67.89', 'srflx') + ' raddr 0.0.0.0 rport 0')
 conferir(!candidatoSeguro(c('189.45.67.89', 'host')), 'host com IP público é barrado');
 conferir(!candidatoSeguro(c('2804:14c:1234::1', 'host')), 'host com IPv6 público é barrado');
 conferir(!candidatoSeguro(c('189.45.67.89', 'prflx')), 'prflx é barrado');
-conferir(candidatoSeguro(c('104.30.1.1', 'relay')), 'relay (servidor) passa');
+conferir(!candidatoSeguro(c('104.30.1.1', 'relay')), 'relay inventado por outro jogador é barrado (veria o IP de casa)');
+conferir(!sdpSemIp('a=' + c('104.30.1.1', 'relay')).includes('104.30.1.1'), 'relay também sai do SDP');
 conferir(!candidatoSeguro('lixo'), 'texto estranho é barrado');
 const sdp = ['v=0', 'o=- 1 2 IN IP4 127.0.0.1', 'm=audio 9 UDP/TLS/RTP/SAVPF 111', 'c=IN IP4 189.45.67.89', 'a=rtcp:9 IN IP4 189.45.67.89',
   'a=' + c('abc.local', 'host'), 'a=' + c('189.45.67.89', 'srflx') + ' raddr 0.0.0.0 rport 0', 'a=mid:0'].join('\r\n');
