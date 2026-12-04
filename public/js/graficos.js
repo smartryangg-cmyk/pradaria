@@ -192,6 +192,19 @@ vec3 gDirBorda = vec3(0.0);`)
   const matTranslucido = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, transparent: true, depthWrite: false, alphaTest: 0.02 });
   matTranslucido.onBeforeCompile = matBlocos.onBeforeCompile;
   matTranslucido.defines = { ...matBlocos.defines };
+  // um triângulo invisível de tão pequeno fica sempre na cena com esse material, para o programa dele já estar
+  // compilado quando o primeiro vidro colorido aparece (no tablet, compilar na hora travava 0,4 a 0,85 s)
+  {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1e-4, 0, 0, 0, 1e-4, 0], 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0], 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3));
+    for (const a of ['onda', 'brilho', 'borda']) g.setAttribute(a, new THREE.Float32BufferAttribute([0, 0, 0], 1));
+    const aquecer = new THREE.Mesh(g, matTranslucido);
+    aquecer.frustumCulled = false; aquecer.position.set(0, -1000, 0); aquecer.renderOrder = -1;
+    cena.add(aquecer);
+  }
   // ---------- Natural 3D "de desenho": chão, copas, troncos e plantinhas com cor lisa (sem textura de pixel) ----------
   // Cada vértice traz duas cores (corTopo: chão plano, corLado: barranco) e a luz (color = AO/céu, como nos blocos).
   // O shader mistura topo/lado pela inclinação e varia o tom com ruído grande e pequeno (manchas de grama mais
@@ -584,7 +597,9 @@ float ruidoLiso(vec2 p) {
     sol.target.position.copy(centro);
     sol.position.copy(centro).addScaledVector(luzDir, DIST_SOL);
     sol.target.updateMatrixWorld();
-    if (q.sombra && pulos++ >= (q.pular || 0)) { pulos = 0; renderer.shadowMap.needsUpdate = true; }
+    // na Brasa não tem sol (teto de rocha): a passada de sombra dobrava os desenhos e quase não mudava a imagem
+    const brasa = !!(foco && naBrasa(foco.z));
+    if (q.sombra && !brasa && pulos++ >= (q.pular || 0)) { pulos = 0; renderer.shadowMap.needsUpdate = true; }
 
     ceu.position.copy(camera.position);
 
@@ -621,10 +636,10 @@ float ruidoLiso(vec2 p) {
     for (const l of lampioes) l.intensity = l.userData.ligada ? 0.9 + noite * 2.3 : 0;
 
     // Mundo de Brasa (brasa-regras.js): teto de rocha, sem sol nem céu; névoa vermelha e luz quente que vem da lava
-    if (foco && naBrasa(foco.z)) {
+    if (brasa) {
       U.uZenite.value.setRGB(0.22, 0.04, 0.03); U.uHorizonte.value.setRGB(0.42, 0.09, 0.05);
       nev.h.copy(U.uHorizonte.value); nev.sol.setRGB(0, 0, 0); UF.uFogPor.value = 0; nev.gmax = 0.2;
-      sol.intensity = 0.25; sol.color.setRGB(1, 0.55, 0.3);
+      sol.intensity = 0; sol.color.setRGB(1, 0.55, 0.3); // sem sol: a sombra velha do mapa não aparece
       hemi.color.setRGB(1, 0.62, 0.45); hemi.groundColor.setRGB(0.7, 0.28, 0.16); hemi.intensity = 1.05;
       renderer.toneMappingExposure = 0.95 * brilhoUsuario;
       for (const l of lampioes) l.intensity = l.userData.ligada ? 2.4 : 0;

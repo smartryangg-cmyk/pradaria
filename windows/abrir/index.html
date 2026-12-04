@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Pradaria</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; align-items: center; justify-content: center; background: linear-gradient(#7ec8f0, #cdeeb4);
+         font-family: "Segoe UI", system-ui, sans-serif; color: #1f3b1f; user-select: none; }
+  .caixa { text-align: center; max-width: 520px; padding: 24px; }
+  h1 { font-size: 48px; margin: 0 0 12px; color: #fff; text-shadow: 0 3px 0 #2f6b2f; }
+  p { font-size: 20px; line-height: 1.4; }
+  button { font: inherit; font-size: 20px; padding: 12px 32px; border: 0; border-radius: 14px; background: #3a8f3a; color: #fff;
+           cursor: pointer; box-shadow: 0 4px 0 #2a6a2a; }
+  button:active { transform: translateY(2px); box-shadow: 0 2px 0 #2a6a2a; }
+</style>
+</head>
+<body>
+<div class="caixa">
+  <h1>Pradaria</h1>
+  <p id="texto">Abrindo...</p>
+  <button id="tentar" hidden>Tentar de novo</button>
+</div>
+<script>
+  // Primeira tela do app: vai para o jogo. Sem internet, abre a cópia que o jogo guardou no computador
+  // (service worker do site). Só na primeira vez, sem cópia guardada, pede internet.
+  var SITE = 'https://pradaria.pages.dev/';
+  var texto = document.getElementById('texto'), botao = document.getElementById('tentar');
+  function irParaJogo() { location.replace(SITE + '?appw=' + encodeURIComponent(window.__PRADARIA_VERSAO || '1.0')); }
+  function jaAbriu() { try { return localStorage.getItem('jaAbriu') === '1'; } catch (e) { return false; } }
+  function tentar() {
+    texto.textContent = 'Abrindo...'; botao.hidden = true;
+    var ctl = new AbortController(), prazo = setTimeout(function () { ctl.abort(); }, 8000);
+    fetch(SITE + 'js/versao.js', { mode: 'no-cors', cache: 'no-store', signal: ctl.signal })
+      .then(function () { clearTimeout(prazo); try { localStorage.setItem('jaAbriu', '1'); } catch (e) {} irParaJogo(); })
+      .catch(function () {
+        clearTimeout(prazo);
+        if (jaAbriu()) { irParaJogo(); return; }
+        texto.textContent = 'Na primeira vez o Pradaria precisa de internet para se preparar. Depois ele abre mesmo sem internet.';
+        botao.hidden = false;
+      });
+  }
+  botao.addEventListener('click', tentar);
+  tentar();
+</script>
+</body>
+</html>
