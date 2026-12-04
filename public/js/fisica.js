@@ -1,4 +1,4 @@
-// Física dos blocos: areia e pedrisco caem, folhas sem árvore caem, grama coberta vira terra
+// Física dos blocos: areia e cascalho caem (o pedrisco não: fica no lugar, como no clássico), folhas sem árvore caem, grama coberta vira terra
 // e terra descoberta volta a ficar verde. Tudo começa por mudanças feitas NESTE aparelho
 // (o resultado vai pela rede como edições comuns, então os amigos veem o mesmo).
 import * as THREE from '../vendor/three.module.min.js';
@@ -6,7 +6,7 @@ import { AR, B, BLOCOS, SOLIDO, OPACO, PLANTA, AGUA, uvTile } from './blocos.js'
 import { BE } from './blocos-eras.js';
 
 export const CAI = new Uint8Array(256);
-CAI[B.AREIA] = 1; CAI[B.PEDRISCO] = 1; CAI[B.CASCALHO] = 1;
+CAI[B.AREIA] = 1; CAI[B.CASCALHO] = 1; // pedrisco não cai (como no clássico)
 const TRONCO = new Uint8Array(256), FOLHA = new Uint8Array(256);
 TRONCO[B.TRONCO] = TRONCO[B.TRONCO_PINHEIRO] = TRONCO[B.TRONCO_BETULA] = TRONCO[BE.TRONCO_PALMEIRA] = 1;
 TRONCO[80] = TRONCO[81] = TRONCO[82] = 1; // troncos redondos das árvores (formas-defs.js)

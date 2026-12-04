@@ -11,7 +11,7 @@ const ids = (l) => l.map(([id]) => id).join(',');
 
 // ---------- minérios e picaretas ----------
 ok(oQueCai(I.PEDRA, 0, 0, 0, true, 0, true).length === 0, 'clássico: pedra com a mão não dá nada');
-ok(ids(oQueCai(I.PEDRA, 0, 0, 0, true, I.PICARETA_MADEIRA, true)) === String(I.PEDRA), 'clássico: pedra com picareta de madeira dá pedra');
+ok(ids(oQueCai(I.PEDRA, 0, 0, 0, true, I.PICARETA_MADEIRA, true)) === String(I.PEDRISCO), 'clássico: pedra com picareta de madeira dá pedrisco (como no original)');
 ok(ids(oQueCai(I.PEDRA, 0, 0, 0, true, 0, false)) === String(I.PEDRA), 'mundo com mods: pedra com a mão continua dando pedra');
 ok(ids(oQueCai(66, 0, 0, 0, true, I.PICARETA_MADEIRA, true)) === String(I.CARVAO), 'carvão: picareta de madeira dá o carvão (item)');
 ok(oQueCai(67, 0, 0, 0, true, I.PICARETA_MADEIRA, true).length === 0 && ids(oQueCai(67, 0, 0, 0, true, I.PICARETA_PEDRA, true)) === '67', 'ferro: precisa de picareta de pedra (cai o minério)');
@@ -26,7 +26,7 @@ ok(DURA[I.PICARETA_FERRO] === 250 && DURA[I.PICARETA_DIAMANTE] === 1561, 'ferro 
 // ---------- receitas ----------
 const cl = { sobrevivencia: true, dificuldade: 'normal' }, mods = { sobrevivencia: true, dificuldade: 'pacifico' };
 const nomes = (o) => receitasDoMundo(o).map((r) => r.id);
-ok(!nomes(cl).includes('tocha') && nomes(cl).includes('tocha-carvao') && !nomes(cl).includes('isqueiro') && nomes(cl).includes('isqueiro-ferro'), 'clássico: tocha com carvão e isqueiro com barra de ferro (sem as receitas de minério)');
+ok(!nomes(cl).includes('tocha') && nomes(cl).includes('tocha-carvao') && !nomes(cl).includes('isqueiro') && !nomes(cl).includes('isqueiro-ferro') && nomes(cl).includes('isqueiro-pederneira'), 'clássico: tocha com carvão e isqueiro com barra de ferro e pederneira (sem as receitas de minério e pedrisco)');
 ok(nomes(mods).includes('tocha') && nomes(mods).includes('isqueiro'), 'mundo com mods: as receitas antigas continuam');
 const forn = RECEITAS.find((r) => r.id === 'fornalha');
 const g = desenhoDe(forn).flat();

@@ -163,6 +163,7 @@ export const ITEM = {
   TESOURA: 1015, // tosa a ovelha (1 a 3 lãs) e corta folhas, lã e teia rápido (receitas.js, quebra-regras.js)
   SEMENTES: 1018, // jogo clássico: caem do capim e do trigo; plantadas na Terra de plantar viram trigo crescendo
   BOLA_ARGILA: 1024, // jogo clássico: cai do barro (argila do fundo da água); 4 bolas fazem o barro de volta
+  PEDERNEIRA: 1016, // jogo clássico: o cascalho solta 1 vez em 10 (receitas.js); com a barra de ferro faz o isqueiro
   BALDE: 1009, // balde vazio: pega a água parada (fonte). Cheio, é a Água na mão; colocar a água devolve o balde
   // jogo clássico (receitas.js IDS): minérios, fornalha, ferramentas de ferro e diamante
   CARVAO: 1100, BARRA_FERRO: 1101, BARRA_OURO: 1102, DIAMANTE: 1103, CARNE_ASSADA: 1104,
@@ -203,6 +204,8 @@ export const ITENS = {
   // sem tile livre no atlas: no chão aparece com a textura do barro (material 145, tile 84); na mochila, a bolinha da bola de neve
   // pintada da cor do barro (iconeBloco)
   [1024]: { nome: 'Bola de argila', tile: 84, material: 145, bola: { tile: 233, cor: '#b07850' } },
+  // pederneira: no 3D (caída no chão) usa o tile do cascalho; na mochila tem desenho próprio (lasca escura), sem tile novo
+  [1016]: { nome: 'Pederneira', tile: 30, desenho: desenharPederneira },
   [ITEM.CARVAO]: { nome: 'Carvão', tile: 173 },
   [ITEM.BARRA_FERRO]: { nome: 'Barra de ferro', tile: 174 },
   [ITEM.BARRA_OURO]: { nome: 'Barra de ouro', tile: 175 },
@@ -923,6 +926,17 @@ export function uvTile(idx) {
   return [u0, v0, u1, v1];
 }
 
+// pederneira (1016): lasca de pedra escura com a ponta afiada e um brilho na quina
+function desenharPederneira(ctx, tam) {
+  const k = tam / 16;
+  const lasca = (pts, cor) => { ctx.fillStyle = cor; ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x * k, y * k) : ctx.moveTo(x * k, y * k))); ctx.closePath(); ctx.fill(); };
+  lasca([[3, 11], [6, 4], [11, 2], [13, 7], [11, 13], [6, 14]], '#2a2c30'); // contorno
+  lasca([[4, 11], [6.6, 5], [10.6, 3.2], [12, 7], [10.4, 12.2], [6.4, 13]], '#4a4e57'); // corpo
+  lasca([[6.6, 5], [10.6, 3.2], [9.4, 7.2], [7, 8.6]], '#7d8390'); // face lascada clara
+  lasca([[9.4, 7.2], [12, 7], [10.4, 12.2], [8.2, 10.4]], '#373a41'); // face na sombra
+  lasca([[8.6, 4.2], [10, 3.6], [8.8, 5.6]], '#c9ced6'); // brilho
+}
+
 // ícones feitos à mão (formas redondas): formas.js registra aqui ICONES_ESPECIAIS.fn(ctx, id, tam, atlas)
 export const ICONES_ESPECIAIS = { fn: null };
 
@@ -937,6 +951,7 @@ export function iconeBloco(atlasCanvas, id, tam = 40) {
   if (!id) return cv; // mão vazia
   if (ehItem(id)) {
     const it = ITENS[id];
+    if (it && it.desenho) { it.desenho(ctx, tam); return cv; }
     if (it) {
       // copia o tile 1:1 antes de aumentar (senão o navegador puxa pixels do tile vizinho do atlas)
       const t = document.createElement('canvas'); t.width = t.height = TILE;

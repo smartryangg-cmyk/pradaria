@@ -26,8 +26,9 @@ ok(!INVENTARIO.includes(PORTAL_BRASA) && INVENTARIO.includes(PEDRA_BRASA), 'cria
   const deBloco = new Map(TILES_PINTADOS.map((t) => [t, null]));
   for (const b of BLOCOS) if (b) for (const t of [...(b.tiles || []), b.icone]) if (t != null && !deBloco.get(t)) deBloco.set(t, b.nome);
   const donos = {};
-  // item feito do material de um bloco (material: id do bloco; ex.: a bola de argila, do barro) pode usar o desenho dele
-  for (const k in ITENS) (donos[ITENS[k].tile] ||= []).push(ITENS[k].material && BLOCOS[ITENS[k].material] ? BLOCOS[ITENS[k].material].nome : ITENS[k].nome);
+  // item feito do material de um bloco (material: id do bloco; ex.: a bola de argila, do barro) pode usar o desenho dele;
+  // item com desenho feito à mão na mochila (a pederneira) só usa o tile emprestado quando está caído no chão
+  for (const k in ITENS) if (!ITENS[k].desenho) (donos[ITENS[k].tile] ||= []).push(ITENS[k].material && BLOCOS[ITENS[k].material] ? BLOCOS[ITENS[k].material].nome : ITENS[k].nome);
   // de propósito: o olho-do-céu encaixado na moldura é o próprio item (ceu-regras.js; faltam quadradinhos livres)
   const MESMO = { 'Olho-do-céu': 'Moldura do céu com olho' };
   const choques = Object.entries(donos).filter(([t, n]) => n.length > 1 || (deBloco.has(+t) && deBloco.get(+t) !== n[0] && MESMO[n[0]] !== deBloco.get(+t)));

@@ -55,12 +55,15 @@ export const IDS = {
   TIJOLO_BRASA: 202, TIJOLO_RACHADO: 203, GRADE_BRASA: 204, TIJOLO_ENTALHADO: 205,
   // Céu Partido (ceu-regras.js): molduras do santuário, portal do céu, pedra-clara, cristal-do-céu e o olho
   MOLDURA_CEU: 206, MOLDURA_OLHO: 207, PORTAL_CEU: 208, PEDRA_CLARA: 209, CRISTAL_CEU: 210, OLHO_CEU: 1150,
+  // jogo clássico: o cascalho às vezes solta uma pederneira (faz o isqueiro com a barra de ferro)
+  CASCALHO: 65, PEDERNEIRA: 1016,
 };
 const I = IDS;
 // vidro colorido (blocos.js VIDRO_COLORIDO), na ordem das lãs que tingem: 8 vidros em volta de 1 lã = 8 vidros da cor
 export const VIDROS_CORES = [35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 248, 249, 250, 251];
 export const LAS_CORES = [14, 15, 16, 17, 18, 19, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241];
 const VIDROS = new Set(VIDROS_CORES);
+const VIDRO_FINO = 85, CUPULA_VIDRO = 89; // formas de vidro (formas-defs.js)
 // gelo quebrado no coletar e criar vira água parada (como no clássico), se embaixo não for vazio e fora do
 // Mundo de Brasa (lá a água seca). abaixo = o bloco de baixo, ou undefined quando não se sabe (mundo original)
 export function geloViraAgua(de, z, abaixo) {
@@ -68,11 +71,11 @@ export function geloViraAgua(de, z, abaixo) {
 }
 export const ULTIMO_ITEM = 1024; // 1010 isqueiro (fogo-regras.js); 1011 açúcar, 1012 bolo (cana-regras.js); 1013 fatia de melancia; 1014 bola de neve; 1015 tesoura; 1016-1023 (pederneira, maçã, sementes, ouro); 1024 bola de argila
 export const PRIMEIRO_CLASSICO = 1100, ULTIMO_CLASSICO = 1150; // itens do jogo clássico (minérios, fornalha, monstros, espadas, armadura, encantar, Brasa, poções 1134..1144, vara de brasa 1145, Céu Partido 1150)
-export const MAIOR_ITEM = ULTIMO_CLASSICO;
+export const MAIOR_ITEM = ULTIMO_CLASSICO; // 1016 pederneira (do cascalho, jogo clássico) é guardável à parte em guardavel()
 export const MAX_BLOCO = 255;
 
 // pode ficar guardado na mochila: blocos (menos as águas correntes) e os itens conhecidos
-export const guardavel = (id) => Number.isInteger(id) && ((id > 0 && id <= MAX_BLOCO && !(id >= 23 && id <= 30)) || (id >= 1000 && id <= ULTIMO_ITEM) || id === I.SEMENTES || (id >= PRIMEIRO_CLASSICO && id <= ULTIMO_CLASSICO));
+export const guardavel = (id) => Number.isInteger(id) && ((id > 0 && id <= MAX_BLOCO && !(id >= 23 && id <= 30)) || (id >= 1000 && id <= ULTIMO_ITEM) || id === I.SEMENTES || id === I.PEDERNEIRA || (id >= PRIMEIRO_CLASSICO && id <= ULTIMO_CLASSICO));
 
 // ---------- o que cai ao quebrar ----------
 // as peças ligadas (101, 103...) voltam a ser a peça desligada; esteiras viradas viram esteira
@@ -100,6 +103,7 @@ export const PRECISA_PICARETA = {
   [I.PEDRA]: 1, [I.PEDRISCO]: 1, [I.TIJOLO]: 1, [I.TIJOLO_PEDRA]: 1, [I.ARENITO]: 1, [I.ARENITO_ENTALHADO]: 1, [I.CARVAO_MINERIO]: 1, [I.FERRO_MINERIO]: 2, [I.OURO_MINERIO]: 3,
   [I.DIAMANTE_MINERIO]: 3, [I.MINERIO_AZUL]: 2, [I.MESA_ENCANTAR]: 1, [I.PEDRA_BRASA]: 1, [I.MINERIO_BRASA]: 1, [I.PEDRA_CLARA]: 1, [I.FORNALHA]: 1, 189: 1, [I.SUPORTE_POCOES]: 1, [I.TIJOLO_BRASA]: 1, [I.TIJOLO_RACHADO]: 1, [I.GRADE_BRASA]: 1, [I.TIJOLO_ENTALHADO]: 1, [I.BLOCO_FERRO]: 2, [I.BLOCO_OURO]: 3, [I.BLOCO_DIAMANTE]: 3,
   83: 1, 86: 1, 87: 1, 88: 1, 90: 1, 91: 1, 92: 1, 93: 1, 94: 1, // formas de pedra e tijolo
+  [I.OBSIDIANA]: 4, // obsidiana: só a picareta de diamante tira (como no clássico)
 };
 export const NOME_NIVEL = ['', 'de madeira', 'de pedra', 'de ferro', 'de diamante'];
 export const nivelPicareta = (mao) => (FERRAMENTAS[mao] && FERRAMENTAS[mao][0] === 'picareta' ? FERRAMENTAS[mao][2] : 0);
@@ -126,6 +130,15 @@ const sorteio = (x, y, z) => misturar(x, y, z) % 100;
 export function oQueCai(b, x = 0, y = 0, z = 0, natural = true, mao = 0, classico = false) {
   if (!Number.isInteger(b) || b <= 0 || (b >= 23 && b <= 30) || b > MAX_BLOCO) return [];
   if (classico && nivelFalta(b, mao)) return [];
+  if (classico) {
+    // jogo clássico, como no original: vidro (e as formas de vidro) estilhaça sempre, a estante solta 3 livros,
+    // a pedra quebrada com a picareta vira pedrisco (a fornalha faz a pedra de volta) e o cascalho
+    // solta uma pederneira 1 vez em 10 (sorteio fixo pela posição: o jogo e a sala tiram o mesmo)
+    if (b === I.VIDRO || VIDROS.has(b) || b === VIDRO_FINO || b === CUPULA_VIDRO) return [];
+    if (b === I.ESTANTE) return [[I.LIVRO, 3]];
+    if (b === I.PEDRA) return [[I.PEDRISCO, 1]];
+    if (b === I.CASCALHO) return [[sorteio(x, y, z) < 10 ? I.PEDERNEIRA : I.CASCALHO, 1]];
+  }
   // vidro estilhaça: só sai inteiro com picareta na mão (com a mão vazia vira cacos)
   if ((b === I.VIDRO || VIDROS.has(b)) && !(FERRAMENTAS[mao] && FERRAMENTAS[mao][0] === 'picareta')) return [];
   if (b >= 215 && b <= 219) return []; // lava não se quebra: só sai com balde (lava-regras.js)
@@ -235,9 +248,13 @@ export const RECEITAS = [
   { id: 'picareta-madeira', faz: [I.PICARETA_MADEIRA, 1], usa: [[I.TABUAS, 3], [I.GRAVETO, 2]], bancada: true, grupo: 'ferramentas', forma: ['TTT', '.G.', '.G.'] },
   { id: 'machado-madeira', faz: [I.MACHADO_MADEIRA, 1], usa: [[I.TABUAS, 3], [I.GRAVETO, 2]], bancada: true, grupo: 'ferramentas', forma: ['TT', 'TG', '.G'] },
   { id: 'pa-madeira', faz: [I.PA_MADEIRA, 1], usa: [[I.TABUAS, 1], [I.GRAVETO, 2]], bancada: true, grupo: 'ferramentas', forma: ['T', 'G', 'G'] },
-  { id: 'picareta-pedra', faz: [I.PICARETA_PEDRA, 1], usa: [[I.PEDRA, 3], [I.GRAVETO, 2]], bancada: true, grupo: 'ferramentas', forma: ['PPP', '.G.', '.G.'] },
-  { id: 'machado-pedra', faz: [I.MACHADO_PEDRA, 1], usa: [[I.PEDRA, 3], [I.GRAVETO, 2]], bancada: true, grupo: 'ferramentas', forma: ['PP', 'PG', '.G'] },
-  { id: 'pa-pedra', faz: [I.PA_PEDRA, 1], usa: [[I.PEDRA, 1], [I.GRAVETO, 2]], bancada: true, grupo: 'ferramentas', forma: ['P', 'G', 'G'] },
+  { id: 'picareta-pedra', faz: [I.PICARETA_PEDRA, 1], usa: [[I.PEDRA, 3], [I.GRAVETO, 2]], bancada: true, grupo: 'ferramentas', forma: ['PPP', '.G.', '.G.'], classico: false },
+  { id: 'machado-pedra', faz: [I.MACHADO_PEDRA, 1], usa: [[I.PEDRA, 3], [I.GRAVETO, 2]], bancada: true, grupo: 'ferramentas', forma: ['PP', 'PG', '.G'], classico: false },
+  { id: 'pa-pedra', faz: [I.PA_PEDRA, 1], usa: [[I.PEDRA, 1], [I.GRAVETO, 2]], bancada: true, grupo: 'ferramentas', forma: ['P', 'G', 'G'], classico: false },
+  // jogo clássico: a pedra quebrada vira pedrisco, e as ferramentas de pedra saem dele (como no original); as de pedra lisa ficam para os mundos com extras
+  { id: 'picareta-pedrisco', faz: [I.PICARETA_PEDRA, 1], usa: [[I.PEDRISCO, 3], [I.GRAVETO, 2]], bancada: true, grupo: 'ferramentas', soClassico: true, forma: ['RRR', '.G.', '.G.'] },
+  { id: 'machado-pedrisco', faz: [I.MACHADO_PEDRA, 1], usa: [[I.PEDRISCO, 3], [I.GRAVETO, 2]], bancada: true, grupo: 'ferramentas', soClassico: true, forma: ['RR', 'RG', '.G'] },
+  { id: 'pa-pedrisco', faz: [I.PA_PEDRA, 1], usa: [[I.PEDRISCO, 1], [I.GRAVETO, 2]], bancada: true, grupo: 'ferramentas', soClassico: true, forma: ['R', 'G', 'G'] },
   { id: 'picareta-ferro', faz: [I.PICARETA_FERRO, 1], usa: [[I.BARRA_FERRO, 3], [I.GRAVETO, 2]], bancada: true, grupo: 'ferramentas', forma: ['FFF', '.G.', '.G.'] },
   { id: 'machado-ferro', faz: [I.MACHADO_FERRO, 1], usa: [[I.BARRA_FERRO, 3], [I.GRAVETO, 2]], bancada: true, grupo: 'ferramentas', forma: ['FF', 'FG', '.G'] },
   { id: 'pa-ferro', faz: [I.PA_FERRO, 1], usa: [[I.BARRA_FERRO, 1], [I.GRAVETO, 2]], bancada: true, grupo: 'ferramentas', forma: ['F', 'G', 'G'] },
@@ -245,8 +262,9 @@ export const RECEITAS = [
   { id: 'machado-diamante', faz: [I.MACHADO_DIAMANTE, 1], usa: [[I.DIAMANTE, 3], [I.GRAVETO, 2]], bancada: true, grupo: 'ferramentas', forma: ['DD', 'DG', '.G'] },
   { id: 'pa-diamante', faz: [I.PA_DIAMANTE, 1], usa: [[I.DIAMANTE, 1], [I.GRAVETO, 2]], bancada: true, grupo: 'ferramentas', forma: ['D', 'G', 'G'] },
   { id: 'espada-madeira', faz: [I.ESPADA_MADEIRA, 1], usa: [[I.TABUAS, 2], [I.GRAVETO, 1]], bancada: true, grupo: 'ferramentas', forma: ['T', 'T', 'G'] },
-  { id: 'espada-pedra', faz: [I.ESPADA_PEDRA, 1], usa: [[I.PEDRA, 2], [I.GRAVETO, 1]], bancada: true, grupo: 'ferramentas', forma: ['P', 'P', 'G'] },
+  { id: 'espada-pedra', faz: [I.ESPADA_PEDRA, 1], usa: [[I.PEDRA, 2], [I.GRAVETO, 1]], bancada: true, grupo: 'ferramentas', forma: ['P', 'P', 'G'], classico: false },
   { id: 'tesoura', faz: [I.TESOURA, 1], usa: [[I.BARRA_FERRO, 2]], grupo: 'ferramentas', soClassico: true, forma: ['.F', 'F.'] }, // tosa a ovelha e corta folhas
+  { id: 'espada-pedrisco', faz: [I.ESPADA_PEDRA, 1], usa: [[I.PEDRISCO, 2], [I.GRAVETO, 1]], bancada: true, grupo: 'ferramentas', soClassico: true, forma: ['R', 'R', 'G'] },
   { id: 'espada-ferro', faz: [I.ESPADA_FERRO, 1], usa: [[I.BARRA_FERRO, 2], [I.GRAVETO, 1]], bancada: true, grupo: 'ferramentas', forma: ['F', 'F', 'G'] },
   { id: 'espada-diamante', faz: [I.ESPADA_DIAMANTE, 1], usa: [[I.DIAMANTE, 2], [I.GRAVETO, 1]], bancada: true, grupo: 'ferramentas', forma: ['D', 'D', 'G'] },
   // armadura (só no jogo clássico, onde ela protege: armadura-regras.js)
@@ -297,9 +315,11 @@ export const RECEITAS = [
   { id: 'tijolo', faz: [I.TIJOLO, 2], usa: [[I.TERRA, 1], [I.AREIA, 1]], bancada: true, grupo: 'construir' },
   // vidro: no clássico só sai da fornalha (1 areia = 1 vidro, fornalha-regras.js); os mundos com mods guardam a bancada
   { id: 'vidro', faz: [I.VIDRO, 1], usa: [[I.AREIA, 2]], bancada: true, grupo: 'construir', classico: false },
-  // isqueiro e tocha: no clássico com barra de ferro e carvão; os mundos com mods guardam a receita antiga (minério)
+  // isqueiro e tocha: no clássico com barra de ferro + pederneira (do cascalho) e carvão, na grade da mochila;
+  // os mundos com mods guardam as receitas antigas (pedrisco + minério ou barra de ferro, na bancada)
   { id: 'isqueiro', faz: [1010, 1], usa: [[20, 1], [67, 1]], bancada: true, grupo: 'ferramentas', classico: false }, // pedrisco + minério de ferro
-  { id: 'isqueiro-ferro', faz: [1010, 1], usa: [[20, 1], [I.BARRA_FERRO, 1]], bancada: true, grupo: 'ferramentas' },
+  { id: 'isqueiro-ferro', faz: [1010, 1], usa: [[20, 1], [I.BARRA_FERRO, 1]], bancada: true, grupo: 'ferramentas', classico: false },
+  { id: 'isqueiro-pederneira', faz: [1010, 1], usa: [[I.BARRA_FERRO, 1], [I.PEDERNEIRA, 1]], grupo: 'ferramentas', soClassico: true },
   { id: 'tocha', faz: [221, 4], usa: [[I.GRAVETO, 1], [66, 1]], grupo: 'construir', classico: false }, // 66 = minério de carvão
   { id: 'tocha-carvao', faz: [221, 4], usa: [[I.CARVAO, 1], [I.GRAVETO, 1]], grupo: 'construir', forma: ['C', 'G'] },
   { id: 'fornalha', faz: [I.FORNALHA, 1], usa: [[I.PEDRISCO, 8]], bancada: true, grupo: 'construir', forma: ['RRR', 'R.R', 'RRR'] },

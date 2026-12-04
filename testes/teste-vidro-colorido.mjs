@@ -1,6 +1,7 @@
 // Vidro colorido nas 16 cores do clássico (blocos 35..46 e 248..251), meio transparente (malha translúcida de mundo.js).
 // 8 vidros em volta de 1 lã da cor, na bancada = 8 vidros coloridos (a lã tinge, como a tinta no clássico).
-// Como o vidro: com picareta volta; com a mão estilhaça e não dá nada.
+// Como o vidro: no jogo clássico estilhaça sempre (nem a picareta tira inteiro, como no original); nos mundos com mods
+// a picareta tira inteiro e com a mão estilhaça.
 // Regras no node, tablet (toques) e PC (mouse) sem internet, e online (2 jogadores, a sala confere).
 // Uso: (cd public && python3 -m http.server 8765), `npm run dev:sala` e `npm run dev` (8788), e
 //   node testes/teste-vidro-colorido.mjs        (PARTES=regras,tablet,pc,online)
@@ -23,7 +24,8 @@ if (PARTES.includes('regras')) {
   ok(VIDRO_COLORIDO.every((b) => INVENTARIO.includes(b)), 'os 16 estão no inventário do criativo');
   const ids = new Set(receitasDoMundo(normalizarOpcoes(PADRAO_NOVO)).map((r) => r.id));
   ok(ids.has('vidro-vermelho') && ids.has('vidro-preto') && VIDRO_COLORIDO.every((b) => receitasDoMundo(normalizarOpcoes(PADRAO_NOVO)).some((r) => r.faz[0] === b && r.faz[1] === 8)), 'as 16 receitas estão no jogo base');
-  ok(VIDRO_COLORIDO.every((b) => oQueCai(b, 1, 2, 3, false, 0, true).length === 0 && JSON.stringify(oQueCai(b, 1, 2, 3, false, PICARETA, true)) === JSON.stringify([[b, 1]])), 'com a mão estilhaça (nada); com picareta volta o mesmo vidro');
+  ok(VIDRO_COLORIDO.every((b) => oQueCai(b, 1, 2, 3, false, 0, true).length === 0 && oQueCai(b, 1, 2, 3, false, PICARETA, true).length === 0), 'clássico: estilhaça sempre (nem com picareta dá nada)');
+  ok(VIDRO_COLORIDO.every((b) => oQueCai(b, 1, 2, 3, false, 0, false).length === 0 && JSON.stringify(oQueCai(b, 1, 2, 3, false, PICARETA, false)) === JSON.stringify([[b, 1]])), 'mundo com mods: com a mão estilhaça (nada); com picareta volta o mesmo vidro');
   ok(VIDRO_COLORIDO.every((b) => Math.abs(tempoQuebrar(b, 0, BLOCOS[b]) - tempoQuebrar(VIDRO, 0, BLOCOS[VIDRO])) < 1e-9), `quebra no tempo do vidro (${tempoQuebrar(VIDRO, 0, BLOCOS[VIDRO]).toFixed(2)} s)`);
   const op = opcoesEcon(normalizarOpcoes({ ...PADRAO_NOVO, sobrevivencia: true }));
   const e = normalizar({ ...estadoNovo(op), itens: { [VIDRO]: 8, [LA_VERMELHA]: 1 } }, op);
@@ -144,7 +146,7 @@ async function local(nome, toque, ctx) {
   let s = await quebrarSegurando(p, c);
   if (s === null) { await esperar(p, 500); s = await quebrarSegurando(p, c); }
   await recolher(p);
-  ok(s !== null && await qtd(p, VERMELHO) === 8, `${nome}: com a picareta saiu em ${s && s.toFixed(2)} s e voltou para a mochila`);
+  ok(s !== null && await qtd(p, VERMELHO) === 7, `${nome}: com a picareta quebrou em ${s && s.toFixed(2)} s e estilhaçou (jogo clássico: não volta)`);
   if (!toque) {
     const s2 = await quebrarCom(p, AZUL, 0);
     ok(s2 !== null && await qtd(p, AZUL) === 8, `${nome}: com a mão o vidro azul estilhaçou (${s2 && s2.toFixed(2)} s) e não deu nada`);
