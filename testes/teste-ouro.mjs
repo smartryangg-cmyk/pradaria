@@ -14,7 +14,8 @@ import { encantabilidade, tipoEnc } from '../public/js/encantos-regras.js';
 import { normalizarOpcoes, PADRAO_NOVO } from '../public/js/opcoes-mundo.js';
 import { aplicar, opcoesEcon, estadoNovo, normalizar } from '../public/js/economia.js';
 const URL = process.env.URL || 'http://localhost:8765', SAIDA = process.env.SAIDA || '/tmp';
-const PARTES = (process.env.PARTES || 'regras,tablet,pc').split(',');
+const ONLINE = process.env.ONLINE || 'http://localhost:8788';
+const PARTES = (process.env.PARTES || 'regras,tablet,pc,online').split(',');
 let falhas = 0; const erros = [];
 const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALHA ') + m); if (!c) falhas++; };
 const PIC = 1019, MACH = 1020, PA = 1021, ESP = 1022, BARRA = 1102, GRAVETO = 1000;
@@ -38,7 +39,7 @@ if (PARTES.includes('regras')) {
   ok(velocidade(PEDRA, PIC) === 12 && velocidade(TRONCO, MACH) === 12 && velocidade(TERRA, PA) === 12 && velocidade(PEDRA, MACH) === 1, 'velocidade 12 com a ferramenta certa de ouro, 1 com a errada');
   ok(nivelPicareta(PIC) === 1 && FERRAMENTAS[1001][2] === 1 && FERRAMENTAS[1108][2] === 4, 'os níveis das outras não mudaram; picareta de ouro = nível da madeira');
   const cai = (b, m) => JSON.stringify(oQueCai(b, 1, 2, 3, true, m, true));
-  ok(cai(PEDRA, PIC) === JSON.stringify([[PEDRA, 1]]) && cai(CARVAO_MIN, PIC) === JSON.stringify([[1100, 1]]), 'picareta de ouro tira pedra e carvão');
+  ok(cai(PEDRA, PIC) === JSON.stringify([[20, 1]]) && cai(CARVAO_MIN, PIC) === JSON.stringify([[1100, 1]]), 'picareta de ouro tira a pedra (vira pedrisco) e o carvão');
   ok([FERRO_MIN, OURO_MIN, DIA_MIN].every((b) => cai(b, PIC) === '[]' && nivelFalta(b, PIC) > 0), 'picareta de ouro não tira ferro, ouro nem diamante (como a de madeira)');
   ok(t(FERRO_MIN, PIC) === Math.round(3 * 5 / 12 * 100) / 100, `minério de ferro com a de ouro quebra devagar e sem nada (${t(FERRO_MIN, PIC)} s)`);
   ok(ESPADAS.has(ESP) && cai(TEIA, ESP) === JSON.stringify([[1111, 1]]) && velocidade(TEIA, ESP) === 15, 'a espada de ouro corta teia');
@@ -57,7 +58,7 @@ if (PARTES.includes('regras')) {
   const opMods = opcoesEcon(mods), em = normalizar({ ...estadoNovo(opMods), itens: { [BARRA]: 3, [GRAVETO]: 2 } }, opMods);
   ok(!aplicar(em, opMods, { t: 'criar', r: 'picareta-ouro', bancada: true }).ok, 'servidor: fora do clássico não cria');
   const r1 = aplicar(e, op, { t: 'bloco', b: 0, de: PEDRA, x: 1, y: 2, z: 3, natural: true, mao: PIC });
-  ok(r1.ok && JSON.stringify(r1.cai.map(([id, n]) => [id, n])) === JSON.stringify([[PEDRA, 1]]) && e.desg[PIC][0] === 1, 'servidor: pedra com a picareta de ouro dá pedra e gasta 1');
+  ok(r1.ok && JSON.stringify(r1.cai.map(([id, n]) => [id, n])) === JSON.stringify([[20, 1]]) && e.desg[PIC][0] === 1, 'servidor: pedra com a picareta de ouro dá pedrisco e gasta 1');
   const r2 = aplicar(e, op, { t: 'bloco', b: 0, de: FERRO_MIN, x: 1, y: 3, z: 3, natural: true, mao: PIC });
   ok(!(r2.cai || []).length, 'servidor: minério de ferro com a picareta de ouro não dá nada');
   for (let k = 0; k < 31; k++) aplicar(e, op, { t: 'golpe', mao: ESP });
@@ -208,9 +209,9 @@ async function local(nome, toque, ctx) {
   // quebrar pedra: a de ouro é muito mais rápida que a de madeira, e a pedra vai para a mochila
   await dar(p, [[1001, 1]]); await esperar(p, 300);
   const sMad = await quebrarCom(p, PEDRA, 1001);
-  const p0 = await qtd(p, PEDRA);
+  const p0 = await qtd(p, 20); // no clássico a pedra quebrada vira pedrisco
   const sOuro = await quebrarCom(p, PEDRA, PIC);
-  ok(sOuro !== null && sMad !== null && sOuro < sMad * 0.6 && await qtd(p, PEDRA) === p0 + 1, `${nome}: pedra com a picareta de ouro em ${sOuro && sOuro.toFixed(2)} s (madeira ${sMad && sMad.toFixed(2)} s) e foi para a mochila`);
+  ok(sOuro !== null && sMad !== null && sOuro < sMad * 0.6 && await qtd(p, 20) === p0 + 1, `${nome}: pedra com a picareta de ouro em ${sOuro && sOuro.toFixed(2)} s (madeira ${sMad && sMad.toFixed(2)} s) e o pedrisco foi para a mochila`);
   const gasto = await J(p, () => (window.__jogo.mercado.e.desg?.[1019] || [])[0] | 0);
   ok(gasto === 1, `${nome}: a picareta de ouro gastou 1 uso (${gasto} de 32)`);
   // minério de ferro: quebra, mas não dá nada (nível da madeira)
@@ -238,6 +239,97 @@ async function local(nome, toque, ctx) {
 
 if (PARTES.includes('tablet')) await local('tablet', true, await b.newContext({ ...devices['Galaxy Tab S4'] }));
 if (PARTES.includes('pc')) await local('pc', false, await b.newContext({ viewport: { width: 1280, height: 800 } }));
+
+if (PARTES.includes('online')) {
+  async function chaoO(p) {
+    return J(p, () => {
+      const J_ = window.__jogo, j = J_.jog, m = J_.mundo; const x = Math.floor(j.pos.x), z = Math.floor(j.pos.z);
+      let y = 120; while (y > 1 && !m.bloco(x, y, z)) y--;
+      // limpa até 8 acima: pedrisco, areia e cascalho de cima caíam no buraco e tapavam a mira (ou o lugar do gelo)
+      for (let dx = -1; dx <= 3; dx++) for (let dy = 1; dy <= 8; dy++) for (let dz = -1; dz <= 1; dz++) if (m.bloco(x + dx, y + dy, z + dz)) m.definir(x + dx, y + dy, z + dz, 0);
+      for (let dx = 0; dx <= 3; dx++) for (let dy = -2; dy <= 0; dy++) if (m.bloco(x + dx, y + dy, z) !== 3) m.definir(x + dx, y + dy, z, 3); // chão de pedra até o alvo (o terreno podia ter buraco ou água bem ali)
+      j.voando = false; j.pos.x = x + 0.5; j.pos.z = z + 0.5; j.pos.y = y + 1.05; j.vel.x = j.vel.y = j.vel.z = 0; j.yaw = -Math.PI / 2;
+      // morador da vila ou bicho parado na frente: o toque conversa com ele (ou bate) em vez de quebrar. Manda para longe.
+      for (const q of [...(J_.aldeoes ? J_.aldeoes.lista : []), ...(J_.bichos ? J_.bichos.lista : [])]) if (q && Math.hypot(q.x - x - 2, q.z - z) < 6) { q.x += 30; q.z += 30; }
+      return { x, y, z };
+    });
+  }
+  async function colocarO(p, c, bloco) {
+    await J(p, ([c, bloco]) => { const J_ = window.__jogo; J_.barra[0] = bloco; J_.slot = 0; }, [c, bloco]);
+    for (let i = 0; i < 4; i++) {
+      await J(p, (c) => { const J_ = window.__jogo, cam = J_.camera, j = J_.jog; j.yaw = -Math.PI / 2; j.pitch = -Math.atan2(cam.position.y - (c.y + 1), (c.x + 2.5) - cam.position.x); }, c);
+      await esperar(p, 250);
+      await J(p, () => window.__jogo.usar(null));
+      await esperar(p, 500);
+      if (await J(p, (c) => window.__jogo.mundo.bloco(c.x + 2, c.y + 1, c.z), c) === bloco) return true;
+    }
+    console.log('       colocar falhou:', JSON.stringify(await J(p, ([c, bloco]) => { const J_ = window.__jogo, m = J_.mundo, ach = []; for (let dx = -4; dx <= 6; dx++) for (let dy = -2; dy <= 4; dy++) for (let dz = -4; dz <= 4; dz++) if (m.bloco(c.x + dx, c.y + dy, c.z + dz) === bloco) ach.push([dx, dy, dz]); return { ach, alvo: m.bloco(c.x + 2, c.y, c.z), cima: m.bloco(c.x + 2, c.y + 1, c.z), jog: [J_.jog.pos.x - c.x, J_.jog.pos.y - c.y, J_.jog.pos.z - c.z], inv: !document.querySelector('#inventario').hidden, mao: J_.barra[0], qtd: J_.mercado.qtd(bloco) }; }, [c, bloco])));
+    await p.screenshot({ path: SAIDA + '/ouro-colocar-falhou.png' });
+    return false;
+  }
+  async function quebrarO(p, c, alto = 1.5) {
+    return J(p, async ([c, alto]) => {
+      const J_ = window.__jogo, t0 = performance.now();
+      while (performance.now() - t0 < 60000) { // a obsidiana leva uns 9 s (mais numa máquina lenta)
+        const cam = J_.camera; J_.jog.pitch = -Math.atan2(cam.position.y - (c.y + alto), (c.x + 2.5) - cam.position.x);
+        J_.quebrar(null); await new Promise((r) => setTimeout(r, 50));
+        const v = J_.mundo.bloco(c.x + 2, c.y + 1, c.z);
+        if (!v || v === 5) return (performance.now() - t0) / 1000; // gelo vira água
+      }
+      return null;
+    }, [c, alto]);
+  }
+
+  const sfx = Array.from({ length: 6 }, () => 'bdgkmvwxyz'[Math.floor(Math.random() * 10)]).join('');
+  async function pagina(nome, toque) {
+    const ctx = await b.newContext(toque ? { ...devices['Galaxy Tab S4'] } : { viewport: { width: 1100, height: 720 } });
+    const p = await ctx.newPage(); vigiar(p, nome);
+    await p.goto(ONLINE + '/#teste');
+    return p;
+  }
+  async function conta(p, nome) {
+    await p.click('#bt-criar-conta'); await p.fill('#c-nome', nome); await p.fill('#c-senha', 'senha123');
+    if (await p.isVisible('#c-adulto-ok')) await p.check('#c-adulto-ok');
+    if (await p.isVisible('#c-nasc .d-ano')) { await p.selectOption('#c-nasc .d-dia', '1'); await p.selectOption('#c-nasc .d-mes', '1'); await p.selectOption('#c-nasc .d-ano', '1990'); }
+    await p.click('#c-ok');
+    await p.waitForSelector('#m-jogos:not([hidden]), #m-mundos:not([hidden])', { timeout: 90000 }); if (await p.isVisible('#m-jogos')) await p.click('.jogo[data-jogo=pradaria]');
+    await p.waitForSelector('#m-mundos:not([hidden])', { timeout: 90000 });
+  }
+  const a = await pagina('Ana', false);
+  await conta(a, 'Ana' + sfx);
+  await a.click('#bt-novo-mundo'); await a.fill('#n-nome', 'Ouro');
+  await a.click('#m-novo button[type=submit]');
+  await a.waitForFunction(() => window.__jogo && window.__jogo.jog && window.__jogo.sala, null, { timeout: 30000 });
+  await esperar(a, 2500);
+  await J(a, () => { window.__jogo.dia = 0.3; window.__jogo.vida.protegido = 1e9; });
+  const codigo = await J(a, () => window.__jogo.sala.codigo);
+  const bt = await pagina('Beto', true);
+  await conta(bt, 'Beto' + sfx);
+  await bt.click('#bt-codigo'); await bt.fill('#n-nome', codigo); await bt.click('#m-novo button[type=submit]');
+  await bt.waitForFunction(() => window.__jogo && window.__jogo.jog && window.__jogo.outros > 0, null, { timeout: 30000 });
+  await esperar(bt, 2000);
+  // a Ana começa com a picareta de ouro, 1 pedra e 1 minério de ferro (só a sala de teste dá)
+  await J(a, () => window.__jogo.sala.enviar({ t: 'teste-dar', itens: { 1019: 1, 3: 1, 67: 1 } }));
+  ok(await ate(a, () => window.__jogo.mercado.qtd(1019) === 1 && window.__jogo.mercado.qtd(67) === 1, null, 5000), 'online: a Ana tem a picareta de ouro, pedra e minério de ferro');
+  const casos = [[3, 'pedra com a picareta de ouro: a sala dá pedrisco', (q) => q[20] === 1 && !q[3]], [67, 'minério de ferro com a picareta de ouro: não dá nada (ouro é do nível da madeira)', (q) => !q[67] && !q[1101]]];
+  for (const [bl, txt, conf] of casos) {
+    const c = await chaoO(a);
+    await J(bt, (c) => { const m = window.__jogo.mundo; for (let dx = 0; dx <= 3; dx++) for (let dy = -2; dy <= 0; dy++) m.definir(c.x + dx, c.y + dy, c.z, 3); for (let dx = -1; dx <= 3; dx++) for (let dy = 1; dy <= 8; dy++) for (let dz = -1; dz <= 1; dz++) m.definir(c.x + dx, c.y + dy, c.z + dz, 0);
+      const j = window.__jogo.jog; j.voando = true; j.pos.x = c.x + 2.5; j.pos.y = c.y + 4; j.pos.z = c.z + 4.5; j.pitch = -0.6; j.yaw = 0; }, c);
+    await esperar(a, 800);
+    const pos = await colocarO(a, c, bl);
+    const viu = pos && await ate(bt, ([c, bl]) => window.__jogo.mundo.bloco(c.x + 2, c.y + 1, c.z) === bl, [c, bl], 6000);
+    await J(a, () => { const g = window.__jogo; g.barra[0] = 1019; g.slot = 0; });
+    let sq = await quebrarO(a, c);
+    if (sq === null) { await esperar(a, 500); sq = await quebrarO(a, c); }
+    const sumiu = await ate(bt, (c) => !window.__jogo.mundo.bloco(c.x + 2, c.y + 1, c.z), c, 6000);
+    await recolher(a); await esperar(a, 2000);
+    const q = await J(a, () => ({ ...window.__jogo.mercado.e.itens }));
+    ok(viu && sq !== null && sumiu && conf(q), `online: ${txt} (quebrou em ${sq && sq.toFixed(2)} s; mochila ${JSON.stringify(q)})`);
+  }
+  ok(await J(a, () => { const d = window.__jogo.mercado.e.desg; return !!(d && d[1019] && d[1019][0] === 2); }), 'online: a sala gastou 2 usos da picareta de ouro (dura 32)');
+  await a.context().close(); await bt.context().close();
+}
 
 console.log(erros.length ? 'ERROS NO CONSOLE: ' + erros.join(' | ') : 'sem erros no console');
 console.log(falhas || erros.length ? `FALHOU (${falhas})` : 'TUDO OK');

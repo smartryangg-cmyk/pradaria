@@ -73,14 +73,14 @@ const VIDRO_FINO = 85, CUPULA_VIDRO = 89; // formas de vidro (formas-defs.js)
 export function geloViraAgua(de, z, abaixo) {
   return (de | 0) === I.GELO && !naBrasa(z) && abaixo !== 0;
 }
-export const ULTIMO_ITEM = 1024; // 1010 isqueiro (fogo-regras.js); 1011 açúcar, 1012 bolo (cana-regras.js); 1013 fatia de melancia; 1014 bola de neve; 1015 tesoura; 1016-1023 (pederneira, maçã, sementes, ouro); 1024 bola de argila
+export const ULTIMO_ITEM = 1018; // 1010 isqueiro (fogo-regras.js); 1011 açúcar, 1012 bolo (cana-regras.js); 1013 fatia de melancia; 1014 bola de neve; 1015 tesoura; 1016 pederneira; 1017 maçã; 1018 sementes (1019-1022 ouro e 1024 bola de argila: guardavel)
 export const PRIMEIRO_CLASSICO = 1100, ULTIMO_CLASSICO = 1150; // itens do jogo clássico (minérios, fornalha, monstros, espadas, armadura, encantar, Brasa, poções 1134..1144, vara de brasa 1145, Céu Partido 1150)
 export const PRIMEIRO_OURO = 1019, ULTIMO_OURO = 1022; // picareta, machado, pá e espada de ouro (jogo clássico)
-export const MAIOR_ITEM = ULTIMO_CLASSICO; // 1016 pederneira (do cascalho, jogo clássico) é guardável à parte em guardavel()
+export const MAIOR_ITEM = ULTIMO_CLASSICO;
 export const MAX_BLOCO = 255;
 
 // pode ficar guardado na mochila: blocos (menos as águas correntes) e os itens conhecidos
-export const guardavel = (id) => Number.isInteger(id) && ((id > 0 && id <= MAX_BLOCO && !(id >= 23 && id <= 30)) || (id >= 1000 && id <= ULTIMO_ITEM) || id === I.SEMENTES || id === I.PEDERNEIRA || (id >= PRIMEIRO_OURO && id <= ULTIMO_OURO) || (id >= PRIMEIRO_CLASSICO && id <= ULTIMO_CLASSICO));
+export const guardavel = (id) => Number.isInteger(id) && ((id > 0 && id <= MAX_BLOCO && !(id >= 23 && id <= 30)) || (id >= 1000 && id <= ULTIMO_ITEM) || (id >= PRIMEIRO_OURO && id <= ULTIMO_OURO) || id === I.BOLA_ARGILA || (id >= PRIMEIRO_CLASSICO && id <= ULTIMO_CLASSICO));
 
 // ---------- o que cai ao quebrar ----------
 // as peças ligadas (101, 103...) voltam a ser a peça desligada; esteiras viradas viram esteira
