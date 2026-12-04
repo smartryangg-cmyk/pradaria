@@ -243,7 +243,7 @@ const cl = { sobrevivencia: true, dificuldade: 'normal' };
   ok(pilhas && pilhaDe(P.FRASCO) === 64, 'poções não empilham; frasco vazio empilha 64');
   let guarda = true;
   for (let id = 1134; id <= 1144; id++) if (!guardavel(id)) guarda = false;
-  ok(guarda && !guardavel(1145), 'guardavel aceita 1134..1144');
+  ok(guarda && guardavel(1145) && !guardavel(1146), 'guardavel aceita 1134..1144 e a vara de brasa 1145');
   const nat = oQueCai(FUNGO_BRASA, 3, 30, 46000, true, 0, true);
   ok(nat.length === 1 && nat[0][0] === FUNGO_BRASA && nat[0][1] >= 2 && nat[0][1] <= 4, 'fungo-de-brasa do mundo dá 2 a 4');
   const qts = new Set();
