@@ -146,7 +146,10 @@ async function sozinho(nome, ctx, toque, completo = true, faltam = 12) {
   // ---------- encaixar os olhos ----------
   if (faltam < 12) {
     // preparo (tablet e celular): as primeiras molduras já com olho; as últimas `faltam` são encaixadas de verdade
-    await J(p, (L) => { for (const [x, y, z] of L) window.__jogo.mundo.definir(x, y, z, 207); }, S.molduras.slice(0, 12 - faltam));
+    // (só as vazias: algumas já nascem com olho; as últimas `faltam` vazias ficam para encaixar, senão o portal nunca acende)
+    const vaziasAntes = [];
+    for (const c of S.molduras) if ((await bloco(p, c)) === MOLD) vaziasAntes.push(c);
+    await J(p, (L) => { for (const [x, y, z] of L) window.__jogo.mundo.definir(x, y, z, 207); }, vaziasAntes.slice(0, Math.max(0, vaziasAntes.length - faltam)));
   }
   const vazias = (await Promise.all(S.molduras.map((c) => bloco(p, c)))).filter((v) => v === MOLD).length;
   const antes = await qtd(p, OLHO);
