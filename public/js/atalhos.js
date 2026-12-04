@@ -12,6 +12,7 @@ const FERRAMENTAS = new Set(['KeyI', 'KeyJ', 'KeyC']);
 export function atalhoDoNavegador(e) {
   const k = e.code || '';
   if (k === 'F12' || k === 'F11' || k === 'Escape') return false; // F12 ferramentas, F11 tela cheia, Esc solta o mouse (abre o menu)
+  if (e.altKey && (k === 'F4' || k === 'Tab')) return false; // Alt+F4 fecha e Alt+Tab troca de janela: ficam com o computador
   if (e.ctrlKey || e.metaKey) {
     if (e.shiftKey && FERRAMENTAS.has(k)) return false;
     // letras, números, espaço, setas e zoom (Ctrl + / Ctrl -)
@@ -24,13 +25,17 @@ export function atalhoDoNavegador(e) {
 const escrevendo = (t) => t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 
 // jogando(): está dentro de um mundo (com ou sem o menu aberto)
+// devolve uma função para chamar ao entrar e ao sair do mundo (sair em tela cheia solta as teclas)
 export function protegerAtalhos(jogando) {
   let ultimoCtrl = 0;
   const pegar = (e) => {
     if (e.ctrlKey || e.metaKey) ultimoCtrl = performance.now();
     if (!jogando() || escrevendo(e.target)) return;
     // Tab com o mouse solto (menu de pausa, opções) continua passando de um botão para o outro
-    if (atalhoDoNavegador(e) && !(e.code === 'Tab' && !document.pointerLockElement)) e.preventDefault(); // o jogo continua recebendo a tecla
+    // com o mouse solto (menu de pausa): Ctrl+C, Ctrl+A e Ctrl+V continuam (copiar o código do mundo, por exemplo)
+    const solto = !document.pointerLockElement;
+    if (solto && (e.code === 'Tab' || ((e.ctrlKey || e.metaKey) && /^Key[ACVX]$/.test(e.code)))) return;
+    if (atalhoDoNavegador(e)) e.preventDefault(); // o jogo continua recebendo a tecla
   };
   addEventListener('keydown', pegar, { capture: true });
   // soltar o Alt sozinho põe o foco no menu do navegador (Windows)
@@ -58,5 +63,7 @@ export function protegerAtalhos(jogando) {
       } catch {}
     };
     document.addEventListener('fullscreenchange', mudou);
+    return mudou;
   }
+  return () => {};
 }
