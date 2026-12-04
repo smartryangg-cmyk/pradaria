@@ -196,7 +196,7 @@ export const ITENS = {
   [1012]: { nome: 'Bolo', tile: 158 },
   [1013]: { nome: 'Fatia de melancia', tile: 232 },
   [1014]: { nome: 'Bola de neve', tile: 233 },
-  [1015]: { nome: 'Tesoura', tile: 250 },
+  [1015]: { nome: 'Tesoura', tile: 146 },
   [ITEM.CARVAO]: { nome: 'Carvão', tile: 173 },
   [ITEM.BARRA_FERRO]: { nome: 'Barra de ferro', tile: 174 },
   [ITEM.BARRA_OURO]: { nome: 'Barra de ouro', tile: 175 },
@@ -653,8 +653,8 @@ function pintarCriacao(img) {
   // ferro (cinza claro, brilho) e diamante (azul-piscina)
   const ferroC = hex(0xdfe3e8), ferroE = hex(0x8d949c), diaC = hex(0x5fe0d6), diaE = hex(0x1f8f8a);
   pintarTile(img, 178, ferramenta(picareta(ferroC, ferroE)));
-  // 250 tesoura: duas lâminas de ferro em X e dois cabos redondos vermelhos
-  pintarTile(img, 250, (x, y, r) => {
+  // 146 tesoura (era o 250, que ficou com o tijolo de brasa das ruínas): duas lâminas de ferro em X e dois cabos redondos vermelhos
+  pintarTile(img, 146, (x, y, r) => {
     const lamina = (y <= 9 && (Math.abs(x - (4 + y * 0.75)) < 1.1 || Math.abs(x - (11 - y * 0.75)) < 1.1)) && y >= 1;
     if (lamina) return var_(x + y < 12 ? ferroC : ferroE, r, 0.06);
     if (Math.hypot(x - 7.5, y - 8.5) < 1.2) return var_(hex(0x4b4f55), r, 0.04); // o pino
