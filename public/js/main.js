@@ -76,6 +76,7 @@ import { criarPortal } from './portal.js';
 import { naBrasa } from './brasa-regras.js';
 import { criarPortalCeu } from './portal-ceu.js';
 import { naCeu, MOLDURA as MOLDURA_CEU, PORTAL_CEU } from './ceu-regras.js';
+import { mostrarCreditos, pularCreditos, creditosAbertos, marcarZerado, zerou } from './creditos.js';
 import { protegerAtalhos } from './atalhos.js';
 
 const $ = (s) => document.querySelector(s);
@@ -1427,8 +1428,10 @@ function abrirPausa() {
   if ($('#pausa').hidden) som.abrir();
   $('#pausa').hidden = false;
   pausado = true;
+  $('#bt-creditos').hidden = !vida.classico(); // créditos: só no jogo clássico
 }
 function fecharJanelas() {
+  if (creditosAbertos()) { pularCreditos(); return; } // Voltar (controle, Android) com os créditos passando: pula
   if (jogando && (!$('#inventario').hidden || !$('#pausa').hidden || !$('#mapa').hidden || !$('#garagem').hidden)) som.fechar();
   if (!$('#inventario').hidden) { $('#inventario').hidden = true; guardarGrade(); }
   $('#editar-mundo').hidden = true;
@@ -2778,6 +2781,17 @@ ligarHub({ lobby, amigos, mostrarMenu, abrirMundos, semRede, som: () => { som.in
 ligarApagarConta(() => mostrarMenu('m-inicio'));
 $('#bt-personagem').addEventListener('click', () => abrirPersonagem());
 $('#bt-personagem2').addEventListener('click', () => abrirPersonagem());
+// ---------- créditos (zerar o clássico) ----------
+// mundo que conta para "zerou": o código do mundo online, ou 'local' para o mundo sem internet
+const mundoDoZerar = () => (modo === 'online' && mundoAtual ? mundoAtual.codigo : 'local');
+// mostra os créditos com o jogo parado; no fim solta o jogo e chama aoFim (o chefe: levar para casa),
+// ou, sem aoFim (botão da pausa), volta para a pausa
+function abrirCreditos(aoFim) {
+  if (!jogando) return;
+  $('#pausa').hidden = true; pausado = true;
+  mostrarCreditos({ aoFim: () => { if (aoFim) { pausado = false; aoFim(); } else if (jogando) abrirPausa(); } });
+}
+$('#bt-creditos').addEventListener('click', () => { som.clique(); abrirCreditos(); });
 $('#bt-personagem3').addEventListener('click', () => { $('#pausa').hidden = true; abrirPersonagem(() => { if (jogando) abrirPausa(); }); });
 
 async function abrirMundos() {
@@ -3241,4 +3255,4 @@ if (conta.token) abrirJogos().then(() => entrarNoPedido());
 else mostrarMenu('m-inicio');
 
 // modo de teste automatizado
-if (location.hash === '#teste') { window.__jogo = { get ctrl() { return ctrl; }, amigo: { entrou: (j) => adicionarOutro(j), pos: recebeuPos }, get outros() { return outros.size; }, get outrosLista() { return [...outros.values()]; }, get sala() { return sala; }, get mundoAtual() { return mundoAtual; }, get jog() { return jog; }, get mundo() { return mundo; }, get bichos() { return bichos; }, agua, get aldeoes() { return aldeoes; }, garagem, visao, chat, personagem, get meuSkin() { return meuSkin(); }, mercado, conversarCom, comoJogador, vida, opcoesMundo, get tempoDia() { return tempoDia; }, set dia(v) { tempoDia = v; }, get dia() { return tempoDia; }, get barra() { return barra; }, set slot(v) { slotSel = v; }, get inv() { return inv; }, abrirInventario, bancadaPerto, camera, cena, graf, pos, renderer, ajustes, calib, vigiarDesempenho, palpiteGrafico, opcoesGraficas, jogarLocal, usar, quebrar, cmd, mapa, mecanismos, armas, get pausado() { return pausado; }, guerra, drops, largarDaMao, tv, get plantacoes() { return plantacoes; }, get escav() { return escav; }, get rachas() { return rachas; }, get cq() { return cq; }, som, fornos, get fornoAberto() { return fornoAberto; }, baus, get bauAberto() { return bauAberto; }, get mesaAberta() { return mesaAberta; }, ofertasDaMesa, estantesDaMesa, portal, portalCeu }; }
+if (location.hash === '#teste') { window.__jogo = { get ctrl() { return ctrl; }, amigo: { entrou: (j) => adicionarOutro(j), pos: recebeuPos }, get outros() { return outros.size; }, get outrosLista() { return [...outros.values()]; }, get sala() { return sala; }, get mundoAtual() { return mundoAtual; }, get jog() { return jog; }, get mundo() { return mundo; }, get bichos() { return bichos; }, agua, get aldeoes() { return aldeoes; }, garagem, visao, chat, personagem, get meuSkin() { return meuSkin(); }, mercado, conversarCom, comoJogador, vida, opcoesMundo, get tempoDia() { return tempoDia; }, set dia(v) { tempoDia = v; }, get dia() { return tempoDia; }, get barra() { return barra; }, set slot(v) { slotSel = v; }, get inv() { return inv; }, abrirInventario, bancadaPerto, camera, cena, graf, pos, renderer, ajustes, calib, vigiarDesempenho, palpiteGrafico, opcoesGraficas, jogarLocal, usar, quebrar, cmd, mapa, mecanismos, armas, get pausado() { return pausado; }, guerra, drops, largarDaMao, tv, get plantacoes() { return plantacoes; }, get escav() { return escav; }, get rachas() { return rachas; }, get cq() { return cq; }, som, fornos, get fornoAberto() { return fornoAberto; }, baus, get bauAberto() { return bauAberto; }, get mesaAberta() { return mesaAberta; }, ofertasDaMesa, estantesDaMesa, portal, creditos: abrirCreditos, zerou: () => zerou(mundoDoZerar()), marcarZerado: () => marcarZerado(mundoDoZerar()), portalCeu }; }
