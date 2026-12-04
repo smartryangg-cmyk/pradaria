@@ -77,13 +77,18 @@ async function porNoSuporte(p, id, i, toque = false) {
 const tirar = async (p, i, toque = false) => { if (toque) await p.tap(`#suporte-painel .slot-inv[data-l=p][data-i="${i}"]`); else await p.click(`#suporte-painel .slot-inv[data-l=p][data-i="${i}"]`); await esperar(p, 250); };
 // bebe a poção na mão: segura o botão direito (PC) até a barrinha acabar
 async function beberPC(p, id) {
-  await segurar(p, id); await J(p, () => { window.__jogo.jog.pitch = 1.2; }); await esperar(p, 200);
+  await segurar(p, id); await J(p, () => { window.__jogo.jog.pitch = 1.4; }); await esperar(p, 200); // olhando para o céu: mirando o suporte ou a água, tocar abre ou enche em vez de beber (como no clássico)
   // o clique prende o mouse na tela (como o jogador faz)
   await p.mouse.move(640, 400);
   if (!(await J(p, () => !!document.pointerLockElement))) { await p.mouse.down(); await p.mouse.up(); }
   await ate(p, () => !!document.pointerLockElement, null, 5000);
-  await p.mouse.down({ button: 'right' }); await esperar(p, 500);
-  const barrinha = await p.isVisible('#comer');
+  // aparelho lento: se o primeiro aperto se perdeu, solta e segura de novo (até 3 vezes), como o jogador faria
+  let barrinha = false;
+  for (let i = 0; i < 3 && !barrinha; i++) {
+    if (i) { await p.mouse.up({ button: 'right' }); await esperar(p, 300); }
+    await p.mouse.down({ button: 'right' }); await esperar(p, 600);
+    barrinha = await p.isVisible('#comer');
+  }
   await ate(p, (id) => window.__jogo.mercado.qtd(id) === 0, id, 30000); // aparelho lento: o tempo de beber é do jogo
   if (await qtd(p, id)) console.log('  (beber parou: ' + JSON.stringify(await J(p, () => ({ trava: !!document.pointerLockElement, pausado: window.__jogo.pausado, pausa: !document.querySelector('#pausa').hidden, comer: !document.querySelector('#comer').hidden, mao: window.__jogo.barra[0] }))) + ')');
   await p.mouse.up({ button: 'right' }); await esperar(p, 300);
