@@ -5,7 +5,7 @@ import { F } from './formas.js';
 import { FOLHAGEM } from './blocos.js';
 import { CANA, cabeCana } from './cana-regras.js';
 import { BOLO_ITEM, BOLO_B, ehBolo, depoisDaFatia } from './bolo-regras.js';
-import { criarAtlas, iconeBloco, INVENTARIO, INVENTARIO_MAQUINAS, INVENTARIO_FORMAS, B, E, AR, BLOCOS, SOLIDO, AGUA, PRECISA_CHAO, ITEM, ehItem, nomeDe, FORNALHA, BLOCOS_EXTRAS, MESA_ENCANTAR } from './blocos.js';
+import { criarAtlas, iconeBloco, INVENTARIO, INVENTARIO_MAQUINAS, INVENTARIO_FORMAS, B, E, AR, BLOCOS, SOLIDO, AGUA, PRECISA_CHAO, ITEM, ehItem, nomeDe, FORNALHA, BLOCOS_EXTRAS, MESA_ENCANTAR, SUPORTE_POCOES, FUNGO_BRASA } from './blocos.js';
 import { toquesCom, receitasDoMundo, GRUPOS, podeCriar, faltaBancada, gastoDe, receitaDaGrade, arrumar, cabeNaGrade, pilhaDe, cabe, nivelFalta, NOME_NIVEL, baseDe, DURA, geloViraAgua } from './receitas.js';
 import { Inventario, MAO2, ARMA } from './inventario.js';
 import { reduzir, defesa, parteDe, PROTEGE, NOME_PARTE } from './armadura-regras.js';
@@ -74,6 +74,7 @@ import { criarAmigos } from './amigos.js';
 import { jogo as dadosJogo } from './jogos.js';
 import { criarPortal } from './portal.js';
 import { naBrasa } from './brasa-regras.js';
+import { suporteNovo, avancar as avancarSuporte, normalizarSuporte, suporteDaRede, conteudoSuporte, lugarPara, TEMPO_POCAO, DOSES_CRISTAL, ehPocao, chaoDoFungo, P as POC, LUGARES as LUGARES_SUPORTE, NOME_EFEITO, TEMPO_BEBER } from './pocoes-regras.js';
 import { protegerAtalhos } from './atalhos.js';
 
 const $ = (s) => document.querySelector(s);
@@ -525,7 +526,7 @@ function abrirInventario(aba) {
   }
   $('#dica-maquinas').hidden = abaInv !== 'maquinas';
   $('#bancada-status').hidden = abaInv !== 'criar';
-  $('#inv-titulo').textContent = { maquinas: 'Engenharia', mochila: mesaAberta ? 'Mesa de encantar' : fornoAberto ? 'Fornalha' : bauAberto ? 'Baú' : inv.w === 3 ? 'Bancada' : 'Mochila', criar: 'Receitas', formas: 'Formas' }[abaInv] || 'Blocos';
+  $('#inv-titulo').textContent = { maquinas: 'Engenharia', mochila: mesaAberta ? 'Mesa de encantar' : fornoAberto ? 'Fornalha' : suporteAberto ? 'Suporte de poções' : bauAberto ? 'Baú' : inv.w === 3 ? 'Bancada' : 'Mochila', criar: 'Receitas', formas: 'Formas' }[abaInv] || 'Blocos';
   $('#inv-sub').textContent = abaInv === 'criar' ? 'Toque numa receita: ela vai para a grade de criar' : abaInv === 'mochila' ? (toqueInv ? 'Toque para pegar e soltar. Segure o dedo para dividir. Arraste para mover' : 'Clique para pegar e soltar, botão direito divide, Shift move rápido, 1 a 9 troca com a barra') : 'Escolha um bloco para a mão';
   const g = $('#grade');
   const rolagem = g.dataset.aba === abaInv ? g.scrollTop : 0;
@@ -566,7 +567,7 @@ const toqueInv = matchMedia('(pointer: coarse)').matches;
 const chaveInv = () => 'pradaria.inv.' + (modo === 'online' && mundoAtual ? mundoAtual.codigo + '.' + (conta.usuario ? conta.usuario.nome : '') : 'local');
 // a mochila já tem a contagem certa deste mundo: carrega a arrumação guardada e acerta
 function prepararInventario() {
-  carregarFornos(); fecharFornalha(); carregarBaus(); fecharBau();
+  carregarFornos(); fecharFornalha(); carregarSuportes(); fecharSuporte(); carregarBaus(); fecharBau();
   carregarCorpo(); morto = false; pararComer(); $('#morte').hidden = true; document.body.classList.remove('morto');
   inv = new Inventario(); invChave = chaveInv(); invPronto = sobrev();
   barraVista = new Array(9).fill(0); // a barra guardada (na sala ou no mundo) diz o que fica em cada espaço
@@ -689,7 +690,7 @@ function desenharMochila(g) {
   // (o Fechar vira um X no canto: #inventario.classico)
   const topo = document.createElement('div'); topo.className = 'inv-topo';
   const nome = document.createElement('span'); nome.className = 'inv-nome';
-  nome.textContent = mesaAberta ? 'Mesa de encantar' : fornoAberto ? 'Fornalha' : bauAberto ? 'Baú' : inv.w === 3 ? 'Bancada' : ''; // na mochila o "Criação" fica em cima da grade 2x2
+  nome.textContent = mesaAberta ? 'Mesa de encantar' : fornoAberto ? 'Fornalha' : suporteAberto ? 'Suporte de poções' : bauAberto ? 'Baú' : inv.w === 3 ? 'Bancada' : ''; // na mochila o "Criação" fica em cima da grade 2x2
   const bts = document.createElement('span'); bts.className = 'inv-bts';
   const bt = (id, ic, rotulo, fn, ligado) => {
     const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'bt-ic' + (ligado ? ' ligado' : '');
@@ -700,7 +701,7 @@ function desenharMochila(g) {
   if (!bauAberto && !mesaAberta) bt('inv-livro', 'livro', 'Livro de receitas', () => { som.clique(); abrirInventario('criar'); });
   if (toqueInv) bt('inv-rapido', 'raio', 'Mover rápido', () => { moverRapido = !moverRapido; som.clique(); desenharMochila(g); }, moverRapido);
   topo.append(nome, bts);
-  const cima = document.createElement('div'); cima.className = 'inv-cima' + (mesaAberta ? ' c-mesa' : fornoAberto ? ' c-forno' : bauAberto ? ' c-bau' : inv.w === 3 ? ' c-bancada' : ' c-mochila');
+  const cima = document.createElement('div'); cima.className = 'inv-cima' + (mesaAberta ? ' c-mesa' : fornoAberto ? ' c-forno' : suporteAberto ? ' c-forno c-suporte' : bauAberto ? ' c-bau' : inv.w === 3 ? ' c-bancada' : ' c-mochila');
   // grade de criar e o resultado
   const criar = document.createElement('div'); criar.className = 'inv-criar';
   const gr = document.createElement('div'); gr.className = 'grade-criar w' + inv.w;
@@ -713,6 +714,7 @@ function desenharMochila(g) {
   criar.append(gr, seta, saida);
   if (mesaAberta) cima.append(painelMesa());
   else if (fornoAberto) cima.append(painelForno());
+  else if (suporteAberto) cima.append(painelSuporte());
   else if (bauAberto) cima.append(painelBau());
   else if (inv.w === 3) cima.append(criar); // bancada: só a grade 3x3 (como no clássico)
   else {
@@ -739,6 +741,7 @@ function desenharMochila(g) {
   const rot = document.createElement('span'); rot.className = 'inv-nome inv-nome-moch'; rot.textContent = 'Mochila';
   g.append(topo, cima, rot, moch, bar);
   if (fornoAberto) desenharForno();
+  if (suporteAberto) desenharSuporte();
   if (inv.extra.length) {
     const ex = document.createElement('div'); ex.className = 'inv-extra';
     const t = document.createElement('p'); t.className = 'sub'; t.textContent = 'Sobrando (a mochila passou do limite): use ou largue para caber';
@@ -795,11 +798,13 @@ function acaoSlot(l, i, direito, shift) {
   som.iniciar();
   if (l === 'o') { pegarResultado(shift || moverRapido); return; }
   if (l === 'f') { acaoForno(i, direito); return; }
+  if (l === 'p') { acaoSuporte(i, direito); return; }
   if (l === 'b') { acaoBau(i, direito); return; }
   if (l === 'm') { if (i === 0 && mesaAberta && mesaAberta.sel >= 0) { mesaAberta.sel = -1; som.clique(); desenharMochila($('#grade')); } return; }
   if (mesaAberta && l === 's' && !inv.cursor && !direito && inv.s[i] && tipoEnc(inv.s[i].id)) { escolherNaMesa(i); return; }
   if (bauAberto && (shift || moverRapido) && !inv.cursor && !direito && l === 's') { moverParaBau(i); return; }
   if (fornoAberto && (shift || moverRapido) && !inv.cursor && !direito && moverParaForno(l, i)) { invMudou(); return; }
+  if (suporteAberto && (shift || moverRapido) && !inv.cursor && !direito && moverParaSuporte(l, i)) { invMudou(); return; }
   if (direito) inv.clicarDireito(l, i);
   else if ((shift || moverRapido) && !inv.cursor) inv.moverRapido(l, i);
   else inv.clicar(l, i);
@@ -845,9 +850,9 @@ function largarCursor(um) {
     if (!ap.arrastando && Math.hypot(e.clientX - ap.x, e.clientY - ap.y) > 10) {
       ap.arrastando = true; clearTimeout(ap.timer);
       // começou a arrastar uma pilha (sem nada preso): pega ela para soltar onde largar o dedo
-      if (!ap.tinha && ap.l !== 'o' && ap.l !== 'f' && ap.l !== 'b' && ap.l !== 'm') { if (ap.direito) inv.clicarDireito(ap.l, ap.i); else inv.clicar(ap.l, ap.i); invMudou(); }
+      if (!ap.tinha && ap.l !== 'o' && ap.l !== 'f' && ap.l !== 'p' && ap.l !== 'b' && ap.l !== 'm') { if (ap.direito) inv.clicarDireito(ap.l, ap.i); else inv.clicar(ap.l, ap.i); invMudou(); }
     }
-    if (ap.arrastando && ap.tinha) { const t = alvo(e.clientX, e.clientY); if (t && t[0] !== 'o' && t[0] !== 'f' && t[0] !== 'b' && t[0] !== 'm' && !ap.passou.some(([a, b]) => a === t[0] && b === t[1])) ap.passou.push(t); }
+    if (ap.arrastando && ap.tinha) { const t = alvo(e.clientX, e.clientY); if (t && t[0] !== 'o' && t[0] !== 'f' && t[0] !== 'p' && t[0] !== 'b' && t[0] !== 'm' && !ap.passou.some(([a, b]) => a === t[0] && b === t[1])) ap.passou.push(t); }
   });
   addEventListener('pointerup', (e) => {
     if (!ap) return;
@@ -865,6 +870,8 @@ function largarCursor(um) {
     if (a.l === 'm') { acaoSlot('m', a.i, false, false); return; } // a mesa não arrasta
     if (t && t[0] === 'm') { if (inv.cursor) { inv.clicar(a.l, a.i); invMudou(); } return; } // soltou na mesa: volta (escolhe tocando)
     if (a.l === 'f') { acaoSlot('f', a.i, false, false); return; } // arrastou da fornalha: tira para a mochila
+    if (a.l === 'p') { acaoSlot('p', a.i, false, false); return; } // arrastou do suporte: tira para a mochila
+    if (t && t[0] === 'p') { if (inv.cursor) acaoSuporte(t[1], false); if (inv.cursor) { inv.clicar(a.l, a.i); invMudou(); } return; } // soltou no suporte
     if (a.l === 'b') { acaoSlot('b', a.i, false, false); return; } // arrastou do baú: tira para a mochila
     if (t && t[0] === 'b') { if (inv.cursor) acaoBau(t[1], false); if (inv.cursor) { inv.clicar(a.l, a.i); invMudou(); } return; } // soltou no baú
     if (t && t[0] === 'f') { if (inv.cursor) acaoForno(t[1], false); if (inv.cursor && a.l !== 'f') { inv.clicar(a.l, a.i); invMudou(); } } // soltou na fornalha
@@ -883,14 +890,14 @@ function largarCursor(um) {
   addEventListener('keydown', (e) => {
     if ($('#inventario').hidden || !g.classList.contains('inv-classico') || !/^Digit[1-9]$/.test(e.code)) return;
     const t = alvo(cursorXY[0], cursorXY[1]);
-    if (!t || t[0] === 'o' || t[0] === 'f' || t[0] === 'b' || t[0] === 'm') return;
+    if (!t || t[0] === 'o' || t[0] === 'f' || t[0] === 'p' || t[0] === 'b' || t[0] === 'm') return;
     e.preventDefault(); e.stopImmediatePropagation();
     inv.trocarComBarra(t[0], t[1], +e.code.slice(5) - 1); som.clique(); invMudou();
   }, true);
 })();
 // fechou o inventário: grade e cursor voltam para a mochila
 function guardarGrade() {
-  fecharFornalha(); fecharBau(); fecharMesa();
+  fecharFornalha(); fecharSuporte(); fecharBau(); fecharMesa();
   if (!invPronto) return;
   if (inv.cursor || inv.g.some(Boolean)) { inv.devolver(); sincronizarBarra(); salvarInvDepois(); }
   inv.mudarGrade(2);
@@ -916,7 +923,7 @@ function salvarFornos() {
 }
 const fornoK = (x, y, z) => x + ',' + y + ',' + z;
 function abrirFornalha(x, y, z) {
-  fecharMesa();
+  fecharMesa(); fecharSuporte();
   fornoAberto = { x, y, z, k: fornoK(x, y, z) };
   if (sala) sala.enviar({ t: 'forno-ver', x, y, z });
   inv.mudarGrade(2);
@@ -1017,6 +1024,136 @@ function painelForno() {
   return el;
 }
 
+// ---------- suporte de poções (regras em pocoes-regras.js) ----------
+// Igual à fornalha: sem internet o estado fica no aparelho; online fica na sala (todos usam o mesmo suporte).
+// Espaços: 0 = ingrediente (em cima), 1 = cristal de brasa (o fogo), 2..4 = os 3 frascos (embaixo).
+let suporteAberto = null, timerSuporte = 0;
+const suportes = new Map(); // "x,y,z" -> estado
+const chaveSuportes = () => chaveInv().replace('pradaria.inv.', 'pradaria.suportes.');
+function carregarSuportes() {
+  suportes.clear();
+  if (sala) return;
+  try { const o = JSON.parse(localStorage.getItem(chaveSuportes()) || '{}'); for (const k in o) suportes.set(k, normalizarSuporte(o[k])); } catch {}
+}
+function salvarSuportes() {
+  if (sala) return;
+  const o = {};
+  for (const [k, f] of suportes) if (conteudoSuporte(f).length || f.q > 0) o[k] = f;
+  try { localStorage.setItem(chaveSuportes(), JSON.stringify(o)); } catch {}
+}
+const copiaSuporte = (f) => ({ ...f, e: f.e && [...f.e], c: f.c && [...f.c], f: [...f.f] });
+function abrirSuporte(x, y, z) {
+  fecharMesa(); fecharFornalha(); fecharBau();
+  suporteAberto = { x, y, z, k: fornoK(x, y, z) };
+  if (sala) sala.enviar({ t: 'pocao-ver', x, y, z });
+  inv.mudarGrade(2);
+  abrirInventario('mochila');
+  clearInterval(timerSuporte);
+  timerSuporte = setInterval(() => { if (suporteAberto && !$('#inventario').hidden) desenharSuporte(); }, 250);
+}
+function fecharSuporte() { suporteAberto = null; clearInterval(timerSuporte); }
+// o estado agora (com o tempo que passou), sem mexer no guardado
+function suporteVista() {
+  const f = suportes.get(suporteAberto.k);
+  if (!f) return suporteNovo();
+  const v = copiaSuporte(f);
+  avancarSuporte(v, Date.now());
+  return v;
+}
+function suporteDaSala(m) {
+  const k = fornoK(m.x, m.y, m.z);
+  if (m.f) suportes.set(k, suporteDaRede(m.f)); else suportes.delete(k);
+  if (suporteAberto && suporteAberto.k === k && !$('#inventario').hidden) {
+    if (!m.f && mundo && mundo.bloco(m.x, m.y, m.z) !== SUPORTE_POCOES) { fecharJanelas(); return; }
+    desenharSuporte();
+  }
+}
+// mexe no suporte aberto: a mochila e o suporte mudam juntos (economia.js pocao-por / pocao-tirar)
+function mexerSuporte(a) {
+  const { x, y, z, k } = suporteAberto;
+  const f = copiaSuporte(suportes.get(k) || suporteNovo());
+  const r = mercado.mexer({ ...a, f, agora: Date.now() });
+  if (!r) return null;
+  suportes.set(k, f);
+  if (sala) sala.enviar({ t: a.t, x, y, z, k: a.k, id: a.id, n: a.n });
+  else salvarSuportes();
+  return r;
+}
+function acaoSuporte(i, direito) {
+  const k = LUGARES_SUPORTE[i], c = inv.cursor;
+  if (!k) return;
+  const f = suporteVista();
+  const tem = k[0] === 'f' ? f.f[+k[1]] : f[k];
+  if (c) {
+    if (tem && k[0] === 'f') return; // o lugar do frasco já está ocupado
+    const r = mexerSuporte({ t: 'pocao-por', k, id: c.id, n: direito ? 1 : c.n });
+    if (!r) return;
+    c.n -= r.foi; if (c.n <= 0) inv.cursor = null;
+    som.clique();
+  } else {
+    if (!tem) return;
+    const r = mexerSuporte({ t: 'pocao-tirar', k });
+    if (!r) return;
+    if (k[0] === 'f') som.criar(); else som.clique();
+  }
+  invMudou();
+}
+// Shift (ou mover rápido) numa pilha da mochila com o suporte aberto: vai para o lugar certo
+function moverParaSuporte(l, i) {
+  const p = l === 's' ? inv.s[i] : null;
+  if (!p) return false;
+  const k = lugarPara(suporteVista(), p.id);
+  if (!k) return false;
+  const r = mexerSuporte({ t: 'pocao-por', k, id: p.id, n: k[0] === 'f' ? 1 : p.n });
+  if (r) som.clique();
+  return true;
+}
+const DICA_SUPORTE = ['Ingrediente (fungo-de-brasa, açúcar, cristal de brasa, fatia de melancia, pedra-azul, pó de luzita)', 'Fogo: cristal de brasa (cada um dá 20 vezes)', 'Frasco com água ou poção', 'Frasco com água ou poção', 'Frasco com água ou poção'];
+function desenharSuporte() {
+  const el = $('#suporte-painel');
+  if (!el || !suporteAberto) return;
+  const f = suporteVista();
+  const chave = JSON.stringify([f.e, f.c, f.f]);
+  if (el.dataset.chave !== chave) {
+    el.dataset.chave = chave;
+    LUGARES_SUPORTE.forEach((k, i) => {
+      const tem = k[0] === 'f' ? (f.f[+k[1]] ? [f.f[+k[1]], 1] : null) : f[k];
+      const novo = slotInv('p', i, tem ? { id: tem[0], n: tem[1] } : null, 'sup-' + k);
+      if (!tem) novo.setAttribute('aria-label', DICA_SUPORTE[i]);
+      el.querySelector('.sup-' + k).replaceWith(novo);
+    });
+  }
+  el.querySelector('.sup-fogo i').style.width = Math.round((f.q / DOSES_CRISTAL) * 100) + '%';
+  el.querySelector('.sup-bolhas i').style.height = Math.round((f.p / TEMPO_POCAO) * 100) + '%';
+  el.classList.toggle('fazendo', !!f.b);
+}
+// o suporte saiu do lugar: sem internet, o que tinha dentro cai no chão (online a sala faz isso)
+function suporteSumiu(x, y, z) {
+  const k = fornoK(x, y, z);
+  if (suporteAberto && suporteAberto.k === k && !$('#inventario').hidden) fecharJanelas();
+  if (sala) return;
+  const f = suportes.get(k);
+  suportes.delete(k);
+  if (!f) return;
+  avancarSuporte(f, Date.now());
+  for (const [id, n] of conteudoSuporte(f)) drops.novoLocal(id, n, x + 0.5, y + 0.4, z + 0.5);
+  salvarSuportes();
+}
+function painelSuporte() {
+  const el = document.createElement('div'); el.className = 'inv-criar suporte'; el.id = 'suporte-painel';
+  const vazio = (c) => Object.assign(document.createElement('span'), { className: c });
+  const fogo = document.createElement('div'); fogo.className = 'sup-col';
+  const barra = document.createElement('span'); barra.className = 'sup-fogo'; barra.title = 'Fogo do suporte'; barra.innerHTML = icone('fogo') + '<b><i></i></b>';
+  fogo.append(vazio('sup-c'), barra);
+  const meio = document.createElement('div'); meio.className = 'sup-meio';
+  const bolhas = document.createElement('span'); bolhas.className = 'sup-bolhas'; bolhas.innerHTML = '<i></i>';
+  const frascos = document.createElement('div'); frascos.className = 'sup-frascos';
+  frascos.append(vazio('sup-f0'), vazio('sup-f1'), vazio('sup-f2'));
+  meio.append(vazio('sup-e'), bolhas, frascos);
+  el.append(fogo, meio);
+  return el;
+}
+
 // ---------- baú (regras em bau-regras.js) ----------
 // Como a fornalha: sem internet o que tem dentro fica guardado no aparelho; online fica na sala (todos usam o
 // mesmo baú) e o aparelho mexe na hora, a sala confere e manda para todo mundo.
@@ -1035,7 +1172,7 @@ function salvarBaus() {
   try { localStorage.setItem(chaveBaus(), JSON.stringify(o)); } catch {}
 }
 function abrirBau(x, y, z) {
-  fecharFornalha(); fecharMesa();
+  fecharFornalha(); fecharSuporte(); fecharMesa();
   bauAberto = { x, y, z, k: fornoK(x, y, z) };
   if (sala) sala.enviar({ t: 'bau-ver', x, y, z });
   inv.mudarGrade(2);
@@ -1084,7 +1221,7 @@ function moverParaBau(i) {
 // pedra-azul e níveis de experiência; estantes em volta (a 2 blocos, com o meio vazio) deixam as ofertas mais fortes.
 let mesaAberta = null;
 function abrirMesa(x, y, z) {
-  fecharFornalha(); fecharBau();
+  fecharFornalha(); fecharSuporte(); fecharBau();
   mesaAberta = { x, y, z, sel: -1 };
   inv.mudarGrade(2);
   abrirInventario('mochila');
@@ -1646,6 +1783,24 @@ vida.aoDesmaiar = () => {
   }, 900);
   setTimeout(() => { el.hidden = true; }, 2200);
 };
+// ---------- poções: os efeitos que estão valendo, no canto da tela (pocoes-regras.js) ----------
+const fmtTempo = (s) => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+let efeitosVistos = '';
+vida.aoEfeitos = (acabou) => {
+  const el = $('#efeitos');
+  if (!el) return;
+  const ks = Object.keys(vida.efeitos);
+  const txt = ks.map((k) => k + vida.efeitos[k][0] + fmtTempo(vida.efeitos[k][1])).join('|');
+  if (acabou && acabou.length) aviso(acabou.map((k) => NOME_EFEITO[k]).join(' e ') + ': acabou o efeito da poção', 1800, 'gota');
+  if (txt === efeitosVistos) return;
+  efeitosVistos = txt;
+  el.hidden = !ks.length;
+  el.innerHTML = ks.map((k) => {
+    const [n, seg] = vida.efeitos[k];
+    return `<span class="efeito ef-${k}">${icone(k === 'forca' ? 'explosao' : 'raio')}<b>${NOME_EFEITO[k]}${n > 1 ? ' II' : ''}</b><em>${fmtTempo(seg)}</em></span>`;
+  }).join('');
+};
+
 // ---------- jogo clássico: fome, comer, morrer e renascer na cama ----------
 // (regras em fome-regras.js e vida.js; a mochila que cai no chão é a economia 'morrer', conferida pela sala)
 let morto = false, comendo = null, timerCorpo = 0;
@@ -1672,6 +1827,10 @@ function marcarCama(h) {
 // segurar a comida (botão direito; no toque, um toque): come em 1,6 s
 function tentarComer() {
   const id = naMao();
+  if (vida.classico() && ehPocao(id) && qtd(id) > 0) { // poção (pocoes-regras.js): bebe segurando, como comer
+    if (!comendo) { comendo = { id, t: 0, som: 0, beber: true }; $('#comer').hidden = false; }
+    return true;
+  }
   if (!vida.classico() || !ehComida(id) || qtd(id) < 1) return false;
   if (comendo) return true;
   if (!vida.comFome()) { aviso('Você está sem fome', 1400, 'coxa'); return true; }
@@ -1685,13 +1844,23 @@ function quadroComer(dt) {
   if (pausado || morto || naMao() !== comendo.id || qtd(comendo.id) < 1) { pararComer(); return; }
   comendo.t += dt; comendo.som -= dt;
   if (comendo.som <= 0) { comendo.som = 0.27; som.tom(180 + Math.random() * 60, 0.06, { tipo: 'square', vol: 0.12, ate: 90 }); visao.bater(); }
-  $('#comer').firstElementChild.style.width = Math.round(Math.min(1, comendo.t / TEMPO_COMER) * 100) + '%';
-  if (comendo.t < TEMPO_COMER) return;
-  const id = comendo.id, a = { t: 'comer', id };
+  const tempo = comendo.beber ? TEMPO_BEBER : TEMPO_COMER;
+  $('#comer').firstElementChild.style.width = Math.round(Math.min(1, comendo.t / tempo) * 100) + '%';
+  if (comendo.t < tempo) return;
+  const id = comendo.id, beber = comendo.beber, a = { t: beber ? 'beber' : 'comer', id };
   pararComer();
   const r = mercado.mexer(a, false);
   if (!r) return;
   if (mercado.sala) mercado.sala.enviar(a);
+  if (beber) {
+    const b = vida.beber(id);
+    som.tom(440, 0.12, { tipo: 'sine', vol: 0.2, ate: 880 });
+    if (b && b.efeito) aviso(`${nomeDe(id)}: ${NOME_EFEITO[b.efeito]} por ${fmtTempo(vida.efeitos[b.efeito][1])}`, 2200, 'gota');
+    else if (b && b.cura) aviso(`${nomeDe(id)}: a vida voltou`, 1800, 'coracao');
+    else aviso('Não aconteceu nada: falta o ingrediente certo no suporte de poções', 2400, 'gota');
+    salvarCorpo(); desenharBarra();
+    return;
+  }
   const antes = vida.enjoado();
   vida.comer(id);
   if (!antes && vida.enjoado()) aviso('A carne estragada deu enjoo: a fome desce mais rápido', 2400, 'coxa');
@@ -1855,11 +2024,14 @@ function usar(ponto) {
   if (m.aldeao) { conversarCom(m.aldeao); return; }
   if (m.trabalhador) { negocios.tocar(m.trabalhador); return; }
   const h = m.bloco;
+  if (naMao() === POC.FRASCO && encherFrasco(ponto)) return; // frasco vazio na água: enche
   if (!h) { tentarVestir() || tentarComer(); return; }
   // tocar na bancada abre a grade de criar 3x3
   if (h.b === B.BANCADA && sobrev()) { som.clique(); if (invPronto) { inv.mudarGrade(3); abrirInventario('mochila'); } else abrirInventario('criar'); return; }
   // tocar na fornalha abre a fornalha (com a mochila embaixo)
   if (h.b === FORNALHA && sobrev() && invPronto) { som.clique(); abrirFornalha(h.x, h.y, h.z); return; }
+  // tocar no suporte de poções (jogo clássico) abre o suporte com a mochila embaixo
+  if (h.b === SUPORTE_POCOES && sobrev() && invPronto) { som.clique(); if (mercado.op.fome) abrirSuporte(h.x, h.y, h.z); else aviso('O suporte de poções só funciona no jogo clássico', 2200, 'gota'); return; }
   // tocar no baú abre o baú (27 espaços em cima, a mochila embaixo)
   // tocar na mesa de encantar (jogo clássico) abre a mesa com a mochila embaixo
   if (h.b === MESA_ENCANTAR && sobrev() && invPronto) { som.clique(); if (mercado.op.fome) abrirMesa(h.x, h.y, h.z); else aviso('A mesa de encantar só funciona no jogo clássico', 2200, 'livro'); return; }
@@ -1910,6 +2082,8 @@ function usar(ponto) {
   // cana-de-açúcar (cana-regras.js): na grama/terra/areia encostada na água, ou em cima de outra cana
   if (novo === CANA) {
     if (!cabeCana((a, b, c) => mundo.bloco(a, b, c), x, y, z)) { aviso('A cana só pega na grama, terra ou areia com água bem do lado', 3000, 'milho'); return; }
+  } else if (novo === FUNGO_BRASA) {
+    if (!chaoDoFungo(mundo.bloco(x, y - 1, z))) { aviso('O fungo-de-brasa só pega em cima da areia-cinza', 2400, 'gota'); return; }
   } else if (PRECISA_CHAO[novo] && !SOLIDO[mundo.bloco(x, y - 1, z)]) return;
   // trigo: na Terra de plantar vira broto e cresce sozinho; coletando, só dá para plantar nela
   if (novo === B.TRIGO) {
@@ -2043,7 +2217,7 @@ function baterNoBicho(b) {
   const segurando = agora - tentouEm < 330; // segurar repete a cada 260 ms: espera a recarga encher
   tentouEm = agora;
   if (segurando && carga < 0.95) return;
-  const dano = golpeDe(naMao())[0] + bonusAfiada(encDe(naMao(), 'afiada'));
+  const dano = golpeDe(naMao())[0] + bonusAfiada(encDe(naMao(), 'afiada')) + vida.forca(); // poção de força: +3 por nível
   const critico = carga > 0.9 && !jog.noChao && !jog.naAgua && !jog.voando && jog.vel.y < 0;
   const r = bichos.bater(b, dano * (0.2 + 0.8 * carga * carga), { critico, empurrao: carga > 0.9 ? 1 : 0.6 });
   vida.cansar(0.1); // fome (clássico): bater cansa
@@ -2232,6 +2406,19 @@ function recolherAgua(ponto) {
   if (sobrev() && qtd(ITEM.BALDE) < 1) trocarNaMao(ITEM.BALDE, fonte);
   return true;
 }
+// frasco vazio (pocoes-regras.js) mirando a água: vira frasco com água (a água fica, como no clássico)
+function encherFrasco(ponto) {
+  if (!vida.classico() || qtd(POC.FRASCO) < 1) return false;
+  const h = mundo.raycast(raio.ray.origin, direcaoDe(ponto), 6, true);
+  if (!h || !AGUA[h.b]) return false;
+  const a = { t: 'encher' };
+  if (!mercado.mexer(a, false)) return true;
+  if (mercado.sala) mercado.sala.enviar(a);
+  som.splash(0.15);
+  if (qtd(POC.FRASCO) < 1) trocarNaMao(POC.FRASCO, POC.FRASCO_AGUA);
+  desenharBarra();
+  return true;
+}
 // o espaço da barra com "de" passa a mostrar "para" (ou escolhe o espaço que já tem "para")
 function trocarNaMao(de, para) {
   const ja = barra.indexOf(para);
@@ -2390,6 +2577,7 @@ function iniciarMundo({ semente, edicoes = [], pos = null, yaw = 0, opcoes = nul
     if (porJogador) mercado.bloco(b, y, de, natural, x, z, b ? 0 : maoQuebrando);
     if (de === FORNALHA && b !== FORNALHA) fornalhaSumiu(x, y, z);
     if (de === BAU && b !== BAU) bauSumiu(x, y, z);
+    if (de === SUPORTE_POCOES && b !== SUPORTE_POCOES) suporteSumiu(x, y, z);
     if (de === 220 && b !== 220) portal.conferirMoldura(x, y, z); // obsidiana da moldura saiu: o portal apaga
     // coletar e criar: gelo quebrado vira água parada (receitas.js). Online a sala faz o mesmo e manda para todos.
     if (porJogador && !b && sobrev() && geloViraAgua(de, z, mundo.bloco(x, y - 1, z))) {
@@ -2548,7 +2736,7 @@ function jogarLocal(novo = null, idadeOk = false) {
   if (novo) salvarLocal();
   cmd.entrouLocal();
   mercado.iniciar({ opcoes: opcoesMundo, novo: !!novo });
-  if (novo) try { localStorage.removeItem('pradaria.inv.local'); localStorage.removeItem('pradaria.corpo.local'); localStorage.removeItem('pradaria.fornos.local'); localStorage.removeItem('pradaria.baus.local'); } catch {}
+  if (novo) try { localStorage.removeItem('pradaria.inv.local'); localStorage.removeItem('pradaria.corpo.local'); localStorage.removeItem('pradaria.fornos.local'); localStorage.removeItem('pradaria.suportes.local'); localStorage.removeItem('pradaria.baus.local'); } catch {}
   prepararInventario();
   desenharBarra();
   $('#status').innerHTML = comIcone('casa', 'Sem internet');
@@ -2628,6 +2816,7 @@ async function jogarOnline(m, volta = null) {
     erro: (msg) => { aviso(msg.msg || 'Erro', 3000); },
     chao: (msg) => drops.recebeuChao(msg.d),
     forno: (msg) => fornoDaSala(msg),
+    pocao: (msg) => suporteDaSala(msg),
     bau: (msg) => bauDaSala(msg),
     'chao-pegou': (msg) => drops.recebeuPegou(msg, (j) => { const o = outros.get(j); return o ? o.grupo.position.clone().setY(o.grupo.position.y + 0.9) : null; }),
     econ: (msg) => { mercado.recebeu(msg.s, msg.feitos, msg.msg, msg); desenharBarra(); },
@@ -3266,4 +3455,4 @@ if (conta.token) abrirJogos().then(() => entrarNoPedido());
 else mostrarMenu('m-inicio');
 
 // modo de teste automatizado
-if (location.hash === '#teste') { window.__jogo = { get ctrl() { return ctrl; }, amigo: { entrou: (j) => adicionarOutro(j), pos: recebeuPos }, get outros() { return outros.size; }, get outrosLista() { return [...outros.values()]; }, get sala() { return sala; }, get mundoAtual() { return mundoAtual; }, get jog() { return jog; }, get mundo() { return mundo; }, get bichos() { return bichos; }, agua, get aldeoes() { return aldeoes; }, garagem, visao, chat, personagem, get meuSkin() { return meuSkin(); }, mercado, conversarCom, comoJogador, vida, opcoesMundo, get tempoDia() { return tempoDia; }, set dia(v) { tempoDia = v; }, get dia() { return tempoDia; }, get barra() { return barra; }, set slot(v) { slotSel = v; }, get inv() { return inv; }, abrirInventario, bancadaPerto, camera, cena, graf, pos, renderer, ajustes, calib, vigiarDesempenho, palpiteGrafico, opcoesGraficas, jogarLocal, usar, quebrar, cmd, mapa, mecanismos, armas, get pausado() { return pausado; }, guerra, drops, largarDaMao, tv, get plantacoes() { return plantacoes; }, get escav() { return escav; }, get rachas() { return rachas; }, get cq() { return cq; }, som, fornos, get fornoAberto() { return fornoAberto; }, baus, get bauAberto() { return bauAberto; }, get mesaAberta() { return mesaAberta; }, ofertasDaMesa, estantesDaMesa, portal }; }
+if (location.hash === '#teste') { window.__jogo = { get ctrl() { return ctrl; }, amigo: { entrou: (j) => adicionarOutro(j), pos: recebeuPos }, get outros() { return outros.size; }, get outrosLista() { return [...outros.values()]; }, get sala() { return sala; }, get mundoAtual() { return mundoAtual; }, get jog() { return jog; }, get mundo() { return mundo; }, get bichos() { return bichos; }, agua, get aldeoes() { return aldeoes; }, garagem, visao, chat, personagem, get meuSkin() { return meuSkin(); }, mercado, conversarCom, comoJogador, vida, opcoesMundo, get tempoDia() { return tempoDia; }, set dia(v) { tempoDia = v; }, get dia() { return tempoDia; }, get barra() { return barra; }, set slot(v) { slotSel = v; }, get inv() { return inv; }, abrirInventario, bancadaPerto, camera, cena, graf, pos, renderer, ajustes, calib, vigiarDesempenho, palpiteGrafico, opcoesGraficas, jogarLocal, usar, quebrar, cmd, mapa, mecanismos, armas, get pausado() { return pausado; }, guerra, drops, largarDaMao, tv, get plantacoes() { return plantacoes; }, get escav() { return escav; }, get rachas() { return rachas; }, get cq() { return cq; }, som, fornos, get fornoAberto() { return fornoAberto; }, suportes, get suporteAberto() { return suporteAberto; }, abrirSuporte, acaoSuporte, encherFrasco, tentarComer, baus, get bauAberto() { return bauAberto; }, get mesaAberta() { return mesaAberta; }, ofertasDaMesa, estantesDaMesa, portal }; }

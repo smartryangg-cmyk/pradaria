@@ -43,6 +43,8 @@ export const IDS = {
   MINERIO_AZUL: 193, MESA_ENCANTAR: 194, OBSIDIANA: 220, CANA: 224, ESTANTE: 186,
   PEDRA_AZUL: 1129, PAPEL: 1130, LIVRO: 1131, CRISTAL_BRASA: 1132, PO_LUZITA: 1133,
   PEDRA_BRASA: 196, LUZITA: 197, MINERIO_BRASA: 198, AREIA_CINZA: 199, PORTAL_BRASA: 195,
+  // poções (pocoes-regras.js): suporte de poções, fungo-de-brasa e o frasco vazio
+  SUPORTE_POCOES: 200, FUNGO_BRASA: 201, FRASCO: 1134,
 };
 const I = IDS;
 // vidro colorido (blocos.js VIDRO_COLORIDO), na ordem das lãs que tingem: 8 vidros em volta de 1 lã = 8 vidros da cor
@@ -55,7 +57,7 @@ export function geloViraAgua(de, z, abaixo) {
   return (de | 0) === I.GELO && !naBrasa(z) && abaixo !== 0;
 }
 export const ULTIMO_ITEM = 1015; // 1010 isqueiro (fogo-regras.js); 1011 açúcar, 1012 bolo (cana-regras.js); 1013 fatia de melancia; 1014 bola de neve; 1015 tesoura
-export const PRIMEIRO_CLASSICO = 1100, ULTIMO_CLASSICO = 1133; // itens do jogo clássico (minérios, fornalha, monstros, espadas, armadura, encantar, Brasa)
+export const PRIMEIRO_CLASSICO = 1100, ULTIMO_CLASSICO = 1144; // itens do jogo clássico (minérios, fornalha, monstros, espadas, armadura, encantar, Brasa, poções 1134..1144)
 export const MAIOR_ITEM = ULTIMO_CLASSICO;
 export const MAX_BLOCO = 255;
 
@@ -86,7 +88,7 @@ const VIRA = { [I.GRAMA]: I.TERRA, [I.GRAMA_NEVE]: I.TERRA, [I.TERRA_ARADA]: I.T
 // com a mão ou picareta fraca o bloco quebra (devagar) e não dá nada, como no clássico
 export const PRECISA_PICARETA = {
   [I.PEDRA]: 1, [I.PEDRISCO]: 1, [I.TIJOLO]: 1, [I.TIJOLO_PEDRA]: 1, [I.ARENITO]: 1, [I.ARENITO_ENTALHADO]: 1, [I.CARVAO_MINERIO]: 1, [I.FERRO_MINERIO]: 2, [I.OURO_MINERIO]: 3,
-  [I.DIAMANTE_MINERIO]: 3, [I.MINERIO_AZUL]: 2, [I.MESA_ENCANTAR]: 1, [I.PEDRA_BRASA]: 1, [I.MINERIO_BRASA]: 1, [I.FORNALHA]: 1, 189: 1, [I.BLOCO_FERRO]: 2, [I.BLOCO_OURO]: 3, [I.BLOCO_DIAMANTE]: 3,
+  [I.DIAMANTE_MINERIO]: 3, [I.MINERIO_AZUL]: 2, [I.MESA_ENCANTAR]: 1, [I.PEDRA_BRASA]: 1, [I.MINERIO_BRASA]: 1, [I.FORNALHA]: 1, 189: 1, [I.SUPORTE_POCOES]: 1, [I.BLOCO_FERRO]: 2, [I.BLOCO_OURO]: 3, [I.BLOCO_DIAMANTE]: 3,
   83: 1, 86: 1, 87: 1, 88: 1, 90: 1, 91: 1, 92: 1, 93: 1, 94: 1, // formas de pedra e tijolo
 };
 export const NOME_NIVEL = ['', 'de madeira', 'de pedra', 'de ferro', 'de diamante'];
@@ -122,6 +124,7 @@ export function oQueCai(b, x = 0, y = 0, z = 0, natural = true, mao = 0, classic
   if (b === I.PORTAL_BRASA) return []; // o portal some (apaga) e não vira item
   if (b === I.MINERIO_BRASA) return [[I.CRISTAL_BRASA, 1]]; // Mundo de Brasa (brasa-regras.js)
   if (b === I.LUZITA) return [[I.PO_LUZITA, 2 + (sorteio(x, y, z) % 3)]]; // 2 a 4 pós, como no clássico
+  if (b === I.FUNGO_BRASA && natural) return [[I.FUNGO_BRASA, 2 + (sorteio(x, y, z) % 3)]]; // o do mundo dá 2 a 4 (plantado dá 1)
   const r = [[VIRA[b] ?? baseDe(b), 1]];
   // o extra só vem de bloco do mundo (colocar e quebrar não multiplica nada), menos o trigo maduro e as folhas:
   // eles também nascem crescendo (trigo plantado, muda que virou árvore; a sala confere), e render é o motivo de plantar
@@ -186,6 +189,7 @@ export const GRUPOS = [
   { id: 'maquinas', nome: 'Engenharia', icone: 'engrenagem', opcao: 'maquinas' },
   { id: 'armadura', nome: 'Armadura', icone: 'escudo' },
   { id: 'encantar', nome: 'Encantar', icone: 'livro' },
+  { id: 'pocoes', nome: 'Poções', icone: 'gota' },
 ];
 export const RECEITAS = [
   // na mão
@@ -288,6 +292,9 @@ export const RECEITAS = [
   { id: 'livro', faz: [I.LIVRO, 1], usa: [[I.PAPEL, 3], [I.COURO, 1]], grupo: 'encantar', soClassico: true },
   { id: 'estante-livros', faz: [I.ESTANTE, 1], usa: [[I.TABUAS, 6], [I.LIVRO, 3]], bancada: true, grupo: 'encantar', soClassico: true, forma: ['TTT', 'BBB', 'TTT'] },
   { id: 'mesa-encantar', faz: [I.MESA_ENCANTAR, 1], usa: [[I.LIVRO, 1], [I.DIAMANTE, 2], [I.OBSIDIANA, 4]], bancada: true, grupo: 'encantar', soClassico: true, forma: ['.B.', 'DXD', 'XXX'] },
+  // poções (só no clássico, pocoes-regras.js): frascos de vidro e o suporte de poções (cristal de brasa em cima de 3 pedregulhos)
+  { id: 'frasco', faz: [I.FRASCO, 3], usa: [[I.VIDRO, 3]], bancada: true, grupo: 'pocoes', soClassico: true, forma: ['V.V', '.V.'] },
+  { id: 'suporte-pocoes', faz: [I.SUPORTE_POCOES, 1], usa: [[I.CRISTAL_BRASA, 1], [I.PEDRISCO, 3]], bancada: true, grupo: 'pocoes', soClassico: true, forma: ['.L.', 'RRR'] },
   { id: 'prateleira-paes', faz: [187, 1], usa: [[I.TABUAS, 4]], bancada: true, grupo: 'construir', forma: ['TTT', '.T.'], extra: true },
   // cores
   { id: 'la-vermelha', faz: [I.LA_VERMELHA, 1], usa: [[I.LA_BRANCA, 1], [I.FLOR_VERMELHA, 1]], grupo: 'cores' },
@@ -375,7 +382,7 @@ export const podeCriar = (itens, r, temBancada, limite = false) => !faltaBancada
 // 16 baldes, 1 ferramenta. A conta é pela arrumação mais apertada: o inventário da tela (inventario.js)
 // sempre consegue arrumar o que a mochila diz que cabe.
 export const ESPACOS = 37;
-export const pilhaDe = (id) => (FERRAMENTAS[id] || DURA[id] ? 1 : id === I.BALDE ? 16 : 64); // ferramenta, espada, isqueiro e armadura não empilham
+export const pilhaDe = (id) => (FERRAMENTAS[id] || DURA[id] || (id >= 1135 && id <= 1144) ? 1 : id === I.BALDE ? 16 : 64); // ferramenta, espada, isqueiro e armadura não empilham
 export function espacosUsados(itens) {
   let s = 0;
   const vestida = [0, 0, 0, 0]; // uma peça de cada parte vai vestida, no espaço dela (inventario.js), não na mochila
