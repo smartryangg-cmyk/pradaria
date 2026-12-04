@@ -17,7 +17,7 @@ const CDP = process.env.CDP || 'http://127.0.0.1:9222';
 const HOST = new globalThis.URL(URL).host;
 try { mkdirSync(SAIDA, { recursive: true }); } catch {}
 
-const ok = (cond, txt) => { console.log((cond ? 'OK   ' : 'FALHOU ') + txt); if (!cond) process.exitCode = 1; };
+const ok = (cond, txt) => { passo = txt; console.log((cond ? 'OK   ' : 'FALHOU ') + txt); if (!cond) process.exitCode = 1; };
 const info = (txt) => console.log('INFO ' + txt);
 const aviso = (txt) => console.log('AVISO ' + txt);
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -26,6 +26,9 @@ const foto = async (p, nome) => { const f = `${SAIDA}/app-win-${String(++n).padS
 const letras = () => Array.from({ length: 6 }, () => 'abcdefghjkmnpqrstuvwxyz'[Math.floor(Math.random() * 23)]).join('');
 const api = (cam, corpo, token, metodo = 'POST') => fetch(URL + cam, { method: metodo, headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify(corpo) });
 
+// vigia: se algo travar, falha com aviso antes do GitHub cancelar o job (cancelado, o registro some)
+let passo = 'início';
+setTimeout(() => { console.log('FALHOU o teste passou de 35 min (último passo: ' + passo + ')'); process.exit(1); }, 35 * 60000).unref();
 const senha = 'senha123';
 const contas = [{ nome: 'win' + letras() }, { nome: 'wib' + letras() }];
 const [ana, beto] = contas;
@@ -114,7 +117,9 @@ try {
   // ---------- Beto abre o site num navegador comum e entra na conta ANTES da Ana entrar no mundo ----------
   // (com o app desenhando o mundo, o Windows do GitHub fica sem CPU e o segundo navegador quase não anda)
   local = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const ctxB = await local.newContext({ viewport: { width: 1024, height: 640 } });
+  // o Beto joga com gráficos leves e tela pequena: o que se testa é o app (Ana); o Beto só precisa entrar e ver
+  const ctxB = await local.newContext({ viewport: { width: 640, height: 400 } });
+  await ctxB.addInitScript(() => { try { if (!localStorage.getItem('pradaria.ajustes')) localStorage.setItem('pradaria.ajustes', JSON.stringify({ graf: 'baixa', grafManual: true, dist: 2, qual: 0.5, fpsMax: 10, som: false })); } catch {} });
   const pb = await ctxB.newPage();
   pb.setDefaultTimeout(180000);
   const errosB = [];
