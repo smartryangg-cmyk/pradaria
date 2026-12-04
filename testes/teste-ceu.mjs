@@ -117,8 +117,9 @@ async function sozinho(nome, ctx, toque, completo = true, faltam = 12) {
   const S = await santuario(p, j0[0], j0[2]);
   await segurar(p, OLHO);
   await por(p, j0[0] + 0.5, 71, j0[2] + 0.5, 0, 0.9); await esperar(p, 200);
-  await J(p, () => window.__jogo.usar(null)); await esperar(p, 400);
-  const txt = await aviso(p);
+  // (o nome da vila que aparece ao chegar perto dela pode tomar o lugar do aviso: aí joga de novo, como o jogador faria)
+  let txt = '';
+  for (let t = 0; t < 3 && !/uns \d+ blocos/.test(txt); t++) { if (t) await esperar(p, 1500); await J(p, () => window.__jogo.usar(null)); await esperar(p, 400); txt = await aviso(p); }
   const dist = Math.hypot(S.s.x - j0[0], S.s.z - j0[2]);
   const m = /uns (\d+) blocos/.exec(txt);
   ok(m && Math.abs(+m[1] - dist) <= 10, nome + `: jogou o olho: "${txt}" (de verdade ${Math.round(dist)})`);
@@ -128,7 +129,7 @@ async function sozinho(nome, ctx, toque, completo = true, faltam = 12) {
   // anda até lá (teleporte) e joga de novo: está embaixo
   const hS = await J(p, ([x, z]) => window.__jogo.mundo.chao(x, z), [S.s.x, S.s.z]);
   await por(p, S.s.x + 2.5, hS + 1, S.s.z + 1.5, 0, 0.9); await esperar(p, 800);
-  await J(p, () => window.__jogo.usar(null)); await esperar(p, 300);
+  for (let t = 0; t < 3; t++) { if (t) await esperar(p, 1500); await J(p, () => window.__jogo.usar(null)); await esperar(p, 300); if (/embaixo/.test(await aviso(p))) break; }
   ok(/embaixo/.test(await aviso(p)), nome + ': em cima do santuário o olho diz para cavar (' + (await aviso(p)) + ')');
   ok(hS > S.s.y + 7, nome + `: santuário escondido debaixo da terra (chão ${hS}, teto ${S.s.y + 7})`);
   // cava até lá (o buraco) e entra
