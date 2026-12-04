@@ -263,7 +263,13 @@ if (PARTES.includes('online')) {
   await por(a, px + 1.5, pt + 1, pz + 0.5); await esperar(a, 1500);
   await segurar(a, 1108);
   ok(await quebrarDeVerdade(a, [px, pt + 1, pz]) === 0, 'online: Ana subiu no pilar e quebrou um cristal');
-  await J(a, (L) => { const g = window.__jogo; for (const [x, y, z] of L) if (g.mundo.bloco(x, y, z)) g.comoJogador(() => g.mundo.definir(x, y, z, 0)); }, S.cristais);
+  // (a sala só aceita quebrar com a mão perto de onde a pessoa andou: vai até cada cristal antes)
+  for (const c of S.cristais) {
+    if (!(await J(a, (c) => window.__jogo.mundo.bloco(...c), c))) continue;
+    await por(a, c[0] + 1.5, c[1], c[2] + 0.5);
+    await J(a, (q) => { const s = window.__jogo.sala; if (s) s.enviar({ t: 'teste-ir', p: q }); }, [c[0] + 1.5, c[1], c[2] + 0.5]); await esperar(a, 300);
+    await J(a, (c) => { const g = window.__jogo; g.comoJogador(() => g.mundo.definir(c[0], c[1], c[2], 0)); }, c);
+  }
   ok(await ate(bt, () => window.__jogo.mariposa.cristais === 0, null, 8000), 'online: o Beto vê os cristais quebrados');
   // trapaça: golpe de longe (ela lá no alto, em roda) não vale
   await por(a, 0.5, S.topo + 1, S.meio + 20.5);
