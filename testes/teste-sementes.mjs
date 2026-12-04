@@ -124,10 +124,13 @@ const qtd = (p, id) => J(p, (id) => window.__jogo.mercado.qtd(id), id);
 // planta b em cima de Terra de plantar (x+2, y, z) e quebra com a mão; devolve o chão usado
 async function colher(p, b) {
   const c = await chao(p);
+  // a plantação não cresce durante a colheita (senão o trigo verde pode amadurecer antes de quebrar)
+  await J(p, () => { const P = window.__jogo.plantacoes; if (!P.__tique) { P.__tique = P.tique; P.tique = () => {}; } });
   await J(p, ([c, b]) => { const m = window.__jogo.mundo; m.definir(c.x + 2, c.y, c.z, 31); m.definir(c.x + 2, c.y + 1, c.z, b); const J_ = window.__jogo; J_.barra[0] = 0; J_.slot = 0; }, [c, b]);
   await esperar(p, 600);
   const s = await quebrarSegurando(p, c);
   await recolher(p);
+  await J(p, () => { const P = window.__jogo.plantacoes; if (P.__tique) { P.tique = P.__tique; delete P.__tique; } });
   return { c, s };
 }
 // mira no bicho e toca/clica (usar); devolve se ele ficou apaixonado
@@ -136,6 +139,8 @@ async function darPara(p, toque, bicho) {
     const r = await J(p, (id) => {
       const J_ = window.__jogo, v = J_.bichos.lista.find((q) => q.grupoId === id), j = J_.jog, c = J_.camera;
       if (!v) return true;
+      // o bicho anda à toa; se saiu do alcance, volta para 2 blocos na frente (o teste é de comer, não de andar)
+      if (Math.hypot(v.x - j.pos.x, v.z - j.pos.z) > 2.6) { v.x = j.pos.x; v.z = j.pos.z - 2; v.y = j.pos.y; }
       const dx = v.x - j.pos.x, dz = v.z - j.pos.z;
       j.yaw = Math.atan2(-dx, -dz); j.pitch = -Math.atan2(c.position.y - (v.y + v.e.alt * v.esc * 0.6), Math.hypot(dx, dz));
       return v.amor > 0 || v.cria > 0;
