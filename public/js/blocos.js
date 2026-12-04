@@ -128,6 +128,10 @@ def(PEDRA_BRASA, 'Pedra-de-brasa', 209);
 def(LUZITA, 'Luzita', 211, { brilho: 1 });
 def(MINERIO_BRASA, 'Minério de brasa', 212);
 def(AREIA_CINZA, 'Areia-cinza', 213);
+// poções (pocoes-regras.js): suporte de poções (topo, lado, baixo) e o fungo-de-brasa (nasce na areia-cinza)
+export const SUPORTE_POCOES = 200, FUNGO_BRASA = 201;
+def(SUPORTE_POCOES, 'Suporte de poções', [113, 114, 115]);
+def(FUNGO_BRASA, 'Fungo-de-brasa', 116, { solido: false, opaco: false, planta: true });
 
 // ---------- itens (não são blocos: não vão para o mundo) ----------
 // Números a partir de 1000, longe de todos os blocos (0..255). Receitas e força das ferramentas: receitas.js.
@@ -155,6 +159,9 @@ export const ITEM = {
   PEDRA_AZUL: 1129, PAPEL: 1130, LIVRO: 1131, CRISTAL_BRASA: 1132, PO_LUZITA: 1133,
   // monstros do Mundo de Brasa (monstros-regras.js)
   VARA_BRASA: 1145,
+  // poções (pocoes-regras.js P): frasco, frasco com água, poção turva e as poções
+  FRASCO: 1134, FRASCO_AGUA: 1135, POCAO_TURVA: 1136, POCAO_RAPIDEZ: 1137, POCAO_RAPIDEZ_LONGA: 1138, POCAO_RAPIDEZ_FORTE: 1139,
+  POCAO_FORCA: 1140, POCAO_FORCA_LONGA: 1141, POCAO_FORCA_FORTE: 1142, POCAO_CURA: 1143, POCAO_CURA_FORTE: 1144,
 };
 export const ITENS = {
   [ITEM.GRAVETO]: { nome: 'Graveto', tile: 130 },
@@ -207,6 +214,17 @@ export const ITENS = {
   [ITEM.VARA_BRASA]: { nome: 'Vara de brasa', tile: 145 },
   [ITEM.PAPEL]: { nome: 'Papel', tile: 207 },
   [ITEM.LIVRO]: { nome: 'Livro', tile: 208 },
+  [ITEM.FRASCO]: { nome: 'Frasco de vidro', tile: 117 },
+  [ITEM.FRASCO_AGUA]: { nome: 'Frasco com água', tile: 118 },
+  [ITEM.POCAO_TURVA]: { nome: 'Poção turva', tile: 119 },
+  [ITEM.POCAO_RAPIDEZ]: { nome: 'Poção de rapidez', tile: 121 },
+  [ITEM.POCAO_RAPIDEZ_LONGA]: { nome: 'Poção de rapidez longa', tile: 122 },
+  [ITEM.POCAO_RAPIDEZ_FORTE]: { nome: 'Poção de rapidez II', tile: 123 },
+  [ITEM.POCAO_FORCA]: { nome: 'Poção de força', tile: 124 },
+  [ITEM.POCAO_FORCA_LONGA]: { nome: 'Poção de força longa', tile: 125 },
+  [ITEM.POCAO_FORCA_FORTE]: { nome: 'Poção de força II', tile: 126 },
+  [ITEM.POCAO_CURA]: { nome: 'Poção de cura', tile: 127 },
+  [ITEM.POCAO_CURA_FORTE]: { nome: 'Poção de cura II', tile: 139 },
 };
 export const ehItem = (id) => id >= 1000;
 // nome de qualquer coisa que cabe na mão (bloco ou item)
@@ -762,6 +780,61 @@ function pintarCriacao(img) {
     if (Math.abs(v) > 0.9) return var_(Math.abs(u) > 5.6 ? hex(0x5a2a12) : hex(0xb8400e), r, 0.06);
     return var_(Math.abs(u) > 5.6 ? hex(0x8a3a12) : (Math.round(u) % 3 === 0 ? hex(0xfff0a0) : hex(0xffa82a)), r, 0.06);
   });
+  // poções (pocoes-regras.js): 113..115 suporte de poções, 116 fungo-de-brasa, 117..127 e 139 os frascos
+  pintarTile(img, 113, (x, y, r) => {
+    // topo: base de pedra com 3 lugares de frasco e a vareta de cristal no meio
+    if (Math.hypot(x - 7.5, y - 7.5) < 1.6) return var_(hex(0xfff2d8), r, 0.05);
+    for (const [cx, cy] of [[3.5, 4], [11.5, 4], [7.5, 12.5]]) if (Math.hypot(x - cx, y - cy) < 2.2) return var_(hex(0x3a3f46), r, 0.06);
+    if (x === 0 || y === 0 || x === 15 || y === 15) return var_(hex(0x4d5057), r, 0.05);
+    return var_((x * 3 + y * 5) % 7 === 0 ? hex(0x6f737a) : hex(0x8a8e95), r, 0.08);
+  });
+  pintarTile(img, 114, (x, y, r) => {
+    // lado: vareta branca de cristal, os braços e frascos coloridos pendurados em cima da base
+    if (y >= 13) return var_(y === 13 ? hex(0x5c5f66) : hex(0x7d8188), r, 0.06);
+    if (x >= 7 && x <= 8 && y >= 1) return var_(x === 7 ? hex(0xfff6e4) : hex(0xd8ccbc), r, 0.04);
+    if (y === 5 && x >= 2 && x <= 13) return var_(hex(0x4a3a2c), r, 0.05);
+    for (const [cx, cor] of [[3, 0xe04848], [12, 0x4fb0e8]]) {
+      const d = Math.hypot(x - cx, y - 9.5);
+      if (d < 2.4) return var_(hex(d > 1.7 ? 0xbfd8e2 : cor), r, 0.06);
+      if (x === cx && (y === 6 || y === 7)) return var_(hex(0xbfd8e2), r, 0.04);
+    }
+    return var_((x * 3 + y * 5) % 9 === 0 ? hex(0x3a3d43) : hex(0x2e3136), r, 0.08); // fundo de pedra escura
+  });
+  pintarTile(img, 115, (x, y, r) => (x === 0 || y === 0 || x === 15 || y === 15 ? var_(hex(0x4d5057), r, 0.05) : var_(hex(0x6f737a), r, 0.1)));
+  pintarTile(img, 116, (x, y, r) => {
+    // fungo-de-brasa: talos tortos vermelho-escuros com bolinhas brilhando na ponta
+    for (const [cx, topo, lado] of [[4, 6, 1], [8, 3, -1], [12, 7, 1]]) {
+      const tx = cx + Math.round(Math.sin((y - topo) * 0.6) * lado);
+      if (y >= topo && y <= 15 && x === tx) return var_(hex(0x6a1a24), r, 0.08);
+      if (Math.hypot(x - cx, y - topo + 1) < 1.8) return var_(hex(y < topo - 1 ? 0xff8a4a : 0xc8322e), r, 0.08);
+    }
+    return [0, 0, 0, 0];
+  });
+  // frasco: gargalo com rolha, corpo redondo; cheio da cor; "longa" ganha uma faixa e "forte" uma estrelinha
+  const vidroF = hex(0xd6eef4), bordaF = hex(0x6d8f9c);
+  const frasco = (cor, cheio, marca) => (x, y, r) => {
+    const d = Math.hypot(x - 7.5, y - 10);
+    if (marca === 'forte' && ((x === 13 && y >= 1 && y <= 5) || (y === 3 && x >= 11 && x <= 15))) return var_(hex(0xfff3a0), r, 0.04);
+    if (y >= 1 && y <= 2 && x >= 6 && x <= 9) return var_(hex(0x9a6a3a), r, 0.06); // rolha
+    if (y >= 3 && y <= 5 && x >= 6 && x <= 9) return var_(x === 6 || x === 9 ? bordaF : vidroF, r, 0.04); // gargalo
+    if (d > 5.6) return [0, 0, 0, 0];
+    if (d > 4.7) return var_(bordaF, r, 0.04);
+    if (cor == null || y < 10 - 4.7 + (cheio ? 1.5 : 4)) return Math.hypot(x - 5.5, y - 8) < 1.2 ? var_(hex(0xffffff), r, 0.02) : var_(vidroF, r, 0.04);
+    if (marca === 'longa' && y === 11) return var_(hex(0xf4f0e0), r, 0.04);
+    if (Math.hypot(x - 5.5, y - 8.5) < 1.1) return var_(hex(0xffffff), r, 0.02); // brilho
+    return var_(hex(cor), r, 0.07);
+  };
+  pintarTile(img, 117, frasco(null));
+  pintarTile(img, 118, frasco(0x3266d0, false));
+  pintarTile(img, 119, frasco(0x8a7a9c, true));
+  pintarTile(img, 121, frasco(0x5cd6e6, true));
+  pintarTile(img, 122, frasco(0x5cd6e6, true, 'longa'));
+  pintarTile(img, 123, frasco(0x5cd6e6, true, 'forte'));
+  pintarTile(img, 124, frasco(0xc8322e, true));
+  pintarTile(img, 125, frasco(0xc8322e, true, 'longa'));
+  pintarTile(img, 126, frasco(0xc8322e, true, 'forte'));
+  pintarTile(img, 127, frasco(0xf0589c, true));
+  pintarTile(img, 139, frasco(0xf0589c, true, 'forte'));
   // 207 papel: folha clara com as linhas
   pintarTile(img, 207, (x, y, r) => {
     if (x < 3 || x > 12 || y < 2 || y > 13) return [0, 0, 0, 0];
