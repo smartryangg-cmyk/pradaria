@@ -40,7 +40,7 @@ body.toque #mira { display: none; }
 #chefe b { display: block; color: #f3e9ff; font-size: 15px; letter-spacing: .5px; text-shadow: 0 1px 2px #000, 0 0 6px rgba(120, 80, 180, .8); margin-bottom: 4px; }
 .chefe-barra { height: 10px; border: 2px solid rgba(20, 10, 30, .85); background: rgba(30, 20, 45, .6); border-radius: 2px; overflow: hidden; }
 .chefe-barra i { display: block; height: 100%; width: 100%; background: linear-gradient(#e7a3ff, #a547d6 55%, #7a2aa8); transition: width .2s; }
-@media (min-width: 1100px) and (min-height: 501px) { #chefe { top: 12px; } } /* tela larga: cabe ao lado dos botões de cima */
+/* (tela larga também fica embaixo dos botões de cima: o que aparece no topo muda de aparelho para aparelho) */
 @media (max-height: 500px) { #chefe { top: 54px; width: min(44vw, 360px); } #chefe b { font-size: 12px; margin-bottom: 2px; } .chefe-barra { height: 8px; } }
 #recarga i { display: block; height: 100%; width: 0; background: #fff; }
 #comer { position: absolute; left: 50%; top: calc(50% + 28px); width: 60px; height: 7px; transform: translateX(-50%); background: rgba(0,0,0,.5); border-radius: 4px; overflow: hidden; pointer-events: none; }
