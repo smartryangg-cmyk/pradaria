@@ -32,6 +32,9 @@ import { candidatoSeguro, sdpSemIp } from '../../public/js/voz-filtro.js';
 import { horaDe, MAX_TURNO, temChave } from '../../public/js/trabalho.js';
 import { blocosDaObra, PLANTAS, ESTILOS_OBRA } from '../../public/js/casas.js';
 import { mudancaSemMao } from '../../public/js/blocos-rede.js';
+import { PISTAO, CABECA, REPETIDOR, DIRS6, TEM_META, metaOk, soAtrasoMudou, planejarEmpurrao, classe as classePistao, VAZIO as VAZIO_PISTAO } from '../../public/js/pistao-regras.js';
+const PISTAO_ALCANCE = 96; // quem pede o empurrão tem o pistão carregado perto dele
+const PISTAO_MUNDO_MIN = 40; // blocos do mundo original empurrados por minuto por conta (a mesma conta da coleta)
 import { FOGO, ISQUEIRO, ALCANCE_FOGO, inflamavel } from '../../public/js/fogo-regras.js';
 import { podeCrescer } from '../../public/js/plantacoes-regras.js';
 import { ehCama, podeDormir, ACORDA, PERTO_DA_CAMA, DURACAO_DIA } from '../../public/js/dormir-regras.js';
@@ -118,6 +121,7 @@ export class Sala extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.edicoes = null; // Map "x,y,z" -> b
+    this.metas = null; // Map "x,y,z" -> jeito do repetidor/pistão (pistao-regras.js), guardado em "d:x,y,z"
     this.veiculos = null; // Map id -> { id, tipo, cor, p, r, dono, t }
     this.info = null;
     this.ctx.blockConcurrencyWhile(async () => {
@@ -130,8 +134,17 @@ export class Sala extends DurableObject {
     const m = new Map();
     const lista = await this.ctx.storage.list({ prefix: 'b:' });
     for (const [k, v] of lista) m.set(k.slice(2), v);
+    const metas = new Map();
+    for (const [k, v] of await this.ctx.storage.list({ prefix: 'd:' })) metas.set(k.slice(2), v);
+    this.metas = metas;
     this.edicoes = m;
     return m;
+  }
+
+  // [x, y, z, b] ou, no repetidor e no pistão, [x, y, z, b, meta]
+  edicaoDe(k, b) {
+    const [x, y, z] = k.split(',').map(Number);
+    return TEM_META(b) && this.metas && this.metas.has(k) ? [x, y, z, b, this.metas.get(k)] : [x, y, z, b];
   }
 
   async carregarVeiculos() {
@@ -322,18 +335,19 @@ export class Sala extends DurableObject {
     } else if (acao === 'exportar') {
       // todos os blocos mudados neste mundo (para o arquivo do dono)
       const edicoes = [];
-      for (const [k, b] of await this.carregarEdicoes()) { if (!blocoOk(b)) continue; const [x, y, z] = k.split(',').map(Number); edicoes.push([x, y, z, b]); }
+      for (const [k, b] of await this.carregarEdicoes()) { if (!blocoOk(b)) continue; edicoes.push(this.edicaoDe(k, b)); }
       return Response.json({ edicoes });
     } else if (acao === 'importar' && Array.isArray(d.edicoes)) {
       // mundo novo vindo de um arquivo (a API já conferiu): grava os blocos de 128 em 128
       const ed = await this.carregarEdicoes();
       let lote = {}, n = 0;
       for (const e of d.edicoes.slice(0, MAX_EDICOES)) {
-        if (!Array.isArray(e) || e.length !== 4) continue;
-        const [x, y, z, b] = e;
+        if (!Array.isArray(e) || (e.length !== 4 && e.length !== 5)) continue;
+        const [x, y, z, b, d] = e;
         if (![x, y, z].every(Number.isInteger) || y < 1 || y > ALTURA_MAX || !blocoOk(b) || Math.abs(x) > LONGE || Math.abs(z) > LONGE) continue;
         const k = x + ',' + y + ',' + z;
         ed.set(k, b); lote['b:' + k] = b;
+        if (TEM_META(b) && metaOk(b, d)) { this.metas.set(k, d); lote['d:' + k] = d; }
         if (++n % 128 === 0) { await this.ctx.storage.put(lote); lote = {}; }
       }
       if (Object.keys(lote).length) await this.ctx.storage.put(lote);
@@ -348,7 +362,7 @@ export class Sala extends DurableObject {
     } else if (acao === 'apagar') {
       await this.admin('expulsar', { todosMenos: -1, msg: 'O dono apagou este mundo.' });
       await this.ctx.storage.deleteAll();
-      this.edicoes = null; this.info = null; this.econ = null; this.veiculos = null; this.coleta = null;
+      this.edicoes = null; this.metas = null; this.info = null; this.econ = null; this.veiculos = null; this.coleta = null;
     }
     return new Response('ok');
   }
@@ -406,7 +420,7 @@ export class Sala extends DurableObject {
     const econ = await this.econDe(u.id);
     const ed = await this.carregarEdicoes();
     const edicoes = [];
-    for (const [k, b] of ed) { if (!blocoOk(b)) continue; const [x, y, z] = k.split(',').map(Number); edicoes.push([x, y, z, b]); }
+    for (const [k, b] of ed) { if (!blocoOk(b)) continue; edicoes.push(this.edicaoDe(k, b)); }
     // sem ciclo de dia e noite: sempre de manhã clarinha
     const dia = opcoes.cicloDia === false ? 0.3 : this.diaAgora();
     const vs = await this.carregarVeiculos();
@@ -615,6 +629,7 @@ export class Sala extends DurableObject {
       if (b === PORTAL) return; // o portal só nasce aceso pelo isqueiro ou pela viagem ('portal-acender', 'portal-criar')
       if (b >= MOLDURA && b <= PORTAL_CEU) return; // moldura e portal do céu: só pelo olho ('ceu-encaixar')
       if (this.ceuFixo(x, y, z)) return; // moldura e portal do céu do mundo não quebram (nem mentindo o "de")
+      if (b === CABECA) return; // a cabeça do pistão só aparece empurrando ('pistao')
       // mundo sem construção: ninguém coloca nem quebra blocos com as mãos
       if (m.j && !this.regras().construcao) return;
       const op = this.op();
@@ -669,6 +684,15 @@ export class Sala extends DurableObject {
         && podeCrescerCana(x, y, z, Date.now())
         && Date.now() - ((this.estagioEm && this.estagioEm.get(kAbaixo)) || 0) >= CANA_MIN;
       if (!m.j && !destruiu && !cresceu && !arvore && !cana && !mudancaSemMao(ed.has(k) ? ed.get(k) : m.de, b, this.regras().construcao)) return;
+      // repetidor e pistão: o jeito vem junto. Colocando com a mão, qualquer um válido; sem a mão, só o toque
+      // no repetidor (troca o atraso, a direção fica). Sem a mão o pistão nunca muda de jeito.
+      let metaNova;
+      if (TEM_META(b)) {
+        if (!metaOk(b, m.d)) return;
+        const atual = ed.has(k) ? ed.get(k) : m.de | 0, antes = this.metas.get(k);
+        if (!m.j && atual === b && m.d !== antes && !(b === REPETIDOR && soAtrasoMudou(antes, m.d))) return;
+        metaNova = m.d;
+      }
       // fogo (fogo-regras.js): a sala lembra onde está o fogo "de verdade": aceso pelo isqueiro (perto de quem
       // acendeu e, coletando, com isqueiro na mochila) ou espalhado de um fogo de verdade (herda a marca).
       // O que alguém construiu só pega fogo de fogo de verdade; o fogo sem marca (o da lava, ou o de um aparelho
@@ -734,9 +758,13 @@ export class Sala extends DurableObject {
       const antes = ed.has(k) ? ed.get(k) : undefined;
       ed.set(k, bFica);
       await this.ctx.storage.put('b:' + k, bFica);
+      if (metaNova !== undefined) { this.metas.set(k, metaNova); await this.ctx.storage.put('d:' + k, metaNova); }
+      else if (this.metas.has(k)) { this.metas.delete(k); await this.ctx.storage.delete('d:' + k); }
       if (b === 76 || b === 77 || b === CANA || MUDAS.has(b)) { (this.estagioEm ??= new Map()).set(k, Date.now()); if (this.estagioEm.size > 5000) this.estagioEm.clear(); }
       // j: foi a mão de alguém (os outros ouvem o som de quebrar/colocar; água escorrendo fica quieta)
-      this.enviarTodos(m.j ? { t: 'bloco', x, y, z, b, j: 1 } : b === FOGO && this.fogoBom && this.fogoBom.has(k) ? { t: 'bloco', x, y, z, b, bom: this.fogoBom.get(k) } : { t: 'bloco', x, y, z, b }, ws);
+      const aviso = m.j ? { t: 'bloco', x, y, z, b, j: 1 } : b === FOGO && this.fogoBom && this.fogoBom.has(k) ? { t: 'bloco', x, y, z, b, bom: this.fogoBom.get(k) } : { t: 'bloco', x, y, z, b };
+      if (metaNova !== undefined) aviso.d = metaNova;
+      this.enviarTodos(aviso, ws);
       if (virouAgua) this.enviarTodos({ t: 'bloco', x, y, z, b: 5 }); // depois do som de quebrar: aí vira água
       // "c:x,y,z" = ali está um bloco feito com coisa comprada (quebrar devolve marcado, para ninguém lucrar
       // colocando e quebrando, nem passando para um amigo quebrar). Mudou o bloco, a marca sai.
@@ -1054,6 +1082,8 @@ export class Sala extends DurableObject {
       // teste não precisar andar até lá. No site de verdade isto não existe.
       eu.p = eu.pv = m.p.map((v) => Math.round(v * 100) / 100); eu.pvEm = Date.now();
       ws.serializeAttachment(eu);
+    } else if (m.t === 'pistao') {
+      await this.pistao(ws, eu, m);
     } else if (m.t === 'portal-acender' || m.t === 'portal-ir' || m.t === 'portal-criar') {
       await this.portal(ws, eu, m);
     } else if (m.t === 'ceu-encaixar' || m.t === 'ceu-ir') {
@@ -1512,6 +1542,67 @@ export class Sala extends DurableObject {
       }
     }
     this.enviarTodos(JSON.parse(this.mariposaMsg(e, vivos)));
+  }
+
+  // Pistão (pistao-regras.js): o aparelho viu a energia mudar e pede; a sala empurra ou recolhe e manda para todos.
+  // O pistão tem de ter sido posto por alguém (está nas edições, com o jeito). Os blocos da fila que alguém já
+  // mexeu a sala sabe; os do mundo original vêm do aparelho e valem como na coleta: só o que pode existir no mundo
+  // ali (podeSerDoMundo) e, com a economia ligada, na mesma conta de 40 por minuto. Nada nasce do nada: os blocos
+  // só trocam de lugar (e o que estava na ponta, ar, água, fogo ou capim, some). A marca de comprado anda junto.
+  async pistao(ws, eu, m) {
+    const { x, y, z } = m;
+    if (!this.regras().construcao || ![x, y, z].every(Number.isInteger) || y < 1 || y > ALTURA_MAX) return;
+    if (!this.balde(ws, eu, 'pi', 10, 1000)) return;
+    const p = eu.pv || eu.p || [0, 0, 0];
+    if (Math.hypot(x + 0.5 - p[0], z + 0.5 - p[2]) > PISTAO_ALCANCE) return;
+    const ed = await this.carregarEdicoes(), k = x + ',' + y + ',' + z, d = this.metas.get(k);
+    if (ed.get(k) !== PISTAO || !metaOk(PISTAO, d)) return;
+    const v = DIRS6[d], kf = (x + v[0]) + ',' + (y + v[1]) + ',' + (z + v[2]);
+    const gravar = async (lista) => {
+      for (const [a, b2, c, q] of lista) {
+        const kk = a + ',' + b2 + ',' + c;
+        ed.set(kk, q); await this.ctx.storage.put('b:' + kk, q);
+        if (this.metas.has(kk)) { this.metas.delete(kk); await this.ctx.storage.delete('d:' + kk); }
+        if (this.fogoBom) this.fogoBom.delete(kk);
+      }
+      this.enviarTodos({ t: 'blocos', l: lista, pist: eu.id });
+    };
+    if (m.e !== 1) { // recolher: a cabeça some (não puxa nada)
+      if (ed.get(kf) === CABECA) await gravar([[x + v[0], y + v[1], z + v[2], 0]]);
+      return;
+    }
+    if (ed.get(kf) === CABECA) return; // já está estendido
+    const l = Array.isArray(m.l) ? m.l : [];
+    const get = (a, b2, c) => {
+      const kk = a + ',' + b2 + ',' + c;
+      if (ed.has(kk)) return ed.get(kk) | 0;
+      const i = Math.abs(a - x) + Math.abs(b2 - y) + Math.abs(c - z) - 1, q = l[i];
+      return Number.isInteger(q) && q >= 0 && q <= 255 ? q : 70; // sem dizer o que é: trava
+    };
+    const plano = planejarEmpurrao(get, x, y, z, d);
+    if (!plano) return;
+    // blocos do mundo original que andam (o aparelho disse o que são)
+    const doMundo = plano.linha.slice(0, plano.n).filter(([a, b2, c, q]) => !ed.has(a + ',' + b2 + ',' + c) && classePistao(q) !== VAZIO_PISTAO);
+    if (doMundo.some(([a, b2, c, q]) => !this.podeSerDoMundo(a, b2, c, q))) return;
+    if (doMundo.length && econLigada(this.op())) {
+      const min = Math.floor(Date.now() / 60000), cnt = (this.coleta ??= new Map()).get(eu.uid) || { min, n: 0 };
+      if (cnt.min !== min) { cnt.min = min; cnt.n = 0; }
+      if (cnt.n + doMundo.length > PISTAO_MUNDO_MIN) return;
+      cnt.n += doMundo.length; this.coleta.set(eu.uid, cnt);
+    }
+    const novos = plano.mudancas.filter(([a, b2, c]) => !ed.has(a + ',' + b2 + ',' + c)).length;
+    if (novos && ed.size + novos > MAX_EDICOES) return;
+    // marcas de comprado: cada uma anda um bloco para a frente com o seu bloco
+    const chaves = plano.linha.map(([a, b2, c]) => 'c:' + a + ',' + b2 + ',' + c);
+    const marcas = await this.ctx.storage.get(chaves);
+    const temMarca = chaves.map((ck) => !!marcas.get(ck));
+    await gravar(plano.mudancas);
+    if (temMarca.some(Boolean)) {
+      await this.ctx.storage.delete(chaves);
+      const lote = {};
+      for (let i = 0; i < plano.n; i++) if (temMarca[i]) lote[chaves[i + 1]] = 1;
+      if (Object.keys(lote).length) await this.ctx.storage.put(lote);
+    }
   }
 
   // moedas, coleta e objetivos de cada jogador (por conta), guardados aqui na sala
