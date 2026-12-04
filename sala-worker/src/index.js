@@ -1063,7 +1063,7 @@ export class Sala extends DurableObject {
       const k = m.x + ',' + m.y + ',' + m.z, ed = await this.carregarEdicoes();
       const recusar = async (f) => { if (m.t !== 'pocao-ver') ws.send(JSON.stringify({ t: 'econ', s: await this.econDe(eu.uid) })); if (f !== undefined) ws.send(JSON.stringify({ t: 'pocao', x: m.x, y: m.y, z: m.z, f })); };
       if (ed.get(k) !== SUPORTE) { await recusar(null); return; }
-      if (!eu.p || Math.hypot(eu.p[0] - m.x - 0.5, eu.p[1] - m.y, eu.p[2] - m.z - 0.5) > 9 || !this.balde(ws, eu, 'po', 12, 1000)) {
+      if (longeDe(eu, m.x, m.y - 0.5, m.z, 9) || !this.balde(ws, eu, 'po', 12, 1000)) { // pela posição andada, como o baú
         const s0 = await this.suporteDe(k); avancarSuporte(s0, Date.now()); await recusar(suportePublico(s0)); return;
       }
       const s = await this.suporteDe(k), agora = Date.now();

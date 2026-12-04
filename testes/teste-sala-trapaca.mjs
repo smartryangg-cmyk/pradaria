@@ -113,6 +113,26 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FALHA') + ' ' + msg); if (!
   ok(((await s.econDe(3)).itens[69] | 0) === 2, 'baú: quem anda até lá tira normalmente');
 }
 
+// 2b) suporte de poções: tirar só de perto de onde a pessoa andou (igual ao baú)
+{
+  const { SUPORTE, P: POC } = await import('../public/js/pocoes-regras.js');
+  const s = await novaSala({ sobrevivencia: true, dificuldade: 'normal' });
+  const dono = await s.entrar(1, 'Dono'), chato = await s.entrar(2, 'Chato');
+  (await s.carregarEdicoes()).set('5,60,5', SUPORTE);
+  await dono.manda({ t: 'pos', p: [5.5, 61, 6.5], r: [0, 0] });
+  (await s.econDe(1)).itens[POC.CURA] = 1;
+  await dono.manda({ t: 'pocao-por', x: 5, y: 60, z: 5, k: 'f0', id: POC.CURA, n: 1 });
+  ok((await s.suporteDe('5,60,5')).f[0] === POC.CURA, 'suporte: o dono, do lado, põe a poção');
+  await chato.manda({ t: 'pos', p: [5000, 61, 5], r: [0, 0] });
+  andar(50);
+  await chato.manda({ t: 'pos', p: [5.5, 61, 4], r: [0, 0] });
+  await chato.manda({ t: 'pocao-tirar', x: 5, y: 60, z: 5, k: 'f0' });
+  ok(!((await s.econDe(2)).itens[POC.CURA] > 0), 'suporte: pulo de 5 mil blocos não tira a poção');
+  await andarAte(dono, [5.5, 61, 6.5], [5.5, 61, 4]);
+  await dono.manda({ t: 'pocao-tirar', x: 5, y: 60, z: 5, k: 'f0' });
+  ok(((await s.econDe(1)).itens[POC.CURA] | 0) === 1, 'suporte: quem está perto tira normalmente');
+}
+
 // 3) teleporte aceito: a posição vai junto (o baú do amigo fica perto na hora)
 {
   const s = await novaSala({ sobrevivencia: true, dificuldade: 'normal' });
