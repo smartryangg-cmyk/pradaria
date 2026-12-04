@@ -89,6 +89,8 @@ const terreno = (x, y, z) => C.blocoCeu(SEM, x, y, z);
   const sala = readFileSync(new URL('../sala-worker/src/index.js', import.meta.url), 'utf8');
   const lista = sala.match(/m\.t === 'ev' \|\| m\.t === 'vender'[^\n]*/)[0];
   ok(!lista.includes("'chefe'"), "o aparelho não consegue pedir a experiência do chefe ('chefe' só a sala manda)");
+  const nomes = sala.match(/import \{([^}]*)\} from '..\/..\/public\/js\/mariposa-regras.js'/)[1].split(',').map((n) => n.trim().split(' as ')[0]).filter(Boolean);
+  ok(nomes.length > 3 && nomes.every((n) => n in M), 'tudo que a sala importa de mariposa-regras.js existe (' + nomes.join(', ') + ')');
   ok(/'mariposa-golpe'/.test(sala) && /this\.balde\(ws, eu, 'mg', 3, 1000\)/.test(sala) && /golpeValido\(/.test(sala), 'a sala confere o golpe (ritmo e lugar)');
 }
 

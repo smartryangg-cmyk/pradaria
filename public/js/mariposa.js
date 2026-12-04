@@ -74,7 +74,7 @@ export function criarMariposa(j) {
     const g = new THREE.Group();
     const malha = (geo) => { const m = new THREE.Mesh(geo, matModelo); return contornar(m); };
     // corpo: tórax peludo, barriga listrada e cabeça (frente = +z)
-    const CORPO = 0x4b3a63, LISTRA = 0x8a6fae, PELO = 0xd9c9ef;
+    const CORPO = 0x6e5694, LISTRA = 0xa98bd0, PELO = 0xeee2ff;
     const corpo = malha(juntar([
       bola(0.95, CORPO, 0, 0, 0.4, 1, 0.95, 1.2),
       bola(0.8, PELO, 0, 0.15, 0.9, 1.05, 0.8, 0.7),
@@ -89,7 +89,7 @@ export function criarMariposa(j) {
     const matOlho = new THREE.MeshBasicMaterial({ color: 0xffd84a });
     for (const s of [1, -1]) { const o = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), matOlho); o.position.set(s * 0.42, 0.18, 2.1); g.add(o); }
     // asas: um pivô em cada lado do corpo, batendo (a de cima maior, a de baixo menor; manchas escuras e um "olho")
-    const ASA = 0xc9b6e6, BORDA = 0x6d558f, MANCHA = 0x3a2b4f, OLHO = 0xf0d070;
+    const ASA = 0xdccdf5, BORDA = 0x8a70b0, MANCHA = 0x4d3a68, OLHO = 0xf0d070;
     const asa = (s) => {
       const p = new THREE.Group();
       p.add(malha(juntar([
@@ -291,5 +291,5 @@ export function criarMariposa(j) {
   // para os testes e a tela: vida agora (null = sem chefe aqui)
   function vida() { return est.vencida ? 0 : vidaAgora(est, agoraMs(), vivos); }
 
-  return { quadro, atingir, bater, recebeu, vida, vencida: () => { carregar(); return est.vencida; }, get cristais() { return vivos; }, get estado() { return est; }, posicao: () => (desenho ? desenho.g.position.clone() : null) };
+  return { quadro, atingir, bater, recebeu, vida, vencida: () => { carregar(); return est.vencida; }, get cristais() { return vivos; }, get raioVisivel() { return !!(raio && raio.visible); }, get ovoVisivel() { return !!(ovo && ovo.visible); }, get visivel() { return !!(desenho && desenho.g.visible); }, get estado() { return est; }, posicao: () => (desenho ? desenho.g.position.clone() : null) };
 }

@@ -1,7 +1,7 @@
 // Jogo clássico: Céu Partido. Criar o olho-do-céu na bancada (livro de receitas), jogar o olho (aponta para o
 // santuário escondido), achar o santuário debaixo da terra, encaixar os olhos nas molduras (de verdade: olho na
 // mão, mira, usar), o portal acende, atravessar para a ilha do meio (céu roxo, pedra-clara, pilares com
-// cristal), voltar pelo portal do meio, ir de novo e cair no vazio (morre). Moldura não quebra.
+// cristal), vencer a Mariposa-Rainha de uma vez (a luta está em teste-mariposa.mjs) e voltar pelo portal do meio, ir de novo e cair no vazio (morre). Moldura não quebra.
 // Computador e celular/tablet sem internet; online (2 jogadores) a sala confere (molduras de verdade, olho na
 // mochila, viagem) e o amigo vê o portal aceso e atravessa também.
 // Uso: (cd public && python3 -m http.server 8773), a sala e o site locais (npm run dev:sala / npm run dev) e
@@ -172,6 +172,11 @@ async function sozinho(nome, ctx, toque, completo = true, faltam = 12) {
   await p.screenshot({ path: SAIDA + `/ceu-${nome}-ilha.png` });
   if (!completo && nome === 'tablet') return vazio(p, nome, S, toque);
   // ---------- voltar pelo portal do meio ----------
+  // o portal de volta só acende vencendo a Mariposa-Rainha (a luta de verdade está em teste-mariposa.mjs): aqui ela
+  // cai de uma vez e o mundo já conta como zerado (sem os créditos no meio do teste)
+  ok(await bloco(p, [0, S.topo, S.meio]) === 0, nome + ': antes de vencer a Mariposa-Rainha o portal de volta está apagado');
+  await J(p, () => { const g = window.__jogo; g.marcarZerado(); for (let i = 0; i < 100 && !g.mariposa.vencida(); i++) g.mariposa.bater(9); });
+  ok(await ate(p, (L) => L.every((q) => window.__jogo.mundo.bloco(...q) === 208), [[0, S.topo, S.meio], [1, S.topo, S.meio - 1]], 3000), nome + ': vencida, o portal de volta acendeu');
   await por(p, 0.5, S.topo + 2, S.meio + 0.5);
   ok(await ate(p, (Z) => window.__jogo.jog.pos.z >= Z, CEU_Z, 6000), nome + ': voltou pelo portal do meio da ilha');
   await esperar(p, 1500);
@@ -279,9 +284,7 @@ if (PARTES.includes('online')) {
   ok(await ate(bt, (Z) => window.__jogo.outrosLista.some((o) => o.grupo.position.z < Z), CEU_Z, 6000), 'online: o Beto vê a Ana no Céu');
   await J(bt, () => { window.__jogo.jog.pitch = 0.3; }); await esperar(bt, 1200);
   await bt.screenshot({ path: SAIDA + '/ceu-online-beto-ceu.png' });
-  // Ana volta pelo portal do meio
-  await por(a, 0.5, S.topo + 2, S.meio + 0.5);
-  ok(await ate(a, (Z) => window.__jogo.jog.pos.z >= Z, CEU_Z, 10000), 'online: Ana voltou pelo portal do meio');
+  // a volta pelo portal do meio (que só acende vencendo a Mariposa-Rainha) está em teste-mariposa.mjs
   await a.close(); await bt.close();
 }
 

@@ -16,10 +16,10 @@ import {
 } from '../../public/js/brasa-regras.js';
 import {
   naCeu, MOLDURA, MOLDURA_OLHO, PORTAL_CEU, PEDRA_CLARA, CRISTAL, ITEM_OLHO, blocoCeu, santuarioEm, molduras, vaoSantuario,
-  blocoSantuario, CHEGADA, PERTO_PORTAL,
+  blocoSantuario, CHEGADA, PERTO_PORTAL, cristais as cristaisDoCeu,
 } from '../../public/js/ceu-regras.js';
 import {
-  estadoNovo, normalizarEstado, vidaAgora, fixar, golpear, golpeValido, pertoDaLuta, cristaisVivos, portalDaVitoria, cristais as cristaisDoCeu,
+  normalizarEstado, vidaAgora, fixar, golpear, golpeValido, pertoDaLuta, cristaisVivos, portalDaVitoria,
 } from '../../public/js/mariposa-regras.js';
 const MESA_ENCANTAR = 194;
 const FORNALHA = 188;
