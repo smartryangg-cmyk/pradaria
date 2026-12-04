@@ -133,5 +133,15 @@ for (const sem of [12345, 7, 424242, 99]) {
   ok(dif.size > 10, `baús em lugares diferentes têm tesouros diferentes (${dif.size} de 20)`);
 }
 
+// ---------- mundo pequeno: sempre tem ruína dentro da ilha (borda de 128 blocos em volta do meio) ----------
+{
+  let ruins = 0;
+  for (let sem = 1; sem <= 300; sem++) {
+    const r = R.ruinaDoQuadrado(sem * 7919, 0, Math.floor(R.MEIO_BRASA / R.CEL_RUINA));
+    if (r && Math.abs(r.X) <= 128 - 14 && Math.abs(r.Z - R.MEIO_BRASA) <= 128 - 14) ruins++;
+  }
+  ok(ruins === 300, `toda semente tem a ruína do meio dentro do mundo pequeno (${ruins} de 300)`);
+}
+
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTUDO OK');
 process.exit(falhas ? 1 : 0);

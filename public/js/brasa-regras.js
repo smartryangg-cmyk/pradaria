@@ -213,10 +213,13 @@ export const ruinaEm = (semente, x, z) => ruinaDoQuadrado(semente, Math.floor(x 
 
 function montarRuina(semente, cx, cz) {
   const s = semente + S_RUINA;
-  if (hash3(cx, 0, cz, s) >= CHANCE_RUINA) return null;
+  // o quadrado do meio da Brasa sempre tem ruína, mais perto do meio: assim até o mundo pequeno (ilha de 256) tem uma
+  const garantida = cx === 0 && cz === Math.floor(MEIO_BRASA / CEL_RUINA);
+  if (!garantida && hash3(cx, 0, cz, s) >= CHANCE_RUINA) return null;
   // centro do salão: longe da borda do quadrado (o braço mais comprido vai até 38 do centro)
-  const X = cx * CEL_RUINA + 45 + Math.floor(hash3(cx, 1, cz, s) * 70);
-  const Z = cz * CEL_RUINA + 45 + Math.floor(hash3(cx, 2, cz, s) * 70);
+  const faixa = garantida ? 40 : 70;
+  const X = cx * CEL_RUINA + 45 + Math.floor(hash3(cx, 1, cz, s) * faixa);
+  const Z = cz * CEL_RUINA + 45 + Math.floor(hash3(cx, 2, cz, s) * faixa);
   const Y = NIVEL_LAVA_BRASA + 3 + Math.floor(hash3(cx, 3, cz, s) * 12); // o chão (acima do mar de lava)
   // partes: e = caixa de fora (parede, chão e teto), i = o vão de dentro (ar); jan = corredor com janelas
   const partes = [], especial = new Map(), pilares = [];
