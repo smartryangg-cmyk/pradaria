@@ -20,7 +20,7 @@ export const G = {
   LAVA: 215, // lava-regras.js: lagos de lava no fundo das cavernas
   BARRO: 145, // blocos-eras.js: no jogo clássico nasce em manchas no fundo raso da água (a argila)
 };
-const NIVEL_LAVA_CAVERNA = 7; // cavernas até esta altura ficam com lava no fundo (como no clássico)
+export const NIVEL_LAVA_CAVERNA = 7; // cavernas até esta altura ficam com lava no fundo (como no clássico)
 
 export const BIOMA = {
   OCEANO: 0, OCEANO_GELADO: 1, PRAIA: 2, RIO: 3, PLANICIE: 4, FLORESTA: 5, TAIGA: 6, NEVE: 7,

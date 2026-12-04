@@ -125,6 +125,8 @@ const MAX_ITEM = 9999, MAX_MOEDAS = 999999;
 // ---------- veículos (só valem com a opção Veículos ligada no mundo) ----------
 // tipos iguais aos de veiculos.js (ORDEM). Livres: já vêm com todo mundo.
 export const VEICULOS_LIVRES = ['bicicleta', 'skate'];
+// tabela por nome vindo do aparelho: só as chaves próprias ('toString', 'constructor'... deixavam as moedas NaN)
+export const ehVeiculo = (t) => typeof t === 'string' && Object.hasOwn(PRECO_VEICULO, t);
 export const PRECO_VEICULO = {
   carro: 40, jipe: 50, esportivo: 70, quadriciclo: 35, moto: 30, bicicleta: 0, skate: 0,
   trator: 45, caminhao: 70, onibus: 80, barco: 40, submarino: 90, aviao: 120, helicoptero: 110,
@@ -193,8 +195,8 @@ export function normalizar(e, op) {
   n.comprados = (e.comprados || []).filter((b) => PRECO_LOJA.has(b));
   for (const [k, v] of Object.entries(e.cont || {})) if (typeof v === 'number') n.cont[k] = v;
   n.feitos = (e.feitos || []).filter((id) => OBJETIVOS.some((o) => o.id === id));
-  n.veiculos = [...new Set((Array.isArray(e.veiculos) ? e.veiculos : []).filter((t) => t in PRECO_VEICULO))];
-  for (const [t, x] of Object.entries(e.garagem && typeof e.garagem === 'object' ? e.garagem : {})) { const q = estadoVeic(x); if (t in PRECO_VEICULO && q) n.garagem[t] = q; }
+  n.veiculos = [...new Set((Array.isArray(e.veiculos) ? e.veiculos : []).filter((t) => ehVeiculo(t)))];
+  for (const [t, x] of Object.entries(e.garagem && typeof e.garagem === 'object' ? e.garagem : {})) { const q = estadoVeic(x); if (ehVeiculo(t) && q) n.garagem[t] = q; }
   n.desg = e.desg; ajustarDesg(n); // desgaste das ferramentas (receitas.js)
   normalizarXp(n, e); // experiência (xp-regras.js)
   n.semEnc = (e.semEnc | 0) >>> 0; // sorteio da mesa de encantar (encantos-regras.js)
@@ -354,7 +356,7 @@ export function aplicar(e, op, a, ctx = {}) {
     // veículo novo: com moedas ou montado com o que se coletou
     if (!op.mercado) return falha('O mercado está desligado neste mundo.');
     const tipo = a.tipo;
-    if (!(tipo in PRECO_VEICULO)) return falha('?');
+    if (!ehVeiculo(tipo)) return falha('?');
     if (temVeiculo(e, tipo)) return falha('Esse veículo já é seu!');
     if (a.t === 'comprarV') {
       const preco = PRECO_VEICULO[tipo];
@@ -370,7 +372,7 @@ export function aplicar(e, op, a, ctx = {}) {
   } else if (a.t === 'chave') {
     // sem o mercado a chave sai de graça na garagem
     if (op.mercado) return falha('Compre ou monte este veículo na garagem.');
-    if (!(a.tipo in PRECO_VEICULO)) return falha('?');
+    if (!ehVeiculo(a.tipo)) return falha('?');
     if (!temVeiculo(e, a.tipo)) e.veiculos.push(a.tipo);
     r.mudou = true;
   } else if (a.t === 'servico') {
@@ -385,7 +387,7 @@ export function aplicar(e, op, a, ctx = {}) {
   } else if (a.t === 'garagem') {
     // guardou um veículo: lembra como ele estava (tanque e dano) para quando tirar de novo
     const q = estadoVeic(a.s);
-    if (!(a.tipo in PRECO_VEICULO) || !q) return falha('?');
+    if (!ehVeiculo(a.tipo) || !q) return falha('?');
     q[2] = Number.isFinite(a.agora) ? a.agora : Date.now();
     e.garagem[a.tipo] = q;
     r.mudou = true;
@@ -589,7 +591,7 @@ export function aplicar(e, op, a, ctx = {}) {
 export function dar(de, para, n) {
   n = n | 0;
   if (n < 1 || n > 1000) return 'Quantidade estranha.';
-  if (de.moedas < n) return 'Você não tem tantas moedas.';
+  if (!(Number.isFinite(de.moedas) && de.moedas >= n)) return 'Você não tem tantas moedas.';
   de.moedas -= n; para.moedas = Math.min(MAX_MOEDAS, para.moedas + n);
   return null;
 }
