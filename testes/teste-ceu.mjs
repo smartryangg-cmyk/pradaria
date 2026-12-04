@@ -5,12 +5,14 @@
 // Computador e celular/tablet sem internet; online (2 jogadores) a sala confere (molduras de verdade, olho na
 // mochila, viagem) e o amigo vê o portal aceso e atravessa também.
 // Uso: (cd public && python3 -m http.server 8773), a sala e o site locais (npm run dev:sala / npm run dev) e
-//   URL=http://localhost:8773 ONLINE=http://localhost:8788 node testes/teste-ceu.mjs   (PARTES=pc,toque,online)
+//   URL=http://localhost:8773 ONLINE=http://localhost:8788 node testes/teste-ceu.mjs   (PARTES=pc,tablet,celular,online)
+// Sozinho este arquivo roda só o computador; teste-ceu-tablet, teste-ceu-celular e teste-ceu-online rodam as outras
+// partes (cada arquivo cabe em menos de 3 minutos).
 import { createRequire } from 'module'; const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const URL = process.env.URL || 'http://localhost:8765', ONLINE = process.env.ONLINE || 'http://localhost:8788', SAIDA = process.env.SAIDA || '/tmp';
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 let falhas = 0; const erros = [];
-const PARTES = (process.env.PARTES || 'pc,toque,online').split(',');
+const PARTES = (process.env.PARTES || 'pc').split(',');
 const T0 = Date.now();
 const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALHA ') + m + ' [' + Math.round((Date.now() - T0) / 1000) + 's]'); if (!c) falhas++; };
 const esperar = (p, ms) => p.waitForTimeout(ms);
@@ -108,7 +110,8 @@ async function sozinho(nome, ctx, toque, completo = true, faltam = 12) {
   ok(await qtd(p, OLHO) === 1 && await qtd(p, PO) === 13 && await qtd(p, CRISTAL_BRASA) === 13, nome + ': criou 1 olho-do-céu (pó de luzita + cristal de brasa)');
   await J(p, () => window.__jogo.mercado.criar('olho-do-ceu', true, 13)); await esperar(p, 300);
   ok(await qtd(p, OLHO) === 14, nome + ': 14 olhos na mochila');
-  if (await p.isVisible('#inventario')) await p.keyboard.press('Escape');
+  if (await p.isVisible('#inventario')) await clicar(p, '#inventario [data-fechar]', toque);
+  ok(await ate(p, () => document.querySelector('#inventario').hidden && !window.__jogo.pausado, null, 5000), nome + ': fechou a bancada');
   await esperar(p, 300);
   // ---------- jogar o olho: aponta para o santuário ----------
   const S = await santuario(p, j0[0], j0[2]);
@@ -199,8 +202,9 @@ if (PARTES.includes('pc')) {
   await sozinho('pc', ctx, false);
   await ctx.close();
 }
-if (PARTES.includes('toque')) {
+{
   for (const [nome, d, faltam] of [['tablet', devices['Galaxy Tab S4'], 2], ['celular', { ...devices['Pixel 5'], viewport: { width: 851, height: 393 } }, 1]]) {
+    if (!PARTES.includes(nome) && !PARTES.includes('toque')) continue;
     const ctx = await b.newContext({ ...d });
     await sozinho(nome, ctx, true, false, faltam);
     await ctx.close();
