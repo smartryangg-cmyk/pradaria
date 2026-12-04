@@ -992,6 +992,11 @@ export class Sala extends DurableObject {
       if (Number.isInteger(m.xp)) econ.xp = m.xp;
       await this.ctx.storage.put('e:' + eu.uid, econ);
       ws.send(JSON.stringify({ t: 'econ', s: econ }));
+    } else if (m.t === 'teste-ir' && this.env.TESTE && posOk(m.p) && m.p.length === 3) {
+      // só no servidor de teste: leva a pessoa direto para um lugar (como se tivesse chegado pelo portal), para o
+      // teste não precisar andar até lá. No site de verdade isto não existe.
+      eu.p = eu.pv = m.p.map((v) => Math.round(v * 100) / 100); eu.pvEm = Date.now();
+      ws.serializeAttachment(eu);
     } else if (m.t === 'portal-acender' || m.t === 'portal-ir' || m.t === 'portal-criar') {
       await this.portal(ws, eu, m);
     } else if (m.t === 'encantar') {
