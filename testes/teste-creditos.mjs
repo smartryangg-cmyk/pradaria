@@ -1,10 +1,10 @@
 // Créditos do jogo clássico (tela de "zerar"): abre pelo botão Créditos da pausa, o texto sobe sozinho,
 // segurar (dedo, mouse ou tecla) acelera, Pular termina e chama o aoFim; marcarZerado/zerou por mundo.
 // PC (mouse e teclado), tablet em pé e deitado e celular deitado (toque), e Modo TV (controle remoto: setas e OK).
-// Uso: (cd public && python3 -m http.server 8774) e
+// Uso: (cd public && python3 -m http.server 8765) e
 //   node testes/teste-creditos.mjs
 import { createRequire } from 'module'; const { chromium, devices } = createRequire(import.meta.url)('playwright');
-const URL = process.env.URL || 'http://localhost:8774', SAIDA = process.env.SAIDA || '/tmp';
+const URL = process.env.URL || 'http://localhost:8765', SAIDA = process.env.SAIDA || '/tmp';
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 let falhas = 0; const erros = [];
 const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALHA ') + m); if (!c) falhas++; };

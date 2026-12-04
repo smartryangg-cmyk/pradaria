@@ -2,10 +2,10 @@
 // do salão (tocando nele), pegar o tesouro (o mesmo que a regra diz), abrir de novo e ver que não volta, quebrar um
 // tijolo com a picareta e pegar. Computador, tablet e celular sem internet; online (2 jogadores) os dois veem o
 // mesmo baú e o que um tira some para o outro; a sala não dá tijolo nem baú que o terreno não pôs.
-// Uso: (cd public && python3 -m http.server 8772), a sala e o site locais (npm run dev:sala / npm run dev), e
-//   URL=http://localhost:8772 ONLINE=http://localhost:8788 node testes/teste-ruinas.mjs   (PARTES=pc,toque,online)
+// Uso: (cd public && python3 -m http.server 8765), a sala e o site locais (npm run dev:sala / npm run dev), e
+//   URL=http://localhost:8765 ONLINE=http://localhost:8788 node testes/teste-ruinas.mjs   (PARTES=pc,toque,online)
 import { createRequire } from 'module'; const { chromium, devices } = createRequire(import.meta.url)('playwright');
-const URL = process.env.URL || 'http://localhost:8772', ONLINE = process.env.ONLINE || 'http://localhost:8788', SAIDA = process.env.SAIDA || '/tmp';
+const URL = process.env.URL || 'http://localhost:8765', ONLINE = process.env.ONLINE || 'http://localhost:8788', SAIDA = process.env.SAIDA || '/tmp';
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 let falhas = 0; const erros = [];
 const PARTES = (process.env.PARTES || 'pc,toque,online').split(',');
