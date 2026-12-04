@@ -12,7 +12,7 @@ import { MINERIOS, minerioPossivel, NIVEL_MAR, NIVEL_LAVA_CAVERNA, G as BLOCOS_G
 import { contarEstantes } from '../../public/js/encantos-regras.js';
 import {
   PORTAL, PEDRA_BRASA, LUZITA, MINERIO_BRASA, AREIA_CINZA, acharVao, molduraNova, paraBrasa, paraCima, naBrasa, minerioBrasaPossivel,
-  RAIO_BUSCA_BRASA, RAIO_BUSCA_CIMA, NIVEL_LAVA_BRASA,
+  RAIO_BUSCA_BRASA, RAIO_BUSCA_CIMA, NIVEL_LAVA_BRASA, paredeBrasa,
 } from '../../public/js/brasa-regras.js';
 const MESA_ENCANTAR = 194;
 const FORNALHA = 188;
@@ -1269,6 +1269,11 @@ export class Sala extends DurableObject {
       // o vão: ar (do mundo ou de alguém), fogo; a moldura: obsidiana que alguém pôs
       const v = acharVao(pega, x, y, z, (b) => b === -1 || b === 0 || b === FOGO);
       if (!v) return;
+      // a sala não conhece o mundo gerado (o vão "do mundo" é o que o aparelho diz), mas sabe onde está a rocha-mãe:
+      // o chão do mundo, o fundo e o teto da Brasa e a parede que fecha a faixa. Um portal "aceso" por cima dela abria
+      // buraco na rocha-mãe (até 21x21) quando a moldura quebrasse.
+      const rochaMae = (cx, cy, cz) => cy <= 0 || (naBrasa(cz) && (cy <= 1 || cy >= ALTURA_MAX - 2 || paredeBrasa(cx, cz)));
+      if (v.celulas.some(([cx, cy, cz]) => !ed.has(cx + ',' + cy + ',' + cz) && rochaMae(cx, cy, cz))) return;
       // vão de até 21x21 (brasa-regras.js): grava em lotes e manda para todos de uma vez
       const l = [];
       let lote = {}, n = 0;

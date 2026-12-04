@@ -166,5 +166,29 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FALHA') + ' ' + msg); if (!
   ok((await s.econDe(2)).moedas < 1000, 'não dá para dar moedas que não tem');
 }
 
+// 6) portal da Brasa: a sala não deixa "acender" por cima da rocha-mãe (abriria buraco na parede da Brasa)
+{
+  const { BRASA_Z } = await import('../public/js/brasa-regras.js');
+  const s = await novaSala({ gerador: 'classico', tipo: 'normal' });
+  const c = await s.entrar(1, 'Ana');
+  const ed = await s.carregarEdicoes();
+  const moldura = (x0, y0, z) => {
+    for (let x = x0 - 1; x <= x0 + 2; x++) { ed.set(`${x},${y0 - 1},${z}`, 220); ed.set(`${x},${y0 + 3},${z}`, 220); }
+    for (let y = y0; y <= y0 + 2; y++) { ed.set(`${x0 - 1},${y},${z}`, 220); ed.set(`${x0 + 2},${y},${z}`, 220); }
+  };
+  const zParede = BRASA_Z + 5, zLivre = BRASA_Z + 6000;
+  moldura(0, 40, zParede);
+  await c.manda({ t: 'pos', p: [0.5, 40, zParede + 2.5], r: [0, 0] });
+  andar(1100);
+  await c.manda({ t: 'portal-acender', x: 0, y: 40, z: zParede });
+  ok(!ed.has(`0,40,${zParede}`), 'portal na parede de rocha-mãe da Brasa não acende');
+  moldura(0, 40, zLivre);
+  const d = await s.entrar(2, 'Beto'); // outra pessoa, já lá (andar 6 mil blocos levaria minutos)
+  await d.manda({ t: 'pos', p: [0.5, 40, zLivre + 2.5], r: [0, 0] });
+  andar(1100);
+  await d.manda({ t: 'portal-acender', x: 0, y: 40, z: zLivre });
+  ok(ed.get(`0,40,${zLivre}`) === 195, 'portal no meio da Brasa acende');
+}
+
 if (falhas) { console.log(falhas + ' falha(s)'); process.exit(1); }
 console.log('tudo certo');
