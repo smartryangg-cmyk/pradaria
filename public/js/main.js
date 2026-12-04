@@ -141,6 +141,9 @@ function palpiteGrafico() {
   // aparelho com pouca memória ou poucos núcleos não passa de certo nível
   if (mem <= 2 || nucleos <= 2) n = 'baixa';
   else if (ehToque && (mem <= 3 || nucleos <= 4) && n !== 'baixa') n = 'media';
+  // dentro do app (tablet fraco é o caso comum): pouca memória ou até 4 núcleos já começa no Leve.
+  // Só vale no Automático; a calibração ainda pode subir um nível se sobrar fôlego.
+  if (window.pradariaApp && (mem <= 2 || nucleos <= 4)) n = 'baixa';
   palpiteFeito = n;
   return n;
 }
@@ -1485,7 +1488,8 @@ const emTelaCheia = () => !!(document.fullscreenElement || document.webkitFullsc
 const appAndroid = (navigator.userAgent.match(/PradariaApp\/([\w.]{1,20})/) || [])[1] || null;
 // app Windows (Tauri/WebView2): abre o site com ?appw=1.0.N e se apresenta no user agent como PradariaWindows/1.0.N
 const appWindows = (navigator.userAgent.match(/PradariaWindows\/([\w.]{1,20})/) || [])[1] || (/^[\w.]{1,20}$/.test(new URLSearchParams(location.search).get('appw') || '') ? new URLSearchParams(location.search).get('appw') : null);
-const ehApp = !!appAndroid || !!appWindows || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone || new URLSearchParams(location.search).get('app') === 'android' || new URLSearchParams(location.search).has('appv');
+// window.pradariaApp vem de js/app.js (user agent PradariaApp/x, ?appv= ou já marcado nesta aba)
+const ehApp = !!appAndroid || !!appWindows || !!window.pradariaApp || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone || new URLSearchParams(location.search).get('app') === 'android' || new URLSearchParams(location.search).has('appv');
 function alternarTela() {
   som.iniciar();
   if (emTelaCheia()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
@@ -1561,9 +1565,11 @@ addEventListener('keydown', (e) => {
 });
 // mundo pequeno/médio: como acaba no mar, dá para enxergar mais longe sem pesar
 // Ultra enxerga longe (visao: distância mínima do preset)
-const distVisao = () => (tvLeve() && !ajustes.distManual ? Math.min(ajustes.dist, TV_LEVE.dist) : Math.max(ajustes.dist, opcoesGraficas().visao || 0));
+// tetoMemoria: o Android avisou pouca memória (pradariaPoucaMemoria): enxerga menos só nesta sessão, sem mexer nos Ajustes
+let tetoMemoria = 0;
+const distVisao = () => { const d = tvLeve() && !ajustes.distManual ? Math.min(ajustes.dist, TV_LEVE.dist) : Math.max(ajustes.dist, opcoesGraficas().visao || 0); return tetoMemoria ? Math.min(d, tetoMemoria) : d; };
 const raioVisao = () => Math.min(9, distVisao() + raioExtraMundo());
-$('#aj-dist').addEventListener('input', (e) => { ajustes.dist = +e.target.value; ajustes.distManual = true; if (mundo) mundo.raio = raioVisao(); salvarAjustes(); ajustarNevoa(); });
+$('#aj-dist').addEventListener('input', (e) => { ajustes.dist = +e.target.value; ajustes.distManual = true; tetoMemoria = 0; if (mundo) mundo.raio = raioVisao(); salvarAjustes(); ajustarNevoa(); });
 $('#aj-graf').addEventListener('change', (e) => {
   ajustes.graf = e.target.value;
   ajustes.grafManual = ajustes.graf !== 'auto';
@@ -3194,6 +3200,40 @@ window.pradariaVoltar = () => {
 };
 // avisos que vêm do app (arquivo do mundo guardado etc.)
 window.pradariaAviso = (t) => aviso(String(t).slice(0, 120), 3000);
+// o app Android avisa pouca memória (onTrimMemory/onLowMemory) com o nível TRIM_MEMORY do Android:
+// 5/10/15 = rodando com pouca/média/crítica · 20 = interface escondida · 40/60/80 = em segundo plano (80 também no onLowMemory).
+// Resposta: enxergar um degrau mais perto (só nesta sessão, os Ajustes do jogador não mudam), largar os pedaços
+// longe e as malhas que sobraram, e com o app escondido parar o som e guardar o mundo. As edições do mundo
+// ficam à parte (mundo.edicoes), então largar pedaços não perde nada; online nada muda na sala.
+let memAvisou = false, memUltimaQueda = 0, memSomParado = false;
+window.pradariaPoucaMemoria = (nivel) => {
+  nivel = +nivel || 0;
+  try {
+    const escondido = nivel >= 20;
+    const apertar = nivel === 10 || nivel === 15 || nivel >= 60;
+    if (escondido) {
+      if (!document.hidden && !memSomParado) { som.pausarTudo(true); memSomParado = true; }
+      salvarLocal();
+    }
+    if (apertar && mundo && jog && performance.now() - memUltimaQueda > 5000) {
+      const atual = distVisao();
+      if (atual > 2) {
+        memUltimaQueda = performance.now();
+        tetoMemoria = atual - 1;
+        mundo.raio = raioVisao();
+        ajustarNevoa();
+        if (!memAvisou && !escondido) { memAvisou = true; aviso('Pouca memória: diminuí a distância de visão', 3000, 'brilho'); }
+      }
+    }
+    if (nivel >= 10 && mundo && jog) mundo.aliviarMemoria(jog.pos.x, jog.pos.z);
+    if (nivel >= 10) { renderer.renderLists.dispose(); THREE.Cache.clear(); }
+  } catch (err) { console.warn('pouca memória:', err); }
+};
+// o som parado pelo aviso volta quando o app aparecer de novo (nem todo app dispara visibilitychange)
+const memVoltarSom = () => { if (memSomParado && !document.hidden) { memSomParado = false; som.pausarTudo(false); } };
+addEventListener('focus', memVoltarSom);
+addEventListener('pointerdown', memVoltarSom, { capture: true });
+document.addEventListener('visibilitychange', memVoltarSom);
 requestAnimationFrame(laco);
 addEventListener('beforeunload', () => salvarLocal());
 document.addEventListener('visibilitychange', () => { som.pausarTudo(document.hidden); if (document.hidden) { salvarLocal(); if (jogando) enviarBarra(); } });

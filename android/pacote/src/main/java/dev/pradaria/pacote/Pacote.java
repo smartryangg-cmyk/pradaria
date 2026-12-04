@@ -3,6 +3,8 @@ package dev.pradaria.pacote;
 import android.content.Context;
 import android.content.res.AssetManager;
 import android.net.Uri;
+import android.os.Process;
+import android.os.SystemClock;
 import android.util.Log;
 import android.webkit.WebResourceResponse;
 
@@ -21,8 +23,10 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * O jogo guardado dentro do app.
@@ -48,8 +52,19 @@ public class Pacote {
     private final File pasta;
     private final JSONObject lista;
     private volatile boolean conferindo = false;
-    /** os mesmos cabeçalhos de segurança que o Cloudflare põe no site (public/_headers, bloco /*) */
+    /** quando conferiu a atualização pela última vez (relógio desde que o aparelho ligou); vale para o processo todo */
+    private static volatile long ultimaConferida = -1;
+    /** não confere de novo a cada volta ao app (onResume): no máximo uma vez a cada 10 minutos */
+    private static final long INTERVALO_CONFERIR_MS = 10 * 60 * 1000L;
+    /** espera o jogo abrir antes de usar a rede/CPU com a atualização (tablet fraco) */
+    private static final long ESPERA_ANTES_DE_CONFERIR_MS = 8000L;
+    /**
+     * os mesmos cabeçalhos de segurança que o Cloudflare põe no site (public/_headers, bloco /*), mais os do app.
+     * Montados uma vez só; nunca são mudados depois, então todas as respostas usam o mesmo mapa.
+     */
     private final Map<String, String> cabecalhos;
+    /** os arquivos do jogo (da lista app-pacote.json): saber se um arquivo existe sem abrir o asset */
+    private final Set<String> nomes;
 
     public Pacote(Context c, int versaoApp) {
         ctx = c.getApplicationContext();
@@ -72,7 +87,15 @@ public class Pacote {
         }
         pasta = escolhida;
         lista = listaEscolhida;
-        cabecalhos = lerCabecalhos(assets);
+        Map<String, String> cab = lerCabecalhos(assets);
+        // sem isto o jogo no app ficaria sem a Content-Security-Policy do site (script de fora, eval...)
+        cab.put("Cache-Control", "no-cache");
+        cab.put("Access-Control-Allow-Origin", "https://" + SITE);
+        cabecalhos = cab;
+        Set<String> ns = new HashSet<>();
+        JSONObject arqs = lista != null ? lista.optJSONObject("arquivos") : null;
+        if (arqs != null) for (Iterator<String> it = arqs.keys(); it.hasNext(); ) ns.add(it.next());
+        nomes = ns;
         Log.i(TAG, "jogo: versão " + numero(lista) + (pasta != null ? " (baixada)" : " (do app)"));
     }
 
@@ -94,12 +117,9 @@ public class Pacote {
         if (arq == null) return naoAchou();
         InputStream in = abrir(arq);
         if (in == null) return naoAchou();
-        // sem isto o jogo no app ficaria sem a Content-Security-Policy do site (script de fora, eval...)
-        Map<String, String> cab = new HashMap<>(cabecalhos);
-        cab.put("Cache-Control", "no-cache");
-        cab.put("Access-Control-Allow-Origin", "https://" + SITE);
-        return new WebResourceResponse(tipo(arq), tipo(arq).startsWith("text/") || tipo(arq).endsWith("json") || tipo(arq).endsWith("javascript") ? "utf-8" : null,
-                200, "OK", cab, in);
+        String t = tipo(arq);
+        boolean texto = t.startsWith("text/") || t.endsWith("json") || t.endsWith("+xml");
+        return new WebResourceResponse(t, texto ? "utf-8" : null, 200, "OK", cabecalhos, in);
     }
 
     /** o mesmo caminho que o Cloudflare Pages entende: / → index.html, /xadrez → xadrez.html, /tv → index.html */
@@ -116,7 +136,10 @@ public class Pacote {
     }
 
     private boolean existe(String arq) {
+        // a lista diz na hora; abrir o asset para ver se existe custa (no APK comprimido, começa a descomprimir)
+        if (nomes.contains(arq)) return true;
         if (pasta != null) return new File(pasta, arq).isFile();
+        // fora da lista (APK de teste, arquivo novo...): confere do jeito antigo
         try (InputStream in = assets.open("jogo/" + arq)) {
             return true;
         } catch (IOException e) {
@@ -167,29 +190,45 @@ public class Pacote {
         if (a.endsWith(".html")) return "text/html";
         if (a.endsWith(".js") || a.endsWith(".mjs")) return "text/javascript";
         if (a.endsWith(".css")) return "text/css";
-        if (a.endsWith(".json")) return "application/json";
+        if (a.endsWith(".json") || a.endsWith(".map")) return "application/json";
         if (a.endsWith(".webmanifest")) return "application/manifest+json";
         if (a.endsWith(".svg")) return "image/svg+xml";
         if (a.endsWith(".png")) return "image/png";
         if (a.endsWith(".jpg") || a.endsWith(".jpeg")) return "image/jpeg";
         if (a.endsWith(".webp")) return "image/webp";
+        if (a.endsWith(".gif")) return "image/gif";
         if (a.endsWith(".ico")) return "image/x-icon";
         if (a.endsWith(".wasm")) return "application/wasm";
         if (a.endsWith(".woff2")) return "font/woff2";
+        if (a.endsWith(".woff")) return "font/woff";
+        if (a.endsWith(".ttf")) return "font/ttf";
         if (a.endsWith(".mp3")) return "audio/mpeg";
-        if (a.endsWith(".ogg")) return "audio/ogg";
+        if (a.endsWith(".ogg") || a.endsWith(".oga")) return "audio/ogg";
+        if (a.endsWith(".wav")) return "audio/wav";
+        if (a.endsWith(".m4a")) return "audio/mp4";
+        if (a.endsWith(".mp4")) return "video/mp4";
+        if (a.endsWith(".webm")) return "video/webm";
         if (a.endsWith(".txt")) return "text/plain";
         return "application/octet-stream";
     }
 
     // ---------- atualizar pela internet ----------
 
-    /** confere em segundo plano se o jogo no ar é mais novo e baixa (vale na próxima vez que o app abrir) */
+    /**
+     * confere em segundo plano se o jogo no ar é mais novo e baixa (vale na próxima vez que o app abrir).
+     * Roda numa linha de prioridade baixa, espera o jogo abrir primeiro e não repete antes de 10 minutos
+     * (o app chama isto em todo onResume).
+     */
     public void conferirAtualizacao() {
         if (conferindo) return;
+        long agora = SystemClock.elapsedRealtime();
+        if (ultimaConferida >= 0 && agora - ultimaConferida < INTERVALO_CONFERIR_MS) return;
+        ultimaConferida = agora;
         conferindo = true;
         new Thread(() -> {
             try {
+                Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
+                Thread.sleep(ESPERA_ANTES_DE_CONFERIR_MS);
                 atualizar();
             } catch (Exception e) {
                 Log.i(TAG, "não atualizou agora: " + e);
