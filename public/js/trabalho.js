@@ -18,6 +18,8 @@ import { DURACAO_DIA } from './dormir-regras.js';
 
 export const TRIGO = 32, FARINHA = 57, PAO = 58;
 
+// nome vindo do aparelho: só as chaves próprias da tabela ('constructor', 'toString'... não)
+export const temChave = (t, k) => typeof k === 'string' && Object.hasOwn(t, k);
 export const OFICIOS = {
   pedreiro: { nome: 'Pedreiro', ic: 'martelo', salario: 12, max: 3, desc: 'Constrói casas, padaria e loja a partir de uma planta' },
   padeiro: { nome: 'Padeiro', ic: 'pao', salario: 8, max: 2, desc: 'Faz pão com o trigo que você deixa na padaria', precisa: 'padaria' },
@@ -56,7 +58,7 @@ const posOk = (p) => p && intOk(p.x, -1e5, 1e5) && intOk(p.y, 1, 95) && intOk(p.
 export function normalizarTrabalho(e, s) {
   e.equipe = [];
   for (const t of Array.isArray(s.equipe) ? s.equipe.slice(0, MAX_EQUIPE) : []) {
-    if (!t || !OFICIOS[t.of]) continue;
+    if (!t || typeof t.of !== 'string' || !Object.hasOwn(OFICIOS, t.of)) continue;
     e.equipe.push({
       id: String(t.id || '').slice(0, 12) || 't' + e.equipe.length, of: t.of, nome: String(t.nome || OFICIOS[t.of].nome).slice(0, 24),
       sal: OFICIOS[t.of].salario, deve: Number.isFinite(t.deve) ? Math.max(-OFICIOS[t.of].salario, Math.min(99, t.deve)) : 0,
@@ -72,7 +74,7 @@ export function normalizarTrabalho(e, s) {
   e.neg = n;
   e.obras = [];
   for (const o of Array.isArray(s.obras) ? s.obras.slice(0, MAX_OBRAS) : []) {
-    if (!o || !PLANTAS[o.p] || !ESTILOS_OBRA[o.e] || !posOk(o)) continue;
+    if (!o || !temChave(PLANTAS, o.p) || !temChave(ESTILOS_OBRA, o.e) || !posOk(o)) continue;
     const q = { id: String(o.id || '').slice(0, 12), p: o.p, e: o.e, v: o.v ? 1 : 0, x: o.x, y: o.y, z: o.z, r: o.r, i: Math.max(0, o.i | 0) };
     if (o.pago > 0) q.pago = o.pago | 0;
     if (o.cmp && typeof o.cmp === 'object') {
@@ -147,7 +149,7 @@ export function aplicarTrabalho(e, op, a, ctx) {
   const so = op.sobrevivencia;
 
   if (t === 'contratar') {
-    const of = OFICIOS[a.of];
+    const of = typeof a.of === 'string' && Object.hasOwn(OFICIOS, a.of) ? OFICIOS[a.of] : null;
     if (!of) return { erro: '?' };
     if (e.equipe.length >= MAX_EQUIPE) return { erro: `Sua equipe já tem ${MAX_EQUIPE} pessoas.` };
     if (e.equipe.filter((x) => x.of === a.of).length >= of.max) return { erro: `Você já tem ${of.max} ${of.nome.toLowerCase()}s.` };
@@ -170,7 +172,7 @@ export function aplicarTrabalho(e, op, a, ctx) {
   }
 
   if (t === 'obra') {
-    if (!PLANTAS[a.p] || !ESTILOS_OBRA[a.e] || !posOk(a)) return { erro: '?' };
+    if (!temChave(PLANTAS, a.p) || !temChave(ESTILOS_OBRA, a.e) || !posOk(a)) return { erro: '?' };
     if (!pertoDe(ctx.pos, a)) return { erro: 'Chegue mais perto do lugar da obra.' };
     if (e.obras.length >= MAX_OBRAS) return { erro: `Já tem ${MAX_OBRAS} obras esperando.` };
     const agora = Number(ctx.agora) || 0;

@@ -1669,7 +1669,7 @@ $('#bt-tela2').addEventListener('click', alternarTela);
 document.addEventListener('fullscreenchange', atualizarBotaoTela);
 document.addEventListener('webkitfullscreenchange', atualizarBotaoTela);
 // atalhos do navegador (Ctrl+D favorito, Ctrl+S salvar, Tab, Alt...) não roubam o jogo
-protegerAtalhos(() => jogando);
+const atalhosMudou = protegerAtalhos(() => jogando);
 
 // ---------- instalar o app ----------
 if (!appAndroid && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -2764,7 +2764,7 @@ function iniciarMundo({ semente, edicoes = [], pos = null, yaw = 0, opcoes = nul
   $('#menu').hidden = true;
   $('#hud').hidden = false;
   $('#fps').hidden = !ajustes.fps;
-  jogando = true; pausado = false;
+  jogando = true; pausado = false; atalhosMudou();
   setTimeout(() => { $('#dica-toque').style.opacity = 0; }, 9000);
   const vazia = () => !Object.keys(mercado.e.itens).length;
   if (sobrev()) setTimeout(() => {
@@ -2917,7 +2917,7 @@ function recarregarOnline(m) {
   if (sala) sala.enviar({ t: 'pos', p: volta.pos, r: [jog.yaw, jog.pitch] });
   cmd.saiu();
   limparMundo();
-  jogando = false; pausado = false; som.silenciarJogo();
+  jogando = false; pausado = false; som.silenciarJogo(); atalhosMudou();
   fecharJanelas();
   $('#hud').hidden = true;
   jogarOnline(m, volta);
@@ -2931,7 +2931,7 @@ function sairDoMundo(op = {}) {
   cmd.saiu(); cama.sair();
   if (sala && jog) sala.enviar({ t: 'pos', p: [jog.pos.x, jog.pos.y, jog.pos.z], r: [jog.yaw, jog.pitch] });
   limparMundo();
-  jogando = false; pausado = false; som.silenciarJogo();
+  jogando = false; pausado = false; som.silenciarJogo(); atalhosMudou();
   fecharJanelas();
   $('#hud').hidden = true;
   if (op.semMenu) return;

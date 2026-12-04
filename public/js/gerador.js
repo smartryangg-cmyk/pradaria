@@ -20,7 +20,7 @@ export const G = {
   TRONCO_R: 80, TRONCO_R_PINHEIRO: 81, TRONCO_R_BETULA: 82,
   LAVA: 215, // lava-regras.js: lagos de lava no fundo das cavernas
 };
-const NIVEL_LAVA_CAVERNA = 7; // cavernas até esta altura ficam com lava no fundo (como no clássico)
+export const NIVEL_LAVA_CAVERNA = 7; // cavernas até esta altura ficam com lava no fundo (como no clássico)
 
 export const BIOMA = {
   OCEANO: 0, OCEANO_GELADO: 1, PRAIA: 2, RIO: 3, PLANICIE: 4, FLORESTA: 5, TAIGA: 6, NEVE: 7,
