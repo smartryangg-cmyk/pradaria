@@ -256,7 +256,13 @@ if (PARTES.includes('online')) {
   await por(bt, S.s.x - 0.5, S.s.y + 1, S.s.z + 0.5);
   ok(await ate(bt, (Z) => window.__jogo.jog.pos.z < Z, CEU_Z, 10000), 'online: o Beto (tablet) também');
   ok(await ate(a, () => window.__jogo.mariposa.visivel, null, 8000) && await ate(bt, () => window.__jogo.mariposa.visivel, null, 8000), 'online: os dois veem a Mariposa-Rainha');
-  const [qa, qb] = await Promise.all([a, bt].map((p) => J(p, () => { const v = window.__jogo.mariposa.posicao(); return [v.x, v.y, v.z]; })));
+  // (o desenho anda a cada quadro e ela voa rápido: aparelho ocupado lê um quadro atrasado; olha até 5 vezes)
+  let qa, qb;
+  for (let t = 0; t < 5; t++) {
+    [qa, qb] = await Promise.all([a, bt].map((p) => J(p, () => { const v = window.__jogo.mariposa.posicao(); return [v.x, v.y, v.z]; })));
+    if (Math.hypot(qa[0] - qb[0], qa[1] - qb[1], qa[2] - qb[2]) < 4) break;
+    await esperar(a, 500);
+  }
   ok(Math.hypot(qa[0] - qb[0], qa[1] - qb[1], qa[2] - qb[2]) < 4, `online: no mesmo lugar para os dois (${qa.map(Math.round)} e ${qb.map(Math.round)})`);
   // os cristais: Ana quebra um de verdade em cima do pilar, o resto de uma vez; o Beto vê
   const [px, pz, , pt] = S.pilares[2];
