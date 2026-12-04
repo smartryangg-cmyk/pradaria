@@ -39,6 +39,9 @@ const acharRuina = (p) => J(p, async () => {
   for (let d = 0; d < 8; d++) for (let cx = -d; cx <= d; cx++) for (let cz = cz0 - d; cz <= cz0 + d; cz++) {
     if (Math.max(Math.abs(cx), Math.abs(cz - cz0)) !== d) continue;
     const r = R.ruinaDoQuadrado(s, cx, cz);
+    // mundo pequeno/médio (tablet e celular escolhem sozinhos): a borda da ilha também vale na Brasa; só serve ruína do lado de dentro
+    const L = window.__jogo.mundo.limite;
+    if (r && L && (Math.abs(r.X) > L - 14 || Math.abs(r.Z - R.MEIO_BRASA) > L - 14)) continue;
     if (r) return { X: r.X, Y: r.Y, Z: r.Z, tesouro: R.tesouroBau(s, r.X, r.Y + 1, r.Z).map((t) => (t ? [t[0], t[1]] : null)) };
   }
   return null;
