@@ -37,6 +37,8 @@ export const IDS = {
   GRAMA_NEVE: 137, GELO: 138, BLOCO_NEVE: 140, ARENITO: 146, ARENITO_ENTALHADO: 147, BOLA_NEVE: 1014, TESOURA: 1015,
   // argila do clássico: o Barro (blocos-eras.js) nasce no fundo raso da água e dá bolas de argila
   BARRO: 145, BOLA_ARGILA: 1024,
+  // maçã: cai das folhas de árvore no jogo clássico (comida: fome-regras.js)
+  MACA: 1017,
   // armadura (armadura-regras.js): capacete, peitoral, calça e botas de couro, ferro e diamante
   CAPACETE_COURO: 1117, PEITORAL_COURO: 1118, CALCA_COURO: 1119, BOTAS_COURO: 1120,
   CAPACETE_FERRO: 1121, PEITORAL_FERRO: 1122, CALCA_FERRO: 1123, BOTAS_FERRO: 1124,
@@ -125,6 +127,12 @@ const sementesDe = (b, x, y, z) => {
 };
 const misturar = (x, y, z) => (Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(z | 0, 83492791)) >>> 0;
 const sorteio = (x, y, z) => misturar(x, y, z) % 100;
+// jogo clássico: como no clássico, as folhas dão graveto 2%, muda 5% e as folhas de árvore comum maçã 0,5%.
+// Aqui a chance é em milésimos (0,5% = 5). Folhas da selva: não temos muda da selva, então dão a muda de árvore.
+const EXTRA_CLASSICO = {
+  [I.FOLHAS]: [[20, I.GRAVETO], [50, 78], [5, I.MACA]], [72]: [[20, I.GRAVETO], [50, 79]], [74]: [[20, I.GRAVETO], [50, 78]],
+};
+const sorteioMil = (x, y, z) => misturar(x, y, z) % 1000;
 
 // natural = bloco do mundo original (o extra só vale nele; senão era só pôr e tirar folha no lugar da sorte); mao = ferramenta
 export function oQueCai(b, x = 0, y = 0, z = 0, natural = true, mao = 0, classico = false) {
@@ -170,7 +178,8 @@ export function oQueCai(b, x = 0, y = 0, z = 0, natural = true, mao = 0, classic
   // o extra só vem de bloco do mundo (colocar e quebrar não multiplica nada), menos o trigo maduro e as folhas:
   // eles também nascem crescendo (trigo plantado, muda que virou árvore; a sala confere), e render é o motivo de plantar
   const cresce = b === I.TRIGO || b === I.FOLHAS || b === 72 || b === 74;
-  if (natural || cresce) (EXTRA[b] || []).forEach(([chance, item], i) => { if (sorteio(x + i * 31, y, z - i * 17) < chance) r.push([item, 1]); });
+  if (classico && EXTRA_CLASSICO[b]) EXTRA_CLASSICO[b].forEach(([mil, item], i) => { if (sorteioMil(x + i * 31, y, z - i * 17) < mil) r.push([item, 1]); });
+  else if (natural || cresce) (EXTRA[b] || []).forEach(([chance, item], i) => { if (sorteio(x + i * 31, y, z - i * 17) < chance) r.push([item, 1]); });
   if (classico && folha) r.shift(); // clássico: sem tesoura a folha não vem, só o graveto ou a muda de vez em quando
   return r;
 }

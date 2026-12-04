@@ -9,6 +9,7 @@ export { M };
 import { DEFS_FORMAS, INVENTARIO_FORMAS } from './formas-defs.js';
 import { ESCADA_MAO, TOCHA } from './escada-mao.js';
 import { FOGO, ISQUEIRO } from './fogo-regras.js';
+import { desenharIcone } from './icones.js';
 import { LAVA, LAVA_CORRENTE, LAVA_CAINDO, OBSIDIANA } from './lava-regras.js';
 export { INVENTARIO_FORMAS };
 
@@ -164,6 +165,7 @@ export const ITEM = {
   SEMENTES: 1018, // jogo clássico: caem do capim e do trigo; plantadas na Terra de plantar viram trigo crescendo
   BOLA_ARGILA: 1024, // jogo clássico: cai do barro (argila do fundo da água); 4 bolas fazem o barro de volta
   PEDERNEIRA: 1016, // jogo clássico: o cascalho solta 1 vez em 10 (receitas.js); com a barra de ferro faz o isqueiro
+  MACA: 1017, // cai das folhas de árvore no jogo clássico (receitas.js); é comida (fome-regras.js)
   BALDE: 1009, // balde vazio: pega a água parada (fonte). Cheio, é a Água na mão; colocar a água devolve o balde
   // jogo clássico (receitas.js IDS): minérios, fornalha, ferramentas de ferro e diamante
   CARVAO: 1100, BARRA_FERRO: 1101, BARRA_OURO: 1102, DIAMANTE: 1103, CARNE_ASSADA: 1104,
@@ -206,6 +208,9 @@ export const ITENS = {
   [1024]: { nome: 'Bola de argila', tile: 84, material: 145, bola: { tile: 233, cor: '#b07850' } },
   // pederneira: no 3D (caída no chão) usa o tile do cascalho; na mochila tem desenho próprio (lasca escura), sem tile novo
   [1016]: { nome: 'Pederneira', tile: 30, desenho: desenharPederneira },
+  // maçã: o ícone da mochila é desenhado (icones.js 'maca'); o atlas não tem tile livre, então no chão ela
+  // aparece com o tile vermelho da fatia de melancia (232) até ganhar um tile próprio
+  [1017]: { nome: 'Maçã', tile: 232, desenho: 'maca' },
   [ITEM.CARVAO]: { nome: 'Carvão', tile: 173 },
   [ITEM.BARRA_FERRO]: { nome: 'Barra de ferro', tile: 174 },
   [ITEM.BARRA_OURO]: { nome: 'Barra de ouro', tile: 175 },
@@ -951,7 +956,8 @@ export function iconeBloco(atlasCanvas, id, tam = 40) {
   if (!id) return cv; // mão vazia
   if (ehItem(id)) {
     const it = ITENS[id];
-    if (it && it.desenho) { it.desenho(ctx, tam); return cv; }
+    if (it && typeof it.desenho === 'function') { it.desenho(ctx, tam); return cv; }
+    if (it && typeof it.desenho === 'string' && desenharIcone(ctx, it.desenho, tam * 0.08, tam * 0.84)) return cv;
     if (it) {
       // copia o tile 1:1 antes de aumentar (senão o navegador puxa pixels do tile vizinho do atlas)
       const t = document.createElement('canvas'); t.width = t.height = TILE;

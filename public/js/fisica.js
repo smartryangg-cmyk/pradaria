@@ -10,7 +10,9 @@ CAI[B.AREIA] = 1; CAI[B.CASCALHO] = 1; // pedrisco não cai (como no clássico)
 const TRONCO = new Uint8Array(256), FOLHA = new Uint8Array(256);
 TRONCO[B.TRONCO] = TRONCO[B.TRONCO_PINHEIRO] = TRONCO[B.TRONCO_BETULA] = TRONCO[BE.TRONCO_PALMEIRA] = 1;
 TRONCO[80] = TRONCO[81] = TRONCO[82] = 1; // troncos redondos das árvores (formas-defs.js)
-FOLHA[B.FOLHAS] = FOLHA[B.FOLHAS_PINHEIRO] = FOLHA[B.FOLHAS_SELVA] = FOLHA[BE.FOLHA_PALMEIRA] = 1;
+FOLHA[B.FOLHAS] = FOLHA[B.FOLHAS_PINHEIRO] = FOLHA[B.FOLHAS_SELVA] = FOLHA[BE.FOLHA_PALMEIRA] = FOLHA[BE.FOLHAS_NEVE] = 1;
+// como no clássico: a folha fica viva até 6 passos (por folhas) de um tronco; mais longe, cai
+export const FOLHA_ALCANCE = 6;
 
 const FACES = [
   { n: [1, 0, 0], c: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]], t: 2 },
@@ -113,17 +115,21 @@ export class Fisica {
     });
   }
 
-  // folhas "da natureza" sem tronco a até 4 passos (por folhas) caem aos poucos.
-  // Folhas que o jogador colocou nunca caem (dá para construir com elas).
-  conferirFolhas(x0, y0, z0) {
-    const m = this.mundo, R = 5, A = 9;
+  // folhas "da natureza" sem tronco a até FOLHA_ALCANCE (6) passos (por folhas) caem aos poucos, como no clássico.
+  // Folhas que o jogador colocou nunca caem (dá para construir com elas): m.editado.
+  // Muitas mudanças juntas (abrir uma clareira) viram uma conferência só por caixinha de 4x4x4: ela olha em volta
+  // do meio da caixinha (x0, y0, z0), a no máximo 2 de qualquer bloco dela.
+  // R = até onde procura folhas soltas; A = R + o alcance (acha o tronco da folha mais longe)
+  conferirFolhas(x1, y1, z1) {
+    const m = this.mundo, R = FOLHA_ALCANCE + 2, A = R + FOLHA_ALCANCE;
     let tem = false;
     for (let dy = -1; dy <= 1 && !tem; dy++) for (let dx = -1; dx <= 1 && !tem; dx++) for (let dz = -1; dz <= 1; dz++) {
-      if (FOLHA[m.bloco(x0 + dx, y0 + dy, z0 + dz)]) { tem = true; break; }
+      if (FOLHA[m.bloco(x1 + dx, y1 + dy, z1 + dz)]) { tem = true; break; }
     }
     if (!tem) return;
-    this.depois(0.6, 'f' + x0 + ',' + y0 + ',' + z0, () => {
-      // espalha a partir dos troncos da região, atravessando folhas, até 4 passos
+    const cx = x1 >> 2, cy = y1 >> 2, cz = z1 >> 2, x0 = cx * 4 + 2, y0 = cy * 4 + 2, z0 = cz * 4 + 2;
+    this.depois(0.6, 'f' + cx + ',' + cy + ',' + cz, () => {
+      // espalha a partir dos troncos da região, atravessando folhas, até FOLHA_ALCANCE passos
       const ok = new Map(), fila = [];
       for (let dx = -A; dx <= A; dx++) for (let dz = -A; dz <= A; dz++) for (let dy = -A; dy <= A; dy++) {
         const x = x0 + dx, y = y0 + dy, z = z0 + dz;
@@ -131,7 +137,7 @@ export class Fisica {
       }
       while (fila.length) {
         const [x, y, z, d] = fila.shift();
-        if (d >= 4) continue;
+        if (d >= FOLHA_ALCANCE) continue;
         for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
           const nx = x + dx, ny = y + dy, nz = z + dz, k = nx + ',' + ny + ',' + nz;
           if (ok.has(k) || !FOLHA[m.bloco(nx, ny, nz)]) continue;
