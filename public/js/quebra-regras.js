@@ -35,7 +35,7 @@ d(0.4, [196]); // pedra-de-brasa (quebra rápido, como no clássico)
 d(0.3, [197]); // luzita
 d(0.5, [199]); // areia-cinza
 d(2, [202, 203, 204, 205]); // ruínas da Brasa: tijolo de brasa, rachado, grade e entalhado (como o tijolo)
-d(0, [11, 12, 13, 22, 32, 75, 76, 77, 78, 79, 129, 130, 221, 222, 224, 243, 244]); // flores, capim, trigo, mudas, tocha, fogo, cana, cogumelos
+d(0, [11, 12, 13, 22, 32, 75, 76, 77, 78, 79, 129, 130, 201, 221, 222, 224, 243, 244]); // flores, capim, trigo, mudas, tocha, fogo, cana, cogumelos, fungo-de-brasa
 
 export const durezaDe = (b, def = null) => (b in DUREZA ? DUREZA[b] : def && (def.planta || (def.forma && def.forma !== 'esteira' && def.forma !== 'bolo')) && !def.solido ? 0 : 1);
 // velocidade do que está na mão para este bloco

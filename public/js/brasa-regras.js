@@ -15,6 +15,7 @@ export const naBrasa = (z) => z >= BRASA_Z;
 
 // blocos (ids iguais aos de blocos.js; o teste confere)
 export const PORTAL = 195, PEDRA_BRASA = 196, LUZITA = 197, MINERIO_BRASA = 198, AREIA_CINZA = 199;
+export const FUNGO_BRASA = 201; // ingrediente das poções (pocoes-regras.js): nasce em cima da areia-cinza
 const ROCHA_MAE = 70, LAVA = 215, OBSIDIANA = 220;
 export const ITEM_CRISTAL = 1132; // cristal de brasa (cai do minério de brasa)
 export const ITEM_PO_LUZ = 1133;  // pó de luzita (cai da luzita)
@@ -151,7 +152,11 @@ export function criarBrasa(semente, ALT) {
         const i = idx(x, y, z), b = d[i];
         if (b !== PEDRA_BRASA) continue;
         const cima = d[idx(x, y + 1, z)], baixo = d[idx(x, y - 1, z)];
-        if (mancha && cima === 0 && y > NIVEL_LAVA_BRASA && y < NIVEL_LAVA_BRASA + 16) { d[i] = AREIA_CINZA; continue; }
+        if (mancha && cima === 0 && y > NIVEL_LAVA_BRASA && y < NIVEL_LAVA_BRASA + 16) {
+          d[i] = AREIA_CINZA;
+          if (fungoNasce(wx, y + 1, wz, semente)) d[idx(x, y + 1, z)] = FUNGO_BRASA; // tufos de fungo-de-brasa
+          continue;
+        }
         const h = hash3(wx, y, wz, semente + 7);
         if (baixo === 0 && y > NIVEL_LAVA_BRASA + 12 && h < 0.35 && r3.ruido3(wx / 9, y / 9, wz / 9) > 0.35) { d[i] = LUZITA; continue; }
         if (h > 0.985) d[i] = MINERIO_BRASA;
@@ -167,6 +172,12 @@ export function criarBrasa(semente, ALT) {
 export function minerioBrasaPossivel(semente, x, y, z, bloco) {
   if (bloco !== MINERIO_BRASA || !naBrasa(z) || paredeBrasa(x, z)) return false;
   return hash3(x, y, z, semente + 7) > 0.985;
+}
+
+// fungo-de-brasa: tufos em cima de parte da areia-cinza (sorteio fixo pela posição: a sala confere igual)
+export const fungoNasce = (x, y, z, semente) => hash3(x, y, z, semente + 13) < 0.07;
+export function fungoPossivel(semente, x, y, z, bloco) {
+  return bloco === FUNGO_BRASA && naBrasa(z) && !paredeBrasa(x, z) && y > NIVEL_LAVA_BRASA + 1 && y <= NIVEL_LAVA_BRASA + 16 && fungoNasce(x, y, z, semente);
 }
 
 // tempo que fica dentro do portal até atravessar (s); no criativo seria na hora, aqui é como no clássico

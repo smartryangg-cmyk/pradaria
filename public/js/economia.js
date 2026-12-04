@@ -4,7 +4,8 @@
 
 import { caberNoBau, porNoBau, tirarDoBau, ESPACOS_BAU } from './bau-regras.js';
 import { ganharXp, normalizarXp, xpDoMinerio, XP_FORNO, XP_CACA, XP_MONSTRO } from './xp-regras.js';
-import { CAI_MONSTRO, ehMonstro } from './monstros-regras.js';
+import { CAI_MONSTRO, CAI_ACASO, ehMonstro, ehMonstroBrasa } from './monstros-regras.js';
+import { naBrasa } from './brasa-regras.js';
 import { avancar, caberNoForno, porNoForno, tirarDoForno, PILHA_FORNO } from './fornalha-regras.js';
 import { aplicarTrabalho, normalizarTrabalho, negocioNovo, livreDe, marcarCompra, ajustarCompra, converter } from './trabalho.js';
 import { parteDe } from './armadura-regras.js';
@@ -12,6 +13,7 @@ import { ofertas, comEncantos, gastarNiveis, PEDRA_AZUL } from './encantos-regra
 import { nivelDe } from './xp-regras.js';
 import { RECEITAS, guardavel, oQueCai, lugarVazio, gastoDe, receita, criarEm, faltaBancada, temTudo, por, tirar, qtdEm, cabe, cabeQuanto, pilhaDe, DURA, ajustarDesg, desgastar, tirarDesg, porDesg, desgLista, receitaNoMundo, semExtras } from './receitas.js';
 import { ehComida } from './fome-regras.js';
+import { avancar as avancarSuporte, caberNoSuporte, porNoSuporte, tirarDoSuporte, ehPocao, P as POC, LUGARES as LUGARES_SUPORTE } from './pocoes-regras.js';
 
 // ids dos blocos (iguais aos de blocos.js)
 const BALDE = 1009; // receitas.js I.BALDE
@@ -267,8 +269,13 @@ export function aplicar(e, op, a, ctx = {}) {
       else {
         if (!op.sobrevivencia && !op.mercado) return falha('?');
         if (ehMonstro(String(a.b)) && !op.fome) return falha('?'); // monstro só existe no jogo clássico
+        // monstro do Mundo de Brasa só cai lá embaixo (online a sala põe o lugar perto de onde o jogador está)
+        if (ehMonstroBrasa(String(a.b)) && !(noChao && naBrasa(a.z))) return falha('?');
         cai = caiDoBicho(String(a.b), !!a.f);
         if (!cai.length) return falha('?');
+        // às vezes cai mais alguma coisa (o cascudo, um cristal de brasa); quem sorteia é quem aplica (a sala, online)
+        const acaso = Object.prototype.hasOwnProperty.call(CAI_ACASO, a.b) && !a.f ? CAI_ACASO[a.b] : [];
+        if (acaso.length) { const sorte = ctx.acaso || Math.random; cai = [...cai, ...acaso.filter(([, , ch]) => sorte() < ch).map(([id, q]) => [id, q])]; }
         if (op.fome) r.xp = ganharXp(e, XP_MONSTRO[a.b] || XP_CACA); // caçar dá experiência (jogo clássico); monstro dá mais
       }
       if (noChao) r.cai = cai.map(([id, q]) => [id, q, 0]);
@@ -523,6 +530,47 @@ export function aplicar(e, op, a, ctx = {}) {
       r.veio = [id, q];
       if (k === 's') { r.feitos = contar(e, op, 'forno', q); if (op.fome) r.xp = ganharXp(e, (XP_FORNO[id] || 0) * q); }
     }
+    r.mudou = true;
+  } else if (a.t === 'pocao-por' || a.t === 'pocao-tirar') {
+    // suporte de poções (pocoes-regras.js), igual à fornalha: a.f = o estado do suporte, que quem chama
+    // (a sala, ou o jogo sem internet) põe; nunca o que veio do aparelho
+    if (!op.fome) return falha('?');
+    const f = a.f;
+    if (!f || typeof f !== 'object' || !LUGARES_SUPORTE.includes(a.k)) return falha('?');
+    avancarSuporte(f, Number.isFinite(a.agora) ? a.agora : Date.now());
+    if (a.t === 'pocao-por') {
+      const id = a.id | 0;
+      const n = Math.min(Math.max(1, a.n | 0), livreDe(e, id)); // coisa comprada não entra (como na fornalha)
+      if (!guardavel(id) || n < 1) return falha('Você não tem isso.');
+      const q = caberNoSuporte(f, a.k, id, n);
+      if (!q) return falha(a.k === 'c' ? 'O fogo do suporte é cristal de brasa.' : a.k === 'e' ? 'Isso não serve de ingrediente.' : 'Aqui vai frasco com água ou poção.');
+      tirar(e.itens, id, q); porNoSuporte(f, a.k, id, q);
+      r.foi = q;
+    } else {
+      const tem = a.k[0] === 'f' ? f.f[+a.k[1]] : f[a.k] && f[a.k][0];
+      if (!tem) return falha('?');
+      const q0 = a.k[0] === 'f' ? 1 : Math.min(Math.max(1, a.n | 0 || 64), f[a.k][1]);
+      const q = Math.min(q0, cabeQuanto(e.itens, tem));
+      if (q < 1) return falha('A mochila está cheia! Largue ou use alguma coisa.');
+      tirarDoSuporte(f, a.k, q); por(e.itens, tem, q);
+      r.veio = [tem, q];
+    }
+    r.mudou = true;
+  } else if (a.t === 'beber') {
+    // bebeu uma poção (pocoes-regras.js): sai a poção, volta o frasco vazio; o efeito fica no aparelho (como a fome)
+    if (!op.fome) return falha('?');
+    const id = a.id | 0;
+    if (!ehPocao(id)) return falha('Isso não se bebe.');
+    if (!tirar(e.itens, id, 1)) return falha('Acabou a poção.');
+    por(e.itens, POC.FRASCO, 1); // a poção não empilha: o espaço dela sobra para o frasco
+    ajustarCompra(e);
+    r.mudou = true;
+  } else if (a.t === 'encher') {
+    // frasco na água (o aparelho achou a água, como no balde): o frasco vazio vira frasco com água
+    if (!op.fome) return falha('?');
+    if (!tirar(e.itens, POC.FRASCO, 1)) return falha('Você não tem frasco vazio.');
+    if (!cabe(e.itens, POC.FRASCO_AGUA, 1)) { por(e.itens, POC.FRASCO, 1); return falha('A mochila está cheia! Largue ou use alguma coisa.'); }
+    por(e.itens, POC.FRASCO_AGUA, 1);
     r.mudou = true;
   } else if (a.t === 'bau-por' || a.t === 'bau-tirar') {
     // baú (bau-regras.js). a.b = os 27 espaços do baú: quem chama (a sala, ou o jogo sem internet) põe,
