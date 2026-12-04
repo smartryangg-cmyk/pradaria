@@ -13,7 +13,8 @@ import { FORNO_FAZ } from '../public/js/fornalha-regras.js';
 import { normalizarOpcoes, PADRAO_NOVO } from '../public/js/opcoes-mundo.js';
 import { aplicar, opcoesEcon, estadoNovo, normalizar } from '../public/js/economia.js';
 const URL = process.env.URL || 'http://localhost:8765', SAIDA = process.env.SAIDA || '/tmp';
-const PARTES = (process.env.PARTES || 'regras,tablet,pc').split(',');
+const ONLINE = process.env.ONLINE || 'http://localhost:8788';
+const PARTES = (process.env.PARTES || 'regras,tablet,pc,online').split(',');
 let falhas = 0; const erros = [];
 const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALHA ') + m); if (!c) falhas++; };
 const PEDRA = 3, PEDRISCO = 20, CASCALHO = 65, OBSIDIANA = 220, VIDRO = 9, ESTANTE = 186, LIVRO = 1131, PEDERNEIRA = 1016, ISQUEIRO = 1010, BARRA_FERRO = 1101;
@@ -221,6 +222,65 @@ async function local(nome, toque, ctx) {
 
 if (PARTES.includes('tablet')) await local('tablet', true, await b.newContext({ ...devices['Galaxy Tab S4'] }));
 if (PARTES.includes('pc')) await local('pc', false, await b.newContext({ viewport: { width: 1280, height: 800 } }));
+
+if (PARTES.includes('online')) {
+  const sfx = Array.from({ length: 6 }, () => 'bdgkmvwxyz'[Math.floor(Math.random() * 10)]).join('');
+  async function pagina(nome, toque) {
+    const ctx = await b.newContext(toque ? { ...devices['Galaxy Tab S4'] } : { viewport: { width: 1100, height: 720 } });
+    const p = await ctx.newPage(); vigiar(p, nome);
+    await p.goto(ONLINE + '/#teste');
+    return p;
+  }
+  async function conta(p, nome) {
+    await p.click('#bt-criar-conta'); await p.fill('#c-nome', nome); await p.fill('#c-senha', 'senha123');
+    if (await p.isVisible('#c-adulto-ok')) await p.check('#c-adulto-ok');
+    if (await p.isVisible('#c-nasc .d-ano')) { await p.selectOption('#c-nasc .d-dia', '1'); await p.selectOption('#c-nasc .d-mes', '1'); await p.selectOption('#c-nasc .d-ano', '1990'); }
+    await p.click('#c-ok');
+    await p.waitForSelector('#m-jogos:not([hidden]), #m-mundos:not([hidden])', { timeout: 90000 }); if (await p.isVisible('#m-jogos')) await p.click('.jogo[data-jogo=pradaria]');
+    await p.waitForSelector('#m-mundos:not([hidden])', { timeout: 90000 });
+  }
+  const a = await pagina('Ana', false);
+  await conta(a, 'Ana' + sfx);
+  await a.click('#bt-novo-mundo'); await a.fill('#n-nome', 'Pedra');
+  await a.click('#m-novo button[type=submit]');
+  await a.waitForFunction(() => window.__jogo && window.__jogo.jog && window.__jogo.sala, null, { timeout: 30000 });
+  await esperar(a, 2500);
+  await J(a, () => { window.__jogo.dia = 0.3; window.__jogo.vida.protegido = 1e9; });
+  const codigo = await J(a, () => window.__jogo.sala.codigo);
+  const bt = await pagina('Beto', true);
+  await conta(bt, 'Beto' + sfx);
+  await bt.click('#bt-codigo'); await bt.fill('#n-nome', codigo); await bt.click('#m-novo button[type=submit]');
+  await bt.waitForFunction(() => window.__jogo && window.__jogo.jog && window.__jogo.outros > 0, null, { timeout: 30000 });
+  await esperar(bt, 2000);
+  // a Ana começa com 1 pedra, 1 vidro, 1 estante e uma picareta de pedra (só a sala de teste dá)
+  await J(a, () => window.__jogo.sala.enviar({ t: 'teste-dar', itens: { 3: 1, 9: 1, 186: 1, 1002: 1 } }));
+  ok(await ate(a, () => window.__jogo.mercado.qtd(186) === 1 && window.__jogo.mercado.qtd(1002) === 1, null, 5000), 'online: a Ana tem pedra, vidro, estante e picareta de pedra');
+  // coloca cada um de verdade (a sala vê) e quebra segurando com a picareta: a sala decide o que cai
+  const casos = [[3, 'a pedra vira pedrisco', (q) => q[20] === 1 && !q[3]], [9, 'o vidro não dá nada', (q) => !q[9]], [186, 'a estante dá 3 livros', (q) => q[1131] === 3 && !q[186]]];
+  for (const [bl, txt, conf] of casos) {
+    const c = await chao(a);
+    const limpa = (c) => { const m = window.__jogo.mundo; for (let dx = 0; dx <= 3; dx++) for (let dy = -2; dy <= 0; dy++) m.definir(c.x + dx, c.y + dy, c.z, 3); for (let dx = -1; dx <= 3; dx++) for (let dy = 1; dy <= 8; dy++) for (let dz = -1; dz <= 1; dz++) m.definir(c.x + dx, c.y + dy, c.z + dz, 0); };
+    await J(bt, limpa, c);
+    await J(bt, (c) => { const j = window.__jogo.jog; j.voando = true; j.pos.x = c.x + 2.5; j.pos.y = c.y + 4; j.pos.z = c.z + 4.5; j.pitch = -0.6; j.yaw = 0; }, c);
+    await esperar(a, 800);
+    const pos = await colocar(a, c, bl);
+    const viu = pos && await ate(bt, ([c, bl]) => window.__jogo.mundo.bloco(c.x + 2, c.y + 1, c.z) === bl, [c, bl], 6000);
+    await J(a, () => { const g = window.__jogo; g.barra[0] = 1002; g.slot = 0; });
+    let sq = await quebrarSegurando(a, c);
+    if (sq === null) { await esperar(a, 500); sq = await quebrarSegurando(a, c); }
+    const sumiu = await ate(bt, (c) => !window.__jogo.mundo.bloco(c.x + 2, c.y + 1, c.z), c, 6000);
+    await recolher(a); await esperar(a, 2000);
+    const q = await J(a, () => ({ ...window.__jogo.mercado.e.itens }));
+    ok(viu && sq !== null && sumiu && conf(q), `online: ${txt} (a Ana colocou, o Beto viu, quebrou em ${sq && sq.toFixed(2)} s; mochila ${JSON.stringify(q)})`);
+  }
+  // aparelho modificado: diz que quebrou vidro "do mundo" no ar; a sala não dá vidro nenhum
+  const longe = await J(a, () => { const j = window.__jogo.jog; return { x: Math.floor(j.pos.x) + 1, y: 118, z: Math.floor(j.pos.z) + 1 }; });
+  await J(a, (f) => window.__jogo.sala.enviar({ t: 'bloco', x: f.x, y: f.y, z: f.z, b: 0, de: 9, j: 1, mao: 1002 }), longe);
+  await esperar(a, 2500);
+  ok(!await J(a, () => window.__jogo.mercado.qtd(9)) && !await J(a, () => window.__jogo.drops.lista().some((d) => d.id === 9)), 'online: vidro inventado não dá vidro');
+  await bt.screenshot({ path: SAIDA + '/drops-classicos-online-beto.png' });
+  await a.context().close(); await bt.context().close();
+}
 
 console.log(erros.length ? 'ERROS NO CONSOLE: ' + erros.join(' | ') : 'sem erros no console');
 console.log(falhas || erros.length ? `FALHOU (${falhas})` : 'TUDO OK');

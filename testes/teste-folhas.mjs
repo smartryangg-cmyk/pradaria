@@ -12,7 +12,8 @@ import { COMIDA, ehComida } from '../public/js/fome-regras.js';
 import { normalizarOpcoes, PADRAO_NOVO } from '../public/js/opcoes-mundo.js';
 import { aplicar, opcoesEcon, estadoNovo, normalizar } from '../public/js/economia.js';
 const URL = process.env.URL || 'http://localhost:8765', SAIDA = process.env.SAIDA || '/tmp';
-const PARTES = (process.env.PARTES || 'regras,tablet,pc').split(',');
+const ONLINE = process.env.ONLINE || 'http://localhost:8788';
+const PARTES = (process.env.PARTES || 'regras,tablet,pc,online').split(',');
 let falhas = 0; const erros = [];
 const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALHA ') + m); if (!c) falhas++; };
 const FOLHAS = 7, FOLHAS_PINHEIRO = 72, FOLHAS_SELVA = 74, FOLHAS_NEVE = 139, TRONCO = 6;
@@ -201,6 +202,76 @@ async function local(nome, toque, ctx) {
 
 if (PARTES.includes('tablet')) await local('tablet', true, await b.newContext({ ...devices['Galaxy Tab S4'] }));
 if (PARTES.includes('pc')) await local('pc', false, await b.newContext({ viewport: { width: 1280, height: 800 } }));
+
+if (PARTES.includes('online')) {
+  const sfx = Array.from({ length: 6 }, () => 'bdgkmvwxyz'[Math.floor(Math.random() * 10)]).join('');
+  async function pagina(nome, toque) {
+    const ctx = await b.newContext(toque ? { ...devices['Galaxy Tab S4'] } : { viewport: { width: 1100, height: 720 } });
+    const p = await ctx.newPage(); vigiar(p, nome);
+    await p.goto(ONLINE + '/#teste');
+    return p;
+  }
+  async function conta(p, nome) {
+    await p.click('#bt-criar-conta'); await p.fill('#c-nome', nome); await p.fill('#c-senha', 'senha123');
+    if (await p.isVisible('#c-adulto-ok')) await p.check('#c-adulto-ok');
+    if (await p.isVisible('#c-nasc .d-ano')) { await p.selectOption('#c-nasc .d-dia', '1'); await p.selectOption('#c-nasc .d-mes', '1'); await p.selectOption('#c-nasc .d-ano', '1990'); }
+    await p.click('#c-ok');
+    await p.waitForSelector('#m-jogos:not([hidden]), #m-mundos:not([hidden])', { timeout: 90000 }); if (await p.isVisible('#m-jogos')) await p.click('.jogo[data-jogo=pradaria]');
+    await p.waitForSelector('#m-mundos:not([hidden])', { timeout: 90000 });
+  }
+  const a = await pagina('Ana', true);
+  await conta(a, 'Ana' + sfx);
+  await a.click('#bt-novo-mundo'); await a.fill('#n-nome', 'Folhas');
+  await a.click('#m-novo button[type=submit]');
+  await a.waitForFunction(() => window.__jogo && window.__jogo.jog && window.__jogo.sala, null, { timeout: 30000 });
+  await esperar(a, 2500);
+  await J(a, () => { window.__jogo.dia = 0.3; window.__jogo.vida.protegido = 1e9; });
+  const codigo = await J(a, () => window.__jogo.sala.codigo);
+  const bt = await pagina('Beto', false);
+  await conta(bt, 'Beto' + sfx);
+  await bt.click('#bt-codigo'); await bt.fill('#n-nome', codigo); await bt.click('#m-novo button[type=submit]');
+  await bt.waitForFunction(() => window.__jogo && window.__jogo.jog && window.__jogo.outros > 0, null, { timeout: 30000 });
+  await esperar(bt, 2000);
+  await J(a, () => window.__jogo.sala.enviar({ t: 'teste-dar', itens: { 7: 2 } }));
+  ok(await ate(a, () => window.__jogo.mercado.qtd(7) === 2, null, 5000), 'online: a Ana tem 2 folhas');
+  // um lugar perto em que a folha dá maçã (o sorteio é fixo pela posição: o jogo e a sala tiram o mesmo)
+  const perto = await J(a, () => { const j = window.__jogo.jog; return [Math.floor(j.pos.x), Math.floor(j.pos.z)]; });
+  const Y = 86; let alvo = null; // o mundo tem 96 de altura: o palco fica no céu, mas dentro dele
+  for (let r = 0; r < 80 && !alvo; r++) for (let dx = -r; dx <= r && !alvo; dx++) for (const dz of [-r, r]) { const X = perto[0] + dx, Z = perto[1] + dz; if (oQueCai(7, X, Y, Z, false, 0, true).some(([id]) => id === 1017)) { alvo = [X, Z]; break; } }
+  ok(!!alvo, `online: achou um lugar da sorte para a maçã (${alvo})`);
+  // palco só no aparelho (daRede: a sala não fica sabendo e não desfaz o chão de pedra no céu)
+  const palcoLocal = ([X, Y, Z]) => { const m = window.__jogo.mundo; for (let dx = -4; dx <= 4; dx++) for (let dz = -3; dz <= 3; dz++) { m.definir(X + dx, Y - 1, Z + dz, 3, true); for (let dy = 0; dy <= 3; dy++) m.definir(X + dx, Y + dy, Z + dz, 0, true); } };
+  // vai até lá primeiro e espera o pedaço do mundo carregar (em pedaço não carregado o definir não fica)
+  for (const p of [a, bt]) await J(p, ([X, Y, Z]) => { const j = window.__jogo.jog; j.voando = true; j.pos.x = X + 0.5; j.pos.y = Y + 2; j.pos.z = Z + 0.5; j.vel.x = j.vel.y = j.vel.z = 0; }, [alvo[0], Y, alvo[1]]);
+  for (const p of [a, bt]) await ate(p, ([X, Z]) => window.__jogo.mundo.chao(X, Z) > 0, alvo, 30000);
+  await esperar(a, 1500);
+  await J(a, palcoLocal, [alvo[0], Y, alvo[1]]);
+  const c = await J(a, ([X, Y, Z]) => { const j = window.__jogo.jog; j.voando = false; j.pos.x = X - 2 + 0.5; j.pos.z = Z + 0.5; j.pos.y = Y + 0.05; j.vel.x = j.vel.y = j.vel.z = 0; j.yaw = -Math.PI / 2; return { x: X - 2, y: Y - 1, z: Z }; }, [alvo[0], Y, alvo[1]]);
+  await J(bt, palcoLocal, [alvo[0], Y, alvo[1]]);
+  await J(bt, ([X, Y, Z]) => {
+    const j = window.__jogo.jog; j.voando = true; j.pos.x = X + 0.5; j.pos.y = Y + 3; j.pos.z = Z + 4.5; j.yaw = 0; j.pitch = -0.6; }, [alvo[0], Y, alvo[1]]);
+  await esperar(a, 1000);
+  // a Ana põe a folha (mira no chão de pedra e toca, como o jogador) e quebra com a mão
+  await J(a, () => { const g = window.__jogo; g.barra[0] = 7; g.slot = 0; });
+  let pos = false;
+  for (let i = 0; i < 4 && !pos; i++) {
+    await J(a, (c) => { const g = window.__jogo, cam = g.camera, j = g.jog; j.yaw = -Math.PI / 2; j.pitch = -Math.atan2(cam.position.y - (c.y + 1), (c.x + 2.5) - cam.position.x); }, c);
+    await esperar(a, 250); await J(a, () => window.__jogo.usar(null)); await esperar(a, 500);
+    pos = await J(a, (c) => window.__jogo.mundo.bloco(c.x + 2, c.y + 1, c.z) === 7, c);
+  }
+  if (!pos) console.log('       (diagnóstico) folha:', JSON.stringify(await J(a, (c) => { const g = window.__jogo, m = g.mundo, j = g.jog; return { alvo: m.bloco(c.x + 2, c.y + 1, c.z), chao: m.bloco(c.x + 2, c.y, c.z), jog: [j.pos.x - c.x, j.pos.y - c.y, j.pos.z - c.z].map((v) => +v.toFixed(2)), mao: g.barra[0], qtd: g.mercado.qtd(7), aviso: document.querySelector('#aviso').textContent }; }, c)));
+  ok(pos && await ate(bt, (c) => window.__jogo.mundo.bloco(c.x + 2, c.y + 1, c.z) === 7, c, 6000), 'online: a Ana pôs a folha e o Beto viu');
+  await J(a, () => { const g = window.__jogo; g.barra[0] = 0; });
+  const s = await quebrarSegurando(a, c);
+  ok(s !== null && await ate(bt, (c) => !window.__jogo.mundo.bloco(c.x + 2, c.y + 1, c.z), c, 6000), `online: quebrou a folha com a mão (${s && s.toFixed(2)} s) e ela sumiu para o Beto`);
+  ok(await ate(bt, () => window.__jogo.drops.lista().some((d) => d.id === 1017), null, 6000), 'online: a maçã que caiu aparece para o Beto');
+  await recolher(a); await esperar(a, 1500);
+  ok(await qtd(a, 1017) === 1 && await qtd(a, 7) === 1, `online: a sala deu a maçã e não a folha (maçã ${await qtd(a, 1017)}, folhas ${await qtd(a, 7)})`);
+  const r = await comer(a, true, 1017);
+  await esperar(a, 1500);
+  ok(r.f === 14 && await qtd(a, 1017) === 0, `online: comeu a maçã (fome 10 -> ${r.f}) e a sala tirou da mochila`);
+  await a.context().close(); await bt.context().close();
+}
 
 console.log(erros.length ? 'ERROS NO CONSOLE: ' + erros.join(' | ') : 'sem erros no console');
 console.log(falhas || erros.length ? `FALHOU (${falhas})` : 'TUDO OK');
