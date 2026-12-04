@@ -113,6 +113,7 @@ conferir((await noChao(p)).length === 0 && /vazia/.test(await p.textContent('#av
 // boia na água
 await p.evaluate(([x, y, z]) => { const m = window.__jogo.mundo; for (let a = 2; a <= 4; a++) for (let c = -4; c <= -2; c++) { m.definir(x + a, y - 1, z + c, 3); m.definir(x + a, y, z + c, 5); } }, [x0, y0, z0]);
 await ir(p, x0 + 0.5, z0 + 0.5, 0.8);
+await p.evaluate(() => { const me = window.__jogo.mercado; me.e.itens[1015] = 1; me.recebeu(me.e); }); // no jogo base a lã sai com a tesoura (teste-tesoura.mjs)
 await p.evaluate(([x, y, z]) => window.__jogo.mercado.enviar({ t: 'ev', e: 'la', x: x + 3.5, y: y + 3, z: z - 2.5 }, true), [x0, y0, z0]);
 await esperar(p, 2500);
 l = await noChao(p);
@@ -250,7 +251,9 @@ conferir(await ate(a, () => window.__jogo.mercado.qtd(6) === 1, null, 5000), 'on
 await esperar(a, 800);
 conferir(await qtd(a, T.TRONCO) === 1 && await qtd(bt, T.TRONCO) === 0, 'online: a sala confirmou: agora é da Ana');
 
-// lã de ovelha (o carinho manda o evento com o lugar da ovelha) aparece para os dois; quem chega depois também vê
+// lã de ovelha (a tesoura manda o evento com o lugar da ovelha) aparece para os dois; quem chega depois também vê
+await a.evaluate(() => window.__jogo.sala.enviar({ t: 'teste-dar', itens: { 1015: 1 } })); // a Ana tem tesoura (só a sala de teste dá)
+await ate(a, () => window.__jogo.mercado.qtd(1015) === 1);
 await a.evaluate(([x, y, z]) => window.__jogo.mercado.enviar({ t: 'ev', e: 'la', x: x + 4.5, y: y + 2, z: z + 4.5 }, true), [x0, y0, z0]);
 conferir(await ate(bt, () => window.__jogo.drops.lista().some((d) => d.id === 14)), 'online: a lã que caiu aparece para o Beto');
 await bt.reload();
