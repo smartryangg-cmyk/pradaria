@@ -197,6 +197,8 @@ pos = await alvo(o, B.TRONCO);
 await bater(o, 5);
 await juntar(o);
 conferir(await qtd(o, B.TRONCO) === 1, 'online: tronco na mochila');
+await o.evaluate(() => window.__jogo.sala.enviar({ t: 'teste-dar', itens: { 1015: 1 } })); // no jogo base a lã sai com a tesoura (teste-tesoura.mjs); só a sala de teste dá
+await o.waitForFunction(() => window.__jogo.mercado.qtd(1015) === 1, null, { timeout: 5000 }).catch(() => {});
 await o.evaluate(() => { const m = window.__jogo.mercado; m.e.itens[14] = 5; window.__jogo.sala.enviar({ t: 'ev', e: 'la' }); });
 await o.waitForTimeout(2200); // envio atrasado da mochila
 await o.screenshot({ path: SAIDA + '/online-toque.png' });
@@ -213,7 +215,7 @@ await o.click('#lista-mundos .mundo');
 await o.waitForFunction(() => window.__jogo && window.__jogo.jog && window.__jogo.sala);
 await o.evaluate(() => { window.__jogo.opcoesMundo.esculpir = true; }); // conta toques: é o mod "Quebrar esculpindo" (o base quebra segurando: teste-quebra-classica.mjs)
 await o.waitForTimeout(1000);
-conferir(await qtd(o, B.TABUAS) === 4 && await qtd(o, B.TRONCO) === 0 && await qtd(o, B.LA_BRANCA) === 1, 'online: mochila volta igual depois de sair e entrar ' + JSON.stringify(await o.evaluate(() => window.__jogo.mercado.e.itens)));
+conferir(await qtd(o, B.TABUAS) === 4 && await qtd(o, B.TRONCO) === 0 && [1, 2, 3].includes(await qtd(o, B.LA_BRANCA)), 'online: mochila volta igual depois de sair e entrar ' + JSON.stringify(await o.evaluate(() => window.__jogo.mercado.e.itens)));
 conferir(await o.evaluate(() => window.__jogo.barra.includes(8)), 'online: a barra também volta');
 
 console.log(erros.length ? 'ERROS:\n' + erros.join('\n') : 'sem erros no console');

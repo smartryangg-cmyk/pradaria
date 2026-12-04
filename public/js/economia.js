@@ -234,7 +234,8 @@ function contar(e, op, k, n) {
 //  { t:'vender', b, n }      vende n unidades do item b
 //  { t:'comprar', b }        libera o bloco b (no "Coletar e criar": traz LOTE_LOJA dele)
 //  { t:'criar', r, bancada } receita r (receitas.js); bancada = tem uma bancada perto (a sala confere)
-//  { t:'ev', e:'la', x, y, z } carinho na ovelha deu lã (só no "Coletar e criar")
+//  { t:'ev', e:'la', c, x, y, z } carinho na ovelha deu lã (só no "Coletar e criar"); no jogo clássico é a tesoura
+//    que tosa: 1 a 3 lãs da cor c da ovelha (branca, rosa ou cinza) e a tesoura gasta
 //  { t:'ev', e:'caca', b, f, x, y, z } derrubou um bicho da espécie b (f = filhote): o que cai vai para o chão (x, y, z: onde caiu)
 //  { t:'pegar', id, n } / { t:'largar', id, n }   item do chão para a mochila e vice-versa
 //  { t:'moer' }              trigo da mochila vira farinha (no moinho girando)
@@ -243,6 +244,7 @@ function contar(e, op, k, n) {
 //    ctx.pos = onde o jogador está (a sala usa a posição que ela conhece). Pode devolver r.blocos (o pedreiro
 //    colocou: quem chamou põe no mundo) e r.msgs (avisos para o jogador).
 // quebrar estas não gasta ferramenta (plantas, fogo, coisas de um toque)
+const TESOURA = 1015, LAS_OVELHA = [14, 19, 236]; // lã branca, rosa e cinza (as cores das ovelhas, modelos.js)
 const DESGASTA_NAO = new Set([0, 11, 12, 13, 22, 32, 75, 76, 77, 78, 79, 129, 130, 135, 221, 222]);
 export function aplicar(e, op, a, ctx = {}) {
   const r = { ok: true, feitos: [], mudou: false };
@@ -263,7 +265,14 @@ export function aplicar(e, op, a, ctx = {}) {
     const noChao = [a.x, a.y, a.z].every(Number.isFinite);
     if (a.e === 'la' || a.e === 'caca') {
       let cai;
-      if (a.e === 'la') { if (!op.sobrevivencia) return falha('?'); cai = [[LB, 1]]; }
+      if (a.e === 'la') {
+        if (!op.sobrevivencia) return falha('?');
+        if (op.fome) { // clássico: só a tesoura tosa (receitas.js IDS.TESOURA)
+          if (!((e.itens[TESOURA] | 0) > 0)) return falha('?');
+          cai = [[LAS_OVELHA.includes(a.c | 0) ? a.c | 0 : LB, 1 + Math.floor(Math.random() * 3)]];
+          r.ferramenta = desgastar(e, TESOURA);
+        } else cai = [[LB, 1]];
+      }
       else {
         if (!op.sobrevivencia && !op.mercado) return falha('?');
         if (ehMonstro(String(a.b)) && !op.fome) return falha('?'); // monstro só existe no jogo clássico
