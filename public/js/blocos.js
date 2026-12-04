@@ -160,6 +160,7 @@ export const ITEM = {
   ACUCAR: 1011, BOLO: 1012, // cana-regras.js
   FATIA_MELANCIA: 1013, // cai da melancia (receitas.js); 9 fatias fazem a melancia de volta
   BOLA_NEVE: 1014, // cai do bloco de neve quebrado com pá; 4 bolas fazem o bloco de volta
+  TESOURA: 1015, // tosa a ovelha (1 a 3 lãs) e corta folhas, lã e teia rápido (receitas.js, quebra-regras.js)
   BALDE: 1009, // balde vazio: pega a água parada (fonte). Cheio, é a Água na mão; colocar a água devolve o balde
   // jogo clássico (receitas.js IDS): minérios, fornalha, ferramentas de ferro e diamante
   CARVAO: 1100, BARRA_FERRO: 1101, BARRA_OURO: 1102, DIAMANTE: 1103, CARNE_ASSADA: 1104,
@@ -195,6 +196,7 @@ export const ITENS = {
   [1012]: { nome: 'Bolo', tile: 158 },
   [1013]: { nome: 'Fatia de melancia', tile: 232 },
   [1014]: { nome: 'Bola de neve', tile: 233 },
+  [1015]: { nome: 'Tesoura', tile: 250 },
   [ITEM.CARVAO]: { nome: 'Carvão', tile: 173 },
   [ITEM.BARRA_FERRO]: { nome: 'Barra de ferro', tile: 174 },
   [ITEM.BARRA_OURO]: { nome: 'Barra de ouro', tile: 175 },
@@ -651,6 +653,14 @@ function pintarCriacao(img) {
   // ferro (cinza claro, brilho) e diamante (azul-piscina)
   const ferroC = hex(0xdfe3e8), ferroE = hex(0x8d949c), diaC = hex(0x5fe0d6), diaE = hex(0x1f8f8a);
   pintarTile(img, 178, ferramenta(picareta(ferroC, ferroE)));
+  // 250 tesoura: duas lâminas de ferro em X e dois cabos redondos vermelhos
+  pintarTile(img, 250, (x, y, r) => {
+    const lamina = (y <= 9 && (Math.abs(x - (4 + y * 0.75)) < 1.1 || Math.abs(x - (11 - y * 0.75)) < 1.1)) && y >= 1;
+    if (lamina) return var_(x + y < 12 ? ferroC : ferroE, r, 0.06);
+    if (Math.hypot(x - 7.5, y - 8.5) < 1.2) return var_(hex(0x4b4f55), r, 0.04); // o pino
+    for (const cx of [4.5, 10.5]) { const d = Math.hypot(x - cx, y - 12.5); if (d > 1.3 && d < 2.9) return var_(hex(0xc8323a), r, 0.06); }
+    return [0, 0, 0, 0];
+  });
   pintarTile(img, 179, ferramenta(machado(ferroC, ferroE)));
   pintarTile(img, 180, ferramenta(pa(ferroC, ferroE)));
   pintarTile(img, 181, ferramenta(picareta(diaC, diaE)));

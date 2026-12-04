@@ -483,6 +483,7 @@ export class Bichos {
       if (!this.lista.includes(b)) continue; // virou caça
       this.mover(b, dt);
       this.animar(b, dt, tempo);
+      if (b.tosada) this.lanCresce(b, dt);
     }
 
     if (dt > 0) this.moverBolas(dt, jog);
@@ -947,6 +948,25 @@ export class Bichos {
     if (b.e.segue) b.segue = 90;
     for (let k = 0; k < 4; k++) this.icone('coracao', b.x + (Math.random() - 0.5) * 0.8, b.y + b.e.alt * b.esc + 0.2 + k * 0.25, b.z + (Math.random() - 0.5) * 0.8, 1.2 + k * 0.2);
     return true;
+  }
+
+  // tesoura (como no clássico): a ovelha fica sem lã (o corpo afina) até a lã crescer de novo, comendo o capim
+  // (aqui: 1 a 2 min depois). Devolve true quando tosou.
+  tosar(b) {
+    if (b.especie !== 'ovelha' || b.filhote || b.tosada) return false;
+    b.tosada = 60 + Math.random() * 60;
+    const corpo = b.grupo.children[0];
+    if (corpo) corpo.scale.set(0.74, 0.8, 0.86);
+    this.som.bicho(b.e.som, false, b);
+    return true;
+  }
+  lanCresce(b, dt) {
+    if (!b.tosada) return;
+    b.tosada -= dt;
+    if (b.tosada > 0) return;
+    b.tosada = 0;
+    const corpo = b.grupo.children[0];
+    if (corpo) corpo.scale.set(1, 1, 1);
   }
 
   // trigo da mão: o adulto descansado fica apaixonado; o filhote cresce um pouco mais rápido (10%).

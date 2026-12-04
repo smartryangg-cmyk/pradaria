@@ -1558,7 +1558,7 @@ function mostrarQueCaiu(b) {
 // carinho na ovelha dá lã (uma vez a cada minuto por ovelha)
 const ondeBicho = (b) => ({ x: Math.round(b.x * 100) / 100, y: Math.round((b.y + 0.9) * 100) / 100, z: Math.round(b.z * 100) / 100 });
 function laDaOvelha(bicho) {
-  if (!sobrev() || bicho.especie !== 'ovelha') return;
+  if (!sobrev() || bicho.especie !== 'ovelha' || mercado.op.fome) return; // no jogo clássico a lã sai com a tesoura (tosar)
   const agora = performance.now();
   if (bicho.laEm && agora - bicho.laEm < 60000) return;
   bicho.laEm = agora;
@@ -2063,7 +2063,7 @@ function usar(ponto) {
   if (m.pessoa) { guerra.socar(m.pessoa); return; }
   if (m.veiculo) { garagem.pedirEntrar(m.veiculo); return; }
   if (m.chefe) { baterNaMariposa(); return; } // tocar nela também bate (no tablet o toque é o jeito mais fácil)
-  if (m.bicho) { if (!darTrigo(m.bicho)) fazerCarinho(m.bicho); return; }
+  if (m.bicho) { if (!darTrigo(m.bicho) && !tosar(m.bicho)) fazerCarinho(m.bicho); return; }
   if (m.aldeao) { conversarCom(m.aldeao); return; }
   if (m.trabalhador) { negocios.tocar(m.trabalhador); return; }
   const h = m.bloco;
@@ -2304,6 +2304,15 @@ function darTrigo(b) {
   if (sobrev() && qtd(B.TRIGO) < 1) { aviso('Acabou o trigo! Colha mais na plantação', 1600, 'milho'); return true; }
   if (!bichos.alimentar(b)) { aviso(b.filhote ? 'Esse filhote não come trigo' : b.amor > 0 ? 'Já está procurando um par' : 'Já comeu: descansando um pouco antes de outra cria', 1800, 'coracao'); return true; }
   if (sobrev()) mercado.enviar({ t: 'alimentar' });
+  return true;
+}
+// tesoura na ovelha (como no clássico): cai 1 a 3 lãs da cor dela e ela fica sem lã até crescer de novo
+const COR_LA = (b) => (b.r < 0.08 ? 19 : b.r < 0.18 ? 236 : 14); // rosa, cinza ou branca (modelos.js)
+function tosar(b) {
+  if (naMao() !== ITEM.TESOURA || b.especie !== 'ovelha') return false;
+  if (b.filhote || b.tosada) { aviso(b.filhote ? 'O filhote ainda não tem lã para tosar' : 'Essa ovelha já foi tosada: a lã cresce de novo', 1600, 'ovelha'); return true; }
+  if (!bichos.tosar(b)) return true;
+  if (sobrev()) mercado.enviar({ t: 'ev', e: 'la', c: COR_LA(b), ...ondeBicho(b) }, true);
   return true;
 }
 function fazerCarinho(b) { if (!bichos.carinho(b)) return; mercado.evento('carinho'); laDaOvelha(b); } // bicho selvagem: o toque espanta (não conta como carinho)

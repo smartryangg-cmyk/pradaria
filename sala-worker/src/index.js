@@ -947,7 +947,7 @@ export class Sala extends DurableObject {
         // cai no chão onde o bicho está (perto de quem fez; longe demais vai para os pés do jogador)
         const onde = [m.x, m.y, m.z].every(Number.isFinite) && Math.hypot(m.x - eu.p[0], m.z - eu.p[2]) <= 12 && Math.abs(m.y - eu.p[1]) <= 12
           ? [m.x, m.y, m.z] : [eu.p[0], eu.p[1] + 1, eu.p[2]];
-        m = { t: 'ev', e: m.e, b: m.b, f: m.f, x: onde[0], y: onde[1], z: onde[2] };
+        m = { t: 'ev', e: m.e, b: m.b, f: m.f, c: m.c | 0, x: onde[0], y: onde[1], z: onde[2] };
       }
       const r = await this.econAplicar(ws, eu, econ, m, m.t === 'ev');
       if (r && r.ok && r.cai && m.t === 'ev') await this.soltarNoChao(r.cai.map(([id, n]) => [id, n, m.x, m.y, m.z]), '', eu.uid);

@@ -34,7 +34,7 @@ export const IDS = {
   // blocos do clássico (blocos.js): tijolo de pedra e melancia; a fatia é item
   TIJOLO_PEDRA: 246, MELANCIA: 247, FATIA_MELANCIA: 1013,
   // neve, gelo e arenito (blocos-eras.js; o mundo clássico também tem)
-  GRAMA_NEVE: 137, GELO: 138, BLOCO_NEVE: 140, ARENITO: 146, ARENITO_ENTALHADO: 147, BOLA_NEVE: 1014,
+  GRAMA_NEVE: 137, GELO: 138, BLOCO_NEVE: 140, ARENITO: 146, ARENITO_ENTALHADO: 147, BOLA_NEVE: 1014, TESOURA: 1015,
   // armadura (armadura-regras.js): capacete, peitoral, calça e botas de couro, ferro e diamante
   CAPACETE_COURO: 1117, PEITORAL_COURO: 1118, CALCA_COURO: 1119, BOTAS_COURO: 1120,
   CAPACETE_FERRO: 1121, PEITORAL_FERRO: 1122, CALCA_FERRO: 1123, BOTAS_FERRO: 1124,
@@ -62,7 +62,7 @@ const VIDROS = new Set(VIDROS_CORES);
 export function geloViraAgua(de, z, abaixo) {
   return (de | 0) === I.GELO && !naBrasa(z) && abaixo !== 0;
 }
-export const ULTIMO_ITEM = 1014; // 1010 isqueiro (fogo-regras.js); 1011 açúcar, 1012 bolo (cana-regras.js); 1013 fatia de melancia; 1014 bola de neve
+export const ULTIMO_ITEM = 1015; // 1010 isqueiro (fogo-regras.js); 1011 açúcar, 1012 bolo (cana-regras.js); 1013 fatia de melancia; 1014 bola de neve; 1015 tesoura
 export const PRIMEIRO_CLASSICO = 1100, ULTIMO_CLASSICO = 1150; // itens do jogo clássico (minérios, fornalha, monstros, espadas, armadura, encantar, Brasa, poções 1134..1144, vara de brasa 1145, Céu Partido 1150)
 export const MAIOR_ITEM = ULTIMO_CLASSICO;
 export const MAX_BLOCO = 255;
@@ -118,7 +118,9 @@ export function oQueCai(b, x = 0, y = 0, z = 0, natural = true, mao = 0, classic
   if ((b === I.VIDRO || VIDROS.has(b)) && !(FERRAMENTAS[mao] && FERRAMENTAS[mao][0] === 'picareta')) return [];
   if (b >= 215 && b <= 219) return []; // lava não se quebra: só sai com balde (lava-regras.js)
   if (b === 222) return []; // fogo (fogo-regras.js)
-  if (b === 245) return mao >= 1113 && mao <= 1116 ? [[I.TEIA, 1]] : []; // teia: só a espada tira o fio (com a mão some)
+  if (b === 245) return (mao >= 1113 && mao <= 1116) || mao === I.TESOURA ? [[I.TEIA, 1]] : []; // teia: só a espada ou a tesoura tiram o fio (com a mão some)
+  const folha = b === I.FOLHAS || b === 72 || b === 74;
+  if (folha && mao === I.TESOURA) return [[b, 1]]; // tesoura: a folha sai inteira
   if (b === I.GELO) return []; // gelo quebrado não dá nada (como no clássico)
   if (b === I.BLOCO_NEVE) return FERRAMENTAS[mao] && FERRAMENTAS[mao][0] === 'pa' ? [[I.BOLA_NEVE, 4]] : []; // só com pá: 4 bolas de neve
   if (b === I.MELANCIA) return [[I.FATIA_MELANCIA, 3 + (sorteio(x, y, z) % 5)]]; // melancia: 3 a 7 fatias (como no clássico)
@@ -136,6 +138,7 @@ export function oQueCai(b, x = 0, y = 0, z = 0, natural = true, mao = 0, classic
   // eles também nascem crescendo (trigo plantado, muda que virou árvore; a sala confere), e render é o motivo de plantar
   const cresce = b === I.TRIGO || b === I.FOLHAS || b === 72 || b === 74;
   if (natural || cresce) (EXTRA[b] || []).forEach(([chance, item], i) => { if (sorteio(x + i * 31, y, z - i * 17) < chance) r.push([item, 1]); });
+  if (classico && folha) r.shift(); // clássico: sem tesoura a folha não vem, só o graveto ou a muda de vez em quando
   return r;
 }
 
@@ -222,6 +225,7 @@ export const RECEITAS = [
   { id: 'pa-diamante', faz: [I.PA_DIAMANTE, 1], usa: [[I.DIAMANTE, 1], [I.GRAVETO, 2]], bancada: true, grupo: 'ferramentas', forma: ['D', 'G', 'G'] },
   { id: 'espada-madeira', faz: [I.ESPADA_MADEIRA, 1], usa: [[I.TABUAS, 2], [I.GRAVETO, 1]], bancada: true, grupo: 'ferramentas', forma: ['T', 'T', 'G'] },
   { id: 'espada-pedra', faz: [I.ESPADA_PEDRA, 1], usa: [[I.PEDRA, 2], [I.GRAVETO, 1]], bancada: true, grupo: 'ferramentas', forma: ['P', 'P', 'G'] },
+  { id: 'tesoura', faz: [I.TESOURA, 1], usa: [[I.BARRA_FERRO, 2]], grupo: 'ferramentas', soClassico: true, forma: ['.F', 'F.'] }, // tosa a ovelha e corta folhas
   { id: 'espada-ferro', faz: [I.ESPADA_FERRO, 1], usa: [[I.BARRA_FERRO, 2], [I.GRAVETO, 1]], bancada: true, grupo: 'ferramentas', forma: ['F', 'F', 'G'] },
   { id: 'espada-diamante', faz: [I.ESPADA_DIAMANTE, 1], usa: [[I.DIAMANTE, 2], [I.GRAVETO, 1]], bancada: true, grupo: 'ferramentas', forma: ['D', 'D', 'G'] },
   // armadura (só no jogo clássico, onde ela protege: armadura-regras.js)
@@ -498,7 +502,7 @@ export function criarEm(itens, r, temBancada, limite = false) {
 // e.desg[id] = lista com o uso já gasto de cada ferramenta desse tipo (a primeira é a da mão: gasta primeiro).
 // Quebrar um bloco com a ferramenta gasta 1 (plantas e coisas de um toque não); acender com o isqueiro gasta 1.
 // Quando chega no máximo, a ferramenta quebra. Largar no chão leva o desgaste junto (pegar de volta não conserta).
-export const DURA = { 1001: 59, 1003: 59, 1005: 59, 1002: 131, 1004: 131, 1006: 131, 1010: 64, 1105: 250, 1106: 250, 1107: 250, 1108: 1561, 1109: 1561, 1110: 1561, 1113: 59, 1114: 131, 1115: 250, 1116: 1561, ...DURA_ARMADURA };
+export const DURA = { 1015: 238, 1001: 59, 1003: 59, 1005: 59, 1002: 131, 1004: 131, 1006: 131, 1010: 64, 1105: 250, 1106: 250, 1107: 250, 1108: 1561, 1109: 1561, 1110: 1561, 1113: 59, 1114: 131, 1115: 250, 1116: 1561, ...DURA_ARMADURA };
 // o número guarda os usos e o encanto (encantos-regras.js): os usos não passam do que a coisa aguenta
 const lim = (id, v) => { const w = limparMascara(id, v); return BASE * mascaraDe(w) + Math.max(0, Math.min(duraDe(id, w) - 1, usosDe(w))); };
 // desgaste válido para n ferramentas id (lista de números; o que faltar é ferramenta nova)
