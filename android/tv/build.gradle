@@ -35,6 +35,8 @@ android {
             signingConfig signingConfigs.release
         }
     }
+    // o jogo (assets/jogo) vai sem compressão: o tablet fraco não precisa descomprimir ~2,7 MB a cada abertura
+    androidResources { noCompress 'js', 'mjs', 'css', 'html', 'json', 'svg', 'webmanifest' }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

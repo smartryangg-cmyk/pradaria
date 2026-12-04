@@ -1293,6 +1293,27 @@ export class Mundo {
     return pend.length + (this.montagem ? 1 : 0);
   }
 
+  // pouca memória (aviso do Android): larga já as malhas fora do raio de visão e os pedaços/terrenos prontos
+  // um pouco mais longe (o laço normal só larga a R+5). As edições ficam em this.edicoes: nada se perde,
+  // o pedaço é refeito se o jogador voltar.
+  aliviarMemoria(px, pz) {
+    const pcx = Math.floor(px / CX), pcz = Math.floor(pz / CZ), R = this.raio;
+    let largados = 0;
+    for (const [k, c] of this.chunks) {
+      const d2 = (c.cx - pcx) ** 2 + (c.cz - pcz) ** 2;
+      if (c.temMalha && d2 > (R + 1) * (R + 1)) {
+        for (const m of [c.malha, c.agua]) if (m) { this.cena.remove(m); m.geometry.dispose(); }
+        c.malha = c.agua = null; c.temMalha = false; c.sujo = true;
+      }
+      if (d2 > (R + 3) * (R + 3) && !(this.montagem && this.montagem.c === c)) { this.chunks.delete(k); largados++; }
+    }
+    for (const k of this.prontos.keys()) {
+      const [a, b] = k.split(',').map(Number);
+      if ((a - pcx) ** 2 + (b - pcz) ** 2 > (R + 3) * (R + 3)) this.prontos.delete(k);
+    }
+    return largados;
+  }
+
   // raio (DDA) a partir da câmera: retorna bloco atingido e a face
   // Estilo Natural 3D: o chão desenhado (arredondado) fica mais baixo que o topo do bloco nas beiradas e
   // declives. Devolve a altura do chão DESENHADO em (x, z) logo abaixo de y (ou null), para pôr os pés

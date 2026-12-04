@@ -1007,6 +1007,24 @@ body.modo-tv .marca-dagua { font-size: 14px; }
 .forno-seta { position: relative; }
 .forno-seta i { position: absolute; left: 2px; bottom: -4px; height: 4px; width: 0; background: var(--verde-borda, #4a9a2a); border-radius: 2px; }
 @media (max-width: 480px) { .forno-col .slot-inv, .inv-criar.forno .slot-inv { width: 40px; } #grade .slot-inv.forno-s { width: 48px; } }
+/* suporte de poções (main.js): o cristal de brasa (fogo) à esquerda com a barrinha do fogo que sobra; no meio o
+   ingrediente em cima, o progresso descendo e os 3 frascos embaixo, lado a lado (como no clássico) */
+.inv-criar.suporte { gap: 14px; align-items: center; }
+.sup-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.sup-meio { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.sup-frascos { display: flex; gap: 6px; }
+.inv-criar.suporte .slot-inv { width: 48px; }
+.sup-fogo { display: flex; align-items: center; gap: 4px; }
+.sup-fogo .ic-svg { width: 20px; height: 20px; flex: none; }
+.sup-fogo b { position: relative; display: block; width: 34px; height: 7px; border-radius: 4px; background: #5a4630; border: 1px solid #3b2f22; overflow: hidden; }
+.sup-fogo i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, #ff8a2a, #ffe066); }
+.sup-bolhas { position: relative; display: block; width: 12px; height: 30px; border-radius: 6px; background: #d9cbb0; border: 2px solid #8a7556; overflow: hidden; }
+.sup-bolhas i { position: absolute; left: 0; right: 0; top: 0; height: 0; background: linear-gradient(#bfe9ff, #6fb8e8); }
+/* bolhas: um pseudo-elemento só, subindo com transform (barato para tablet fraco) */
+.suporte.fazendo .sup-bolhas::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 200%; pointer-events: none; background: radial-gradient(circle at 30% 50%, rgba(255, 255, 255, .85) 1.5px, transparent 2.2px) 0 0 / 100% 10px, radial-gradient(circle at 70% 50%, rgba(255, 255, 255, .7) 1.2px, transparent 1.8px) 0 5px / 100% 10px; animation: supBolhas 1.4s linear infinite; }
+@keyframes supBolhas { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+@media (prefers-reduced-motion: reduce) { .suporte.fazendo .sup-bolhas::after { animation: none; } }
+@media (max-width: 480px) { .inv-criar.suporte { gap: 10px; } .inv-criar.suporte .slot-inv { width: 40px; } .sup-frascos { gap: 4px; } .sup-bolhas { height: 24px; } }
 /* janela do clássico (sobrevivência): sem título grande, abas e texto de ajuda; o nome do que está aberto
    em cima à esquerda, livro de receitas e mover rápido (toque) à direita, Fechar vira um X no canto */
 #inventario.classico .caixa { position: relative; width: auto; max-width: 100%; padding: 14px 14px 16px; gap: 0; max-height: calc(100dvh - 24px); overflow-y: auto; }
@@ -1050,6 +1068,21 @@ body.modo-tv .marca-dagua { font-size: 14px; }
 .data-nasc select { font: inherit; font-size: 17px; font-weight: 700; padding: 10px 6px; border-radius: 14px; border: 3px solid var(--borda); background: #fff; color: var(--txt); min-width: 0; }
 #idade-data { margin: 4px 0 2px; }
 body.morto #aviso, body.morto #dica-toque { display: none !important; }
+/* efeitos ativos (poções) no HUD: em cima à direita, à esquerda do minimapa (embaixo dele ficam o chat e o feed);
+   pequenos, fundo semi-transparente, sem blur nem sombra (regra do HUD) */
+#efeitos { position: absolute; top: calc(var(--topo-fim) + 10px); right: calc(max(10px, env(safe-area-inset-right)) + var(--mm) + 12px); display: flex; flex-direction: column; align-items: flex-end; gap: 4px; pointer-events: none; }
+.efeito { --ef: #fff; display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 4px; border-radius: 10px; border-left: 3px solid var(--ef); background: var(--hud-fundo); color: #fff; font-size: 12px; font-weight: 800; line-height: 1.1; white-space: nowrap; opacity: .9; }
+.efeito .ic-svg { width: 18px; height: 18px; flex: none; color: var(--ef); }
+.efeito b { font-weight: 800; }
+.efeito em { font-style: normal; font-weight: 700; color: #e9e2d2; font-variant-numeric: tabular-nums; }
+.efeito.ef-rapidez { --ef: #5cd6e6; }
+.efeito.ef-forca { --ef: #c8322e; }
+.efeito.ef-forca .ic-svg { color: #e8554f; }
+body.morto #efeitos { display: none !important; }
+/* celular em pé: só ícone e tempo, para não encostar nas moedas da esquerda */
+@media (max-width: 480px) { .efeito b { display: none; } .efeito { padding: 2px 6px 2px 3px; font-size: 11px; } }
+/* celular deitado: os botões do chat ficam à esquerda do minimapa, então os efeitos descem para baixo deles */
+@media (max-height: 480px) { #efeitos { top: calc(var(--topo-fim) + 62px); } }
 
 /* mesa de encantar (encantos-regras.js): a coisa e a pedra-azul à esquerda, as 3 ofertas à direita */
 .inv-cima.c-mesa { justify-content: center; padding: 4px 0; }
@@ -1095,7 +1128,10 @@ body.morto #aviso, body.morto #dica-toque { display: none !important; }
   #grade .bt-ic { width: 32px; height: 32px; }
   .grade-criar.w2, .grade-criar.w3 { grid-template-columns: repeat(var(--n, 3), var(--s)); }
   .grade-criar.w2 { --n: 2; }
-  .grade-criar .slot-inv, .forno-col .slot-inv, .inv-criar.forno .slot-inv { width: var(--s); }
+  .grade-criar .slot-inv, .forno-col .slot-inv, .inv-criar.forno .slot-inv, .inv-criar.suporte .slot-inv { width: var(--s); }
+  .inv-criar.suporte { gap: 10px; }
+  .sup-frascos { gap: 3px; }
+  .sup-bolhas { height: calc(var(--s) * .5); min-height: 14px; }
   #grade .slot-inv.saida, #grade .slot-inv.forno-s { width: calc(var(--s) + 8px); }
   .inv-bau { grid-template-columns: repeat(9, calc(var(--s) * .8)); gap: 3px; }
   .inv-boneco { width: 70px; min-height: calc(var(--s) * 3); }
@@ -1106,3 +1142,8 @@ body.morto #aviso, body.morto #dica-toque { display: none !important; }
   #inventario.classico #grade:has(.c-bau) { --s: clamp(24px, min(calc((100dvh - 118px) / 4), calc((100vw - 170px) / 18)), 46px); }
   #grade:has(.c-bau) .inv-bau { grid-template-columns: repeat(9, var(--s)); }
 }
+/* ---------- dentro do app (html.app, marcado por js/app.js): nada com cara de site ---------- */
+html, body { overscroll-behavior: none; }
+html.app * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-user-drag: none; }
+html.app input, html.app textarea, html.app select, html.app [contenteditable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+html.app button, html.app a, html.app label, html.app summary { cursor: default; }
