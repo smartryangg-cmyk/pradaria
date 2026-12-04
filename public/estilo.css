@@ -1106,3 +1106,8 @@ body.morto #aviso, body.morto #dica-toque { display: none !important; }
   #inventario.classico #grade:has(.c-bau) { --s: clamp(24px, min(calc((100dvh - 118px) / 4), calc((100vw - 170px) / 18)), 46px); }
   #grade:has(.c-bau) .inv-bau { grid-template-columns: repeat(9, var(--s)); }
 }
+/* ---------- dentro do app (html.app, marcado por js/app.js): nada com cara de site ---------- */
+html, body { overscroll-behavior: none; }
+html.app * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-user-drag: none; }
+html.app input, html.app textarea, html.app select, html.app [contenteditable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+html.app button, html.app a, html.app label, html.app summary { cursor: default; }

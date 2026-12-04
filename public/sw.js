@@ -12,7 +12,7 @@ const BASICO = [
   '/js/formas.js', '/js/formas-defs.js',
   '/js/texturas.js', '/js/texturas-worker.js',
   '/js/guerra.js', '/js/guerra-npc.js', '/js/guerra-mapa.js', '/js/guerra-veiculos.js',
-  '/tv.css', '/js/tv.js', '/vendor/qrcode.mjs', '/js/qr.js', '/controle.html', '/js/controle-celular.js', '/js/tela-dividida.js', '/tv-dupla', '/js/tv-dupla.js',
+  '/tv.css', '/js/tv.js', '/vendor/qrcode.mjs', '/js/qr.js', '/controle.html', '/js/controle-celular.js', '/js/tela-dividida.js', '/js/app.js', '/tv-dupla', '/js/tv-dupla.js',
 ];
 
 self.addEventListener('install', (e) => {
