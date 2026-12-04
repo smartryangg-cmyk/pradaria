@@ -26,10 +26,10 @@ export const TOPO_ILHA = 56;   // altura do chão da ilha grande
 export const R_ILHA = 64;      // raio da ilha grande
 export const R_PILARES = 42;   // os pilares ficam numa roda em volta do meio
 export const N_PILARES = 8;
-// o portal de volta (3x3 no meio da ilha, numa bacia de rocha-mãe). Por enquanto nasce aceso; quando a
-// Mariposa-Rainha existir, troque para false: a bacia nasce vazia e quem vence o chefe acende o portal
-// pondo PORTAL_CEU nas celulasVolta() (a sala aceita esse portal pelas edições, como o do santuário).
-export const VOLTA_ACESA = true;
+// o portal de volta (3x3 no meio da ilha, numa bacia de rocha-mãe). A bacia nasce vazia: quem vence a
+// Mariposa-Rainha (mariposa-regras.js) acende o portal pondo PORTAL_CEU nas celulasVolta(), guardado nas
+// edições do mundo (sem internet no aparelho; online a sala grava e manda para todos).
+export const VOLTA_ACESA = false;
 export const celulasVolta = () => { const l = []; for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) l.push([dx, TOPO_ILHA, MEIO_CEU + dz]); return l; };
 // onde quem chega pelo portal aparece (em cima da ilha, longe dos pilares e do portal de volta)
 export const CHEGADA = [0, TOPO_ILHA + 1, MEIO_CEU + 24];

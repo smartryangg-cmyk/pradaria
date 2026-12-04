@@ -18,6 +18,9 @@ import {
   naCeu, MOLDURA, MOLDURA_OLHO, PORTAL_CEU, PEDRA_CLARA, CRISTAL, ITEM_OLHO, blocoCeu, santuarioEm, molduras, vaoSantuario,
   blocoSantuario, CHEGADA, PERTO_PORTAL,
 } from '../../public/js/ceu-regras.js';
+import {
+  estadoNovo, normalizarEstado, vidaAgora, fixar, golpear, golpeValido, pertoDaLuta, cristaisVivos, portalDaVitoria, cristais as cristaisDoCeu,
+} from '../../public/js/mariposa-regras.js';
 const MESA_ENCANTAR = 194;
 const FORNALHA = 188;
 import { Chao, publico, podePegar, pertoParaPegar, podeNoChao, MAX_LARGAR } from '../../public/js/regras-chao.js';
@@ -581,6 +584,8 @@ export class Sala extends DurableObject {
       const ed = await this.carregarEdicoes();
       const k = x + ',' + y + ',' + z;
       if (ed.has(k) && ed.get(k) >= MOLDURA && ed.get(k) <= PORTAL_CEU) return; // olho encaixado e portal aceso ficam
+      // um cristal do Céu vai mudar: a cura da Mariposa-Rainha até agora fica guardada (daí a conta muda)
+      if (naCeu(z) && this.info && this.info.classico && cristaisDoCeu(this.info.semente).some((c) => c[0] === x && c[1] === y && c[2] === z)) await this.mariposaFixar(ed);
       // sem "j" (não foi a mão do jogador): só toques (porta, forno, alavanca...) e a física (areia caindo, folhas...)
       // no mundo de Guerra o forte inimigo (radar, canhões) é destruído pelos tiros: some bloco do mundo original
       // sem a mão do jogador. O que alguém construiu (já está nas edições) continua protegido.
@@ -991,6 +996,8 @@ export class Sala extends DurableObject {
       await this.portal(ws, eu, m);
     } else if (m.t === 'ceu-encaixar' || m.t === 'ceu-ir') {
       await this.ceu(ws, eu, m);
+    } else if (m.t === 'mariposa-ver' || m.t === 'mariposa-golpe') {
+      await this.mariposa(ws, eu, m);
     } else if (m.t === 'encantar') {
       // mesa de encantar (encantos-regras.js): a mesa tem que estar ali (colocada por alguém) e a pessoa perto;
       // as estantes contam só as que a sala vê em volta (o aparelho não ganha oferta mais forte dizendo que tem mais)
@@ -1356,6 +1363,55 @@ export class Sala extends DurableObject {
     eu.p = eu.pv = para; eu.pvEm = Date.now(); // atravessou: não é andar
     ws.serializeAttachment(eu);
     ws.send(JSON.stringify({ t: 'ceu-vai', p: para, ceu: ida }));
+  }
+
+  // Mariposa-Rainha (mariposa-regras.js): o chefe do Céu Partido, o mesmo para todos no mundo. A sala guarda a
+  // vida (com a hora) e se já foi vencida; os cristais que curam são os blocos do Céu (edições ou o terreno).
+  async mariposaEstado() {
+    if (!this.chefe) this.chefe = normalizarEstado(await this.ctx.storage.get('mariposa'));
+    return this.chefe;
+  }
+  mariposaVivos(ed) {
+    const sem = this.info.semente;
+    return cristaisVivos(sem, (a, b, c) => { const k = a + ',' + b + ',' + c; return ed.has(k) ? ed.get(k) : blocoCeu(sem, a, b, c); }).length;
+  }
+  mariposaMsg(e, vivos) { return JSON.stringify({ t: 'mariposa', v: Math.round(vidaAgora(e, Date.now(), vivos) * 100) / 100, cristais: vivos, vencida: e.vencida, agora: Date.now() }); }
+  async mariposaFixar(ed) {
+    const e = await this.mariposaEstado();
+    if (e.vencida) return;
+    fixar(e, Date.now(), this.mariposaVivos(ed));
+    await this.ctx.storage.put('mariposa', e);
+  }
+  async mariposa(ws, eu, m) {
+    if (!(this.info && this.info.classico)) return;
+    const ed = await this.carregarEdicoes(), e = await this.mariposaEstado(), vivos = this.mariposaVivos(ed);
+    if (m.t === 'mariposa-ver') {
+      if (!this.balde(ws, eu, 'mv', 3, 2000)) return;
+      return ws.send(this.mariposaMsg(e, vivos));
+    }
+    // golpe: no máximo 3 por segundo, de quem está no Céu perto dela (a sala sabe onde ela voa: é pelo relógio)
+    if (e.vencida || !this.balde(ws, eu, 'mg', 3, 1000)) return;
+    const dano = Number(m.d);
+    if (!Number.isFinite(dano) || dano <= 0) return;
+    const agora = Date.now();
+    if (!golpeValido(this.info.semente, eu.pv || eu.p, agora / 1000)) return;
+    const caiu = golpear(e, dano, agora, vivos);
+    await this.ctx.storage.put('mariposa', e);
+    if (caiu) {
+      // vencida: o portal de volta acende para todos (fica nas edições: não quebra) e quem estava na luta ganha experiência
+      for (const [x, y, z, b] of portalDaVitoria()) {
+        const k = x + ',' + y + ',' + z;
+        ed.set(k, b); await this.ctx.storage.put('b:' + k, b);
+        this.enviarTodos({ t: 'bloco', x, y, z, b });
+      }
+      const op = this.op();
+      for (const w of this.ctx.getWebSockets()) {
+        const j = w.deserializeAttachment();
+        if (!j || !pertoDaLuta(j.pv || j.p)) continue;
+        if (econLigada(op) && op.fome) await this.econAplicar(w, j, await this.econDe(j.uid), { t: 'chefe' }, true);
+      }
+    }
+    this.enviarTodos(JSON.parse(this.mariposaMsg(e, vivos)));
   }
 
   // moedas, coleta e objetivos de cada jogador (por conta), guardados aqui na sala

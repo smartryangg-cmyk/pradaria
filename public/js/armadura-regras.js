@@ -20,7 +20,7 @@ export const parteDe = (id) => (ARMADURA[id] ? ARMADURA[id][0] : -1);
 export const DURA_ARMADURA = Object.fromEntries(Object.entries(ARMADURA).map(([id, a]) => [id, a[3]]));
 
 // o que machuca de fora: a armadura segura
-export const PROTEGE = new Set(['bicho', 'monstro', 'fogo', 'lava']);
+export const PROTEGE = new Set(['bicho', 'monstro', 'fogo', 'lava', 'mariposa']); // mariposa: o pó da Mariposa-Rainha
 
 // soma das peças vestidas (ids)
 export function defesa(ids) {

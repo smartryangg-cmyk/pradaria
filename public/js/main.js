@@ -75,6 +75,7 @@ import { jogo as dadosJogo } from './jogos.js';
 import { criarPortal } from './portal.js';
 import { naBrasa } from './brasa-regras.js';
 import { criarPortalCeu } from './portal-ceu.js';
+import { criarMariposa } from './mariposa.js';
 import { naCeu, MOLDURA as MOLDURA_CEU, PORTAL_CEU } from './ceu-regras.js';
 import { mostrarCreditos, pularCreditos, creditosAbertos, marcarZerado, zerou } from './creditos.js';
 import { protegerAtalhos } from './atalhos.js';
@@ -1698,7 +1699,7 @@ function quadroComer(dt) {
   salvarCorpo();
   desenharBarra();
 }
-const MORREU = { fome: 'Morreu de fome', queda: 'Caiu de muito alto', lava: 'Tentou nadar na lava', fogo: 'Queimou no fogo', agua: 'Ficou sem ar debaixo da água', bicho: 'Um bicho bravo te pegou', monstro: 'Um monstro da noite te pegou', vazio: 'Caiu no vazio do Céu Partido' };
+const MORREU = { mariposa: 'O pó da Mariposa-Rainha te pegou', fome: 'Morreu de fome', queda: 'Caiu de muito alto', lava: 'Tentou nadar na lava', fogo: 'Queimou no fogo', agua: 'Ficou sem ar debaixo da água', bicho: 'Um bicho bravo te pegou', monstro: 'Um monstro da noite te pegou', vazio: 'Caiu no vazio do Céu Partido' };
 function morrer() {
   if (morto) return;
   morto = true; pararComer();
@@ -1760,6 +1761,21 @@ const portalCeu = criarPortalCeu({
     if (corpoCama && ehCama(mundo.bloco(corpoCama[0], corpoCama[1], corpoCama[2]))) return [corpoCama[0] + 0.5, corpoCama[1] + 1.02, corpoCama[2] + 0.5];
     const p = acharInicio(); return [p.x, p.y, p.z];
   },
+  // voltou do Céu pelo portal de volta (que só acende vencendo a Mariposa-Rainha): na primeira vez, os créditos
+  voltou: () => {
+    const k = mundoDoZerar();
+    if (zerou(k)) return;
+    marcarZerado(k);
+    setTimeout(() => abrirCreditos(() => aviso('Você zerou o Pradaria! O mundo continua seu', 4000, 'estrela')), 700);
+  },
+});
+// Mariposa-Rainha (mariposa.js, mariposa-regras.js): o chefe do Céu Partido
+const mariposa = criarMariposa({
+  mundo: () => mundo, jog: () => (jogando && !morto ? jog : null), sala: () => sala, aviso, som, cena, mercado,
+  classico: () => !!(mundo && mundo.gen) && vida.classico(),
+  dificuldade: () => opcoesMundo.dificuldade,
+  ferir: (n) => { if (danoDeFora(n, 'mariposa')) som.tom(200, 0.15, { tipo: 'sine', vol: 0.3, ate: 120 }); },
+  chave: () => (modo === 'online' && mundoAtual ? 'online.' + mundoAtual.codigo : 'pradaria.mariposa.local.' + (mundo ? mundo.semente : '')),
 });
 // cama: deitar de noite pula para a manhã (online, quando todo mundo deita)
 const cama = criarCama({
@@ -1843,6 +1859,8 @@ function mirar(ponto, alcance = 6) {
   const hb = mundo.raycast(o, dir, alcance);
   const hp = guerra.atingir(o, dir, hb ? hb.t + 0.01 : alcance); // policiais, presos e soldados (mundo de Guerra)
   if (hp) return { bloco: null, bicho: null, pessoa: hp.npc };
+  const hm = mariposa.atingir(o, dir, hb ? hb.t + 0.01 : alcance); // a Mariposa-Rainha (Céu Partido)
+  if (hm) return { bloco: null, bicho: null, chefe: true };
   const ha = bichos.atingir(o, dir, hb ? hb.t + 0.01 : alcance);
   const hv = aldeoes.atingir(o, dir, ha ? ha.t : hb ? hb.t + 0.01 : alcance);
   const ht = negocios.atingir(o, dir, hv ? hv.t : ha ? ha.t : hb ? hb.t + 0.01 : alcance);
@@ -1861,6 +1879,7 @@ function usar(ponto) {
   const m = mirar(ponto);
   if (m.pessoa) { guerra.socar(m.pessoa); return; }
   if (m.veiculo) { garagem.pedirEntrar(m.veiculo); return; }
+  if (m.chefe) { baterNaMariposa(); return; } // tocar nela também bate (no tablet o toque é o jeito mais fácil)
   if (m.bicho) { if (!darTrigo(m.bicho)) fazerCarinho(m.bicho); return; }
   if (m.aldeao) { conversarCom(m.aldeao); return; }
   if (m.trabalhador) { negocios.tocar(m.trabalhador); return; }
@@ -2063,6 +2082,20 @@ function baterNoBicho(b) {
   mostrarRecarga();
   if (r && !b.vidaMax) aviso('O cachorro é seu amigo! Faça carinho com um toque rápido', 2200, 'coracao');
 }
+// bater na Mariposa-Rainha: o mesmo golpe de bater num bicho (dano da mão, recarga, crítico caindo de um pulo)
+function baterNaMariposa() {
+  const agora = performance.now(), carga = cargaGolpe();
+  const segurando = agora - tentouEm < 330;
+  tentouEm = agora;
+  if (segurando && carga < 0.95) return;
+  const critico = carga > 0.9 && !jog.noChao && !jog.naAgua && !jog.voando && jog.vel.y < 0;
+  const dano = (golpeDe(naMao())[0] + bonusAfiada(encDe(naMao(), 'afiada'))) * (0.2 + 0.8 * carga * carga) * (critico ? 1.5 : 1);
+  if (!mariposa.bater(dano)) return;
+  vida.cansar(0.1);
+  if (sobrev()) mercado.golpe(naMao());
+  golpeEm = agora;
+  mostrarRecarga();
+}
 // barrinha da recarga embaixo da mira (some quando enche)
 let recargaRaf = 0;
 function mostrarRecarga() {
@@ -2101,6 +2134,7 @@ function quebrar(ponto) {
   const m = mirar(ponto);
   if (m.pessoa) { guerra.socar(m.pessoa); return; }
   if (m.veiculo) return;
+  if (m.chefe) { baterNaMariposa(); return; }
   if (m.bicho) { baterNoBicho(m.bicho); return; }
   if (m.aldeao) { conversarCom(m.aldeao); return; }
   if (m.trabalhador) { negocios.tocar(m.trabalhador); return; }
@@ -2642,6 +2676,7 @@ async function jogarOnline(m, volta = null) {
     'chao-pegou': (msg) => drops.recebeuPegou(msg, (j) => { const o = outros.get(j); return o ? o.grupo.position.clone().setY(o.grupo.position.y + 0.9) : null; }),
     econ: (msg) => { mercado.recebeu(msg.s, msg.feitos, msg.msg, msg); desenharBarra(); },
     'portal-vai': (msg) => portal.recebeu(msg), // resposta da sala ao atravessar (portal.js)
+    mariposa: (msg) => mariposa.recebeu(msg), // vida da Mariposa-Rainha (a sala guarda, o mesmo chefe para todos)
     'ceu-vai': (msg) => portalCeu.recebeu(msg), // resposta da sala ao entrar no portal do céu (portal-ceu.js)
     'econ-erro': (msg) => mercado.erro(msg.msg, msg),
     // o dono editou o mundo: nome novo vale na hora; opções novas recarregam o mundo (no mesmo lugar)
@@ -3002,6 +3037,7 @@ function laco(agora) {
       queimarNoFogo(dt);
       vinhetaPortal(portal.quadro(dt));
       portalCeu.quadro(dt);
+      mariposa.quadro(dt);
       if ((jog.noChao || jog.naAgua) && Math.floor(jog.passo / 1.8) !== ultimoPasso) { ultimoPasso = Math.floor(jog.passo / 1.8); som.passo(jog.naAgua ? 'agua' : chaoDe(jog.pos.x, jog.pos.y, jog.pos.z), visao.agachado ? 0.18 : visao.correndo ? 0.45 : 0.35); }
     }
   }
@@ -3255,4 +3291,4 @@ if (conta.token) abrirJogos().then(() => entrarNoPedido());
 else mostrarMenu('m-inicio');
 
 // modo de teste automatizado
-if (location.hash === '#teste') { window.__jogo = { get ctrl() { return ctrl; }, amigo: { entrou: (j) => adicionarOutro(j), pos: recebeuPos }, get outros() { return outros.size; }, get outrosLista() { return [...outros.values()]; }, get sala() { return sala; }, get mundoAtual() { return mundoAtual; }, get jog() { return jog; }, get mundo() { return mundo; }, get bichos() { return bichos; }, agua, get aldeoes() { return aldeoes; }, garagem, visao, chat, personagem, get meuSkin() { return meuSkin(); }, mercado, conversarCom, comoJogador, vida, opcoesMundo, get tempoDia() { return tempoDia; }, set dia(v) { tempoDia = v; }, get dia() { return tempoDia; }, get barra() { return barra; }, set slot(v) { slotSel = v; }, get inv() { return inv; }, abrirInventario, bancadaPerto, camera, cena, graf, pos, renderer, ajustes, calib, vigiarDesempenho, palpiteGrafico, opcoesGraficas, jogarLocal, usar, quebrar, cmd, mapa, mecanismos, armas, get pausado() { return pausado; }, guerra, drops, largarDaMao, tv, get plantacoes() { return plantacoes; }, get escav() { return escav; }, get rachas() { return rachas; }, get cq() { return cq; }, som, fornos, get fornoAberto() { return fornoAberto; }, baus, get bauAberto() { return bauAberto; }, get mesaAberta() { return mesaAberta; }, ofertasDaMesa, estantesDaMesa, portal, creditos: abrirCreditos, zerou: () => zerou(mundoDoZerar()), marcarZerado: () => marcarZerado(mundoDoZerar()), portalCeu }; }
+if (location.hash === '#teste') { window.__jogo = { get ctrl() { return ctrl; }, amigo: { entrou: (j) => adicionarOutro(j), pos: recebeuPos }, get outros() { return outros.size; }, get outrosLista() { return [...outros.values()]; }, get sala() { return sala; }, get mundoAtual() { return mundoAtual; }, get jog() { return jog; }, get mundo() { return mundo; }, get bichos() { return bichos; }, agua, get aldeoes() { return aldeoes; }, garagem, visao, chat, personagem, get meuSkin() { return meuSkin(); }, mercado, conversarCom, comoJogador, vida, opcoesMundo, get tempoDia() { return tempoDia; }, set dia(v) { tempoDia = v; }, get dia() { return tempoDia; }, get barra() { return barra; }, set slot(v) { slotSel = v; }, get inv() { return inv; }, abrirInventario, bancadaPerto, camera, cena, graf, pos, renderer, ajustes, calib, vigiarDesempenho, palpiteGrafico, opcoesGraficas, jogarLocal, usar, quebrar, cmd, mapa, mecanismos, armas, get pausado() { return pausado; }, guerra, drops, largarDaMao, tv, get plantacoes() { return plantacoes; }, get escav() { return escav; }, get rachas() { return rachas; }, get cq() { return cq; }, som, fornos, get fornoAberto() { return fornoAberto; }, baus, get bauAberto() { return bauAberto; }, get mesaAberta() { return mesaAberta; }, ofertasDaMesa, estantesDaMesa, portal, creditos: abrirCreditos, zerou: () => zerou(mundoDoZerar()), marcarZerado: () => marcarZerado(mundoDoZerar()), portalCeu, mariposa, baterNaMariposa, mirar }; }

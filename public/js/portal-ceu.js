@@ -13,7 +13,7 @@ import {
 import { naBrasa } from './brasa-regras.js';
 
 export function criarPortalCeu(j) {
-  // j: { mundo(), jog(), sala(), classico(), sobrev(), mercado, aviso, som, cena, teleportar(x,y,z,yaw,txt), volta() -> [x,y,z] }
+  // j: { mundo(), jog(), sala(), classico(), sobrev(), mercado, aviso, som, cena, teleportar(x,y,z,yaw,txt), volta() -> [x,y,z], voltou() }
   let indo = false, olho = null;
   const limite = () => j.mundo().limite || null;
   const semente = () => j.mundo().semente;
@@ -128,7 +128,8 @@ export function criarPortalCeu(j) {
   function chegar(p, ida) {
     const jog = j.jog();
     j.teleportar(p[0], p[1], p[2], ida ? 0 : (jog ? jog.yaw : 0), null); // chega olhando para o meio da ilha
-    j.aviso(ida ? 'Céu Partido! Cuidado com o vazio: cair lá é o fim. O portal de volta fica no meio da ilha' : 'Você voltou do Céu Partido', 4000, ida ? 'estrela' : 'casa');
+    j.aviso(ida ? 'Céu Partido! Cuidado com o vazio: cair lá é o fim. Vença a Mariposa-Rainha para acender o portal de volta' : 'Você voltou do Céu Partido', 4000, ida ? 'estrela' : 'casa');
+    if (!ida && j.voltou) j.voltou(); // a primeira volta depois de vencer o chefe mostra os créditos (main.js)
   }
   // resposta da sala ao 'ceu-ir'
   function recebeu(msg) {

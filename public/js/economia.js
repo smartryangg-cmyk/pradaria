@@ -3,7 +3,7 @@
 // Não importe nada daqui que dependa do navegador (o servidor também usa este arquivo).
 
 import { caberNoBau, porNoBau, tirarDoBau, ESPACOS_BAU } from './bau-regras.js';
-import { ganharXp, normalizarXp, xpDoMinerio, XP_FORNO, XP_CACA, XP_MONSTRO } from './xp-regras.js';
+import { ganharXp, normalizarXp, xpDoMinerio, XP_FORNO, XP_CACA, XP_MONSTRO, XP_CHEFE } from './xp-regras.js';
 import { CAI_MONSTRO, ehMonstro } from './monstros-regras.js';
 import { avancar, caberNoForno, porNoForno, tirarDoForno, PILHA_FORNO } from './fornalha-regras.js';
 import { aplicarTrabalho, normalizarTrabalho, negocioNovo, livreDe, marcarCompra, ajustarCompra, converter } from './trabalho.js';
@@ -465,6 +465,12 @@ export function aplicar(e, op, a, ctx = {}) {
     l[k] = comEncantos(l[k] | 0, of.encs);
     e.semEnc = (Math.imul((e.semEnc | 0) ^ 0x9e3779b9, 2654435761) + id * 31 + o) >>> 0; // novas ofertas na próxima vez
     r.encs = of.encs;
+    r.mudou = true;
+  } else if (a.t === 'chefe') {
+    // venceu a Mariposa-Rainha (mariposa-regras.js): muita experiência. Online só a sala manda isto
+    // (quando ela cai, para quem estava na luta); o aparelho não consegue pedir sozinho
+    if (!op.fome) return falha('?');
+    r.xp = ganharXp(e, XP_CHEFE);
     r.mudou = true;
   } else if (a.t === 'morrer') {
     // morreu (sem corações): tudo o que dá para pôr no chão cai, em pilhas, onde a pessoa estava
