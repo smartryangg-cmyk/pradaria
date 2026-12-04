@@ -75,6 +75,15 @@ export const INSTINTOS = {
     corrida: 2.4, folego: 99, curioso: 0, dano: 1.5, habitat: {}, nome: 'o barrento' },
   aranha: { selvagem: true, monstro: true, vida: 8, revida: 'sempre', dieta: 'carne', atividade: 'sempre', grupo: [1, 1], fuga: 0, alerta: 0,
     corrida: 4.2, folego: 99, curioso: 0, dano: 1, habitat: {}, nome: 'a aranha' },
+  // monstros do Mundo de Brasa (monstros-regras.js): nascem lá embaixo a qualquer hora.
+  // O fagulhão voa (voa: true) e joga bolas de fogo (danoBola); de perto queima (dano). O cascudo é lento e duro
+  // (firme: leva menos empurrão) e anda em bando.
+  fagulhao: { selvagem: true, monstro: true, voa: true, vida: 10, revida: 'sempre', dieta: 'carne', atividade: 'sempre', grupo: [1, 1], fuga: 0, alerta: 0,
+    corrida: 2.2, folego: 99, curioso: 0, dano: 1.5, danoBola: 2.5, habitat: {}, nome: 'o fagulhão',
+    aviso: 'O fagulhão está jogando bolas de fogo! Esconda-se atrás de um bloco, ou espere ele descer e bata com a espada' },
+  cascudo: { selvagem: true, monstro: true, vida: 16, revida: 'sempre', dieta: 'carne', atividade: 'sempre', grupo: [2, 3], fuga: 0, alerta: 0,
+    corrida: 1.5, folego: 99, curioso: 0, dano: 1, firme: 0.35, habitat: {}, nome: 'o cascudo',
+    aviso: 'Um bando de cascudos vem vindo! Eles são lentos e duros: lute com a espada ou fuja' },
 };
 
 // bichos novos (das eras, por exemplo) entram aqui. Campos que faltarem usam o padrão abaixo.

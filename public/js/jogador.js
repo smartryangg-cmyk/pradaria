@@ -115,6 +115,7 @@ export class Jogador {
     // na teia: anda a um quarto e quase não cai nem pula (como no clássico)
     this.naTeia = !this.voando && (this.mundo.bloco(bx, Math.floor(p.y + 0.1), bz) === TEIA || this.mundo.bloco(bx, Math.floor(p.y + 0.9), bz) === TEIA);
     let vel = this.voando ? 9 : this.naAgua ? 2.6 : 4.4;
+    if (!this.voando) vel *= vida.rapidez(); // poção de rapidez (pocoes-regras.js): +20% por nível
     if (this.naLava) vel *= 0.4;
     if (this.naTeia) vel *= 0.25;
     if (this.agachado) vel *= 0.3; // como no clássico: agachado anda a 30%, correndo a 130%

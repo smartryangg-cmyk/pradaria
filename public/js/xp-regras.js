@@ -19,7 +19,7 @@ export const XP_MINERIO = { 66: [0, 2], 69: [3, 7], 193: [2, 5] }; // 193 pedra-
 // o que sai pronto da fornalha: pontos por coisa
 export const XP_FORNO = { 1101: 0.7, 1102: 1, 9: 0.1, 3: 0.1, 1104: 0.35, 1100: 0.15, 58: 0.35 };
 export const XP_CACA = 2;
-export const XP_MONSTRO = { barrento: 5, aranha: 5 }; // monstros da noite dão mais
+export const XP_MONSTRO = { barrento: 5, aranha: 5, fagulhao: 10, cascudo: 5 }; // monstros da noite e da Brasa dão mais
 export const XP_CHEFE = 500; // vencer a Mariposa-Rainha (mariposa-regras.js)
 
 const sorteio = (x, y, z) => (((Math.imul(x | 0, 2654435761) ^ Math.imul(y | 0, 40503) ^ Math.imul(z | 0, 2246822519)) >>> 0) % 1000) / 1000;

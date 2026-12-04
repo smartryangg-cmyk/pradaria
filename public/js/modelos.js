@@ -341,6 +341,45 @@ export const ESPECIES = {
       };
     },
   },
+  // ---------- monstros do Mundo de Brasa (monstros-regras.js) ----------
+  // fagulhão: bola de cinza com rachaduras de fogo, coroa de chamas e duas asas de fuligem (as "pernas" são as
+  // asas: animais.js bate elas); voa, então o y é o de baixo do corpo no ar
+  fagulhao: {
+    nome: 'Fagulhão', vel: 1.2, alt: 1.1, raio: 0.45, som: 'fagulhao',
+    montar(r) {
+      const cinza = r < 0.5 ? 0x3b2b27 : 0x352a2e, racha = 0xff7a1a, chama = 0xffc23a, asa = 0x24191a;
+      return {
+        corpo: [caixa(0.78, 0.7, 0.72, cinza, 0, 0.5, 0),
+          // rachaduras acesas (um pouco para fora da cinza)
+          caixa(0.8, 0.07, 0.3, racha, 0, 0.42, 0.1), caixa(0.07, 0.4, 0.74, racha, -0.2, 0.55, 0), caixa(0.3, 0.07, 0.74, racha, 0.18, 0.66, 0),
+          caixa(0.5, 0.06, 0.06, racha, 0, 0.3, 0.37),
+          // fagulhas penduradas embaixo
+          caixa(0.12, 0.16, 0.12, chama, -0.18, 0.08, 0.1), caixa(0.1, 0.12, 0.1, racha, 0.16, 0.1, -0.12), caixa(0.08, 0.1, 0.08, chama, 0.02, 0.04, 0.2)],
+        cabeca: [caixa(0.3, 0.22, 0.3, chama, 0, 0, 0), caixa(0.16, 0.2, 0.16, 0xfff0a0, 0.02, 0.18, 0.02), caixa(0.12, 0.12, 0.12, racha, -0.12, 0.08, -0.08),
+          // olhos (ficam na cara do corpo, na frente da coroa)
+          caixa(0.12, 0.08, 0.02, 0xfff3c0, -0.15, -0.28, 0.37), caixa(0.12, 0.08, 0.02, 0xfff3c0, 0.15, -0.28, 0.37)],
+        cabecaPos: [0, 0.94, 0],
+        pernas: [[0.06, 0.7, 0.46, asa, [[-0.4, 0.66, -0.04], [0.4, 0.66, -0.04]]]],
+      };
+    },
+  },
+  // cascudo: casco de pedra-de-brasa por cima, corpo baixo e largo, quatro patas curtas e olhos de brasa
+  cascudo: {
+    nome: 'Cascudo', vel: 0.6, alt: 1.0, raio: 0.55, som: 'cascudo',
+    montar(r) {
+      const casco = r < 0.5 ? 0x5a2e2a : 0x4e3230, placa = 0x7a3c30, barriga = 0x8f7a64, pata = 0x3a2420, olho = 0xffa42a;
+      return {
+        corpo: [caixa(1.0, 0.36, 1.2, barriga, 0, 0.5, 0), caixa(1.12, 0.42, 1.3, casco, 0, 0.86, -0.02),
+          caixa(0.5, 0.14, 0.6, placa, -0.2, 1.1, 0.1), caixa(0.42, 0.14, 0.5, placa, 0.24, 1.08, -0.3), caixa(0.3, 0.1, 0.3, placa, 0.1, 1.12, 0.38),
+          caixa(0.3, 0.24, 0.3, casco, 0, 0.7, -0.72)],
+        cabeca: [caixa(0.5, 0.36, 0.38, casco, 0, 0, 0.06), caixa(0.54, 0.1, 0.42, placa, 0, 0.18, 0.06),
+          caixa(0.1, 0.07, 0.02, olho, -0.13, 0.02, 0.255), caixa(0.1, 0.07, 0.02, olho, 0.13, 0.02, 0.255),
+          caixa(0.3, 0.06, 0.04, 0x2a1614, 0, -0.12, 0.26)],
+        cabecaPos: [0, 0.62, 0.74],
+        pernas: [[0.24, 0.42, 0.26, pata, [[-0.36, 0.42, 0.38], [0.36, 0.42, 0.38], [-0.36, 0.42, -0.38], [0.36, 0.42, -0.38]]]],
+      };
+    },
+  },
   cobra: {
     nome: 'Cobra', vel: 0.6, alt: 0.3, raio: 0.3, som: 'cobra',
     montar(r) {

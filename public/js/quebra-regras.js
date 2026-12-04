@@ -37,7 +37,8 @@ d(0.5, [199]); // areia-cinza
 d(Infinity, [206, 207, 208]); // moldura e portal do céu (Céu Partido): não quebram, como no clássico
 d(1.5, [209]); // pedra-clara
 d(0.3, [210]); // cristal-do-céu (estilhaça)
-d(0, [11, 12, 13, 22, 32, 75, 76, 77, 78, 79, 129, 130, 221, 222, 224, 243, 244]); // flores, capim, trigo, mudas, tocha, fogo, cana, cogumelos
+d(2, [202, 203, 204, 205]); // ruínas da Brasa: tijolo de brasa, rachado, grade e entalhado (como o tijolo)
+d(0, [11, 12, 13, 22, 32, 75, 76, 77, 78, 79, 129, 130, 201, 221, 222, 224, 243, 244]); // flores, capim, trigo, mudas, tocha, fogo, cana, cogumelos, fungo-de-brasa
 
 export const durezaDe = (b, def = null) => (b in DUREZA ? DUREZA[b] : def && (def.planta || (def.forma && def.forma !== 'esteira' && def.forma !== 'bolo')) && !def.solido ? 0 : 1);
 // velocidade do que está na mão para este bloco

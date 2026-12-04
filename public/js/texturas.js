@@ -1007,6 +1007,82 @@ PINT[255] = (t) => {
     return mix(hex(0x080614), hex(0x4a2486), neb * 0.8 + q.val2 * 0.08);
   });
 };
+// ruínas de brasa (brasa-regras.js), tiles 250, 251, 252 e 161
+// tijolo de brasa: tijolinhos estreitos quase pretos com um vermelho de fundo, argamassa escura e funda
+function tijoloBrasa(t, sem = 25001, racha = false) {
+  const r = rngSemente(sem);
+  const tons = Array.from({ length: 32 }, () => r());
+  const n = fbm(sem + 1, 4, 4, 4), nf = fbm(sem + 2, 16, 16, 2);
+  const cor = rampa(0x1c0c0e, 0x2e1216, 0x401a1c, 0x562424);
+  // rachaduras: duas linhas tortas que atravessam os tijolos
+  const rach = racha ? [[2.5, 1.5, 9.5, 8.5], [9.5, 8.5, 7, 15.5], [12.5, 2, 15.5, 6.5]] : [];
+  const distRacha = (u, v) => {
+    let m = 9;
+    for (const [a, b, c, d] of rach) {
+      const L = Math.hypot(c - a, d - b), ax = (c - a) / L, ay = (d - b) / L;
+      const s = Math.max(0, Math.min(L, (u - a) * ax + (v - b) * ay));
+      m = Math.min(m, Math.hypot(u - a - ax * s, v - b - ay * s) + (n(u, v) - 0.5) * 0.6);
+    }
+    return m;
+  };
+  t.cada((u, v, i) => {
+    const lin = Math.floor(v / 4), desl = lin % 2 ? 4 : 0;
+    const uu = (u + desl) % 16, col = Math.floor(uu / 8), lu = uu - col * 8, lv = v - lin * 4;
+    const e = Math.min(lu - 0.5, 7.5 - lu, lv - 0.5, 3.5 - lv) + (n(u, v) - 0.5) * 0.35;
+    if (e < 0) { t.H[i] = 0; return mix(hex(0x0c0606), hex(0x1a0e0c), nf(u, v)); }
+    const tm = tons[lin * 2 + col];
+    t.H[i] = 0.6 + sst(0, 0.4, e) * 0.3 + nf(u, v) * 0.1;
+    let c = cor(cl(tm * 0.7 + n(u, v) * 0.35));
+    if (lv < 1.2) c = esc(c, 1.18); // borda de cima mais clara (a luz bate)
+    if (racha) {
+      const d = distRacha(u, v);
+      if (d < 0.45) { t.H[i] = 0.05; return hex(0x080404); }
+      if (d < 0.9) { t.H[i] -= 0.2; c = esc(c, 0.7); }
+      if (tm > 0.7) c = esc(c, 0.85); // tijolo gasto
+    }
+    return c;
+  });
+  t.relevo(0.9, 1.2, 0.6); t.grao(0.06);
+}
+PINT[250] = (t) => tijoloBrasa(t, 25001);
+PINT[251] = (t) => tijoloBrasa(t, 25101, true);
+// grade de brasa: barras grossas de tijolo escuro em cruz, o resto vazado (deixa ver através)
+PINT[252] = (t) => {
+  const n = fbm(25201, 4, 4, 3);
+  const cor = rampa(0x1e0c0e, 0x341416, 0x4a1e1e);
+  t.cada((u, v, i) => {
+    const bu = Math.abs(((u + 8) % 8) - 4), bv = Math.abs(((v + 8) % 8) - 4); // barras em 4 e 12
+    const borda = Math.min(u, v, 16 - u, 16 - v);
+    const barra = bu < 1.3 || bv < 1.3 || (borda < 1.1);
+    if (!barra) { t.H[i] = 0; return [0, 0, 0, 0]; }
+    const d = Math.min(bu < 1.3 ? bu : 9, bv < 1.3 ? bv : 9, borda < 1.1 ? borda : 9);
+    t.H[i] = 0.6 + (1.3 - Math.min(d, 1.3)) * 0.4;
+    return [...cor(cl(n(u, v) * 0.8 + 0.1)), 1];
+  });
+  t.relevo(0.8, 0.6, 0.6, (i) => t.A[i] > 0.5);
+};
+// tijolo entalhado de brasa: placa de tijolo com um desenho de chama em sulco, aceso por dentro (luz laranja)
+PINT[161] = (t) => {
+  const n = fbm(16101, 4, 4, 3), nf = fbm(16102, 12, 12, 2);
+  const cor = rampa(0x200c0e, 0x341416, 0x4a1c1c);
+  // a chama: uma gota de pé com um miolo; o resto é a moldura
+  const chama = (u, v) => {
+    const dx = (u - 8) / 3.2, dy = (v - 9.5) / 4.6;
+    const gota = Math.hypot(dx * (1 + Math.max(0, -dy) * 0.9), dy);
+    return gota;
+  };
+  t.cada((u, v, i) => {
+    const borda = Math.min(u, v, 16 - u, 16 - v);
+    if (borda < 0.6) { t.H[i] = 0; return hex(0x0c0606); } // junta
+    const g = chama(u, v);
+    if (Math.abs(g - 1) < 0.18) { t.H[i] = 0.1; return mix(hex(0xff7a1e), hex(0xffd060), cl(n(u, v))); } // sulco aceso
+    if (g < 0.45) { t.H[i] = 0.2; return mix(hex(0xffb030), hex(0xfff0a0), cl(1 - g * 2)); } // miolo
+    if (borda < 2.2 && borda > 1.6) { t.H[i] = 0.3; return esc(cor(0.3), 0.8); } // moldura entalhada
+    t.H[i] = 0.7 + nf(u, v) * 0.2;
+    return cor(cl(n(u, v) * 0.8 + 0.1));
+  });
+  t.relevo(0.8, 1.0, 0.6); t.grao(0.05);
+};
 // rocha-mãe: escura, caótica e bem funda
 PINT[35] = (t) => {
   const pc = voronoi(3501, 5, 5, 1), n = fbm(3502, 4, 4, 4), nf = fbm(3503, 12, 12, 2);

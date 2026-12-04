@@ -6,6 +6,7 @@
 import { icone } from './icones.js';
 import { opcoesMundo } from './opcoes-mundo.js';
 import { fomeNova, normalizarFome, cansar, comer, tique, podeCorrer, FOME_MAX, CANSA, comerFatia, enjoado } from './fome-regras.js';
+import { normalizarEfeitos, beber, tiqueEfeitos, fatorRapidez, bonusForca } from './pocoes-regras.js';
 
 const MAX_MODS = 10; // 5 corações, cada um vale 2 (dá meio coração)
 const MAX_CLASSICO = 20; // 10 corações
@@ -22,6 +23,8 @@ export const vida = {
   protegido: 0, // segundos de proteção (depois de desmaiar)
   acumCura: 0,
   fome: fomeNova(),
+  efeitos: {}, // poções (pocoes-regras.js): { rapidez: [nível, s], forca: [nível, s] }
+  aoEfeitos: null, // main.js redesenha os efeitos na tela
   aoDesmaiar: null, // definido pelo main.js
   aoMudar: null,
 
@@ -33,14 +36,16 @@ export const vida = {
   reiniciar(guardado = null) {
     this.max = classico() ? MAX_CLASSICO : MAX_MODS;
     this.atual = this.max; this.semDano = 99; this.protegido = 0; this.acumCura = 0;
-    this.fome = fomeNova();
+    this.fome = fomeNova(); this.efeitos = {};
     if (guardado && classico()) {
+      this.efeitos = normalizarEfeitos(guardado.ef);
       if (Number.isFinite(guardado.v) && guardado.v > 0) this.atual = Math.max(1, Math.min(this.max, Math.round(guardado.v)));
       this.fome = normalizarFome(guardado.fome);
     }
+    if (this.aoEfeitos) this.aoEfeitos();
     this.desenhar();
   },
-  salvar() { return { v: this.atual, fome: { f: this.fome.f, s: Math.round(this.fome.s * 10) / 10, x: Math.round(this.fome.x * 100) / 100, en: Math.round(this.fome.en) } }; },
+  salvar() { return { v: this.atual, fome: { f: this.fome.f, s: Math.round(this.fome.s * 10) / 10, x: Math.round(this.fome.x * 100) / 100, en: Math.round(this.fome.en) }, ef: this.efeitos }; },
 
   // devolve true se machucou
   dano(n = 1) {
@@ -66,6 +71,16 @@ export const vida = {
   comFome() { return classico() && this.fome.f < FOME_MAX; },
   comer(id) { if (!classico() || !comer(this.fome, id)) return false; this.desenhar(); return true; },
   enjoado() { return classico() && enjoado(this.fome); },
+  // poções (pocoes-regras.js): cura na hora ou um efeito que dura
+  beber(id) {
+    if (!classico()) return null;
+    const r = beber(this.efeitos, id);
+    if (r.cura) this.curar(r.cura);
+    if (this.aoEfeitos) this.aoEfeitos();
+    return r;
+  },
+  rapidez() { return classico() ? fatorRapidez(this.efeitos) : 1; },
+  forca() { return classico() ? bonusForca(this.efeitos) : 0; },
   comerFatia() { if (!classico() || !comerFatia(this.fome)) return false; this.desenhar(); return true; },
 
   atualizar(dt) {
@@ -73,6 +88,7 @@ export const vida = {
     this.semDano += dt;
     if (this.atual <= 0) return;
     if (classico()) {
+      for (const k in this.efeitos) { const acabou = tiqueEfeitos(this.efeitos, dt); if (this.aoEfeitos) this.aoEfeitos(acabou); break; }
       const en = this.fome.en > 0, f = this.fome.f;
       const d = tique(this.fome, dt, this.atual, this.max, opcoesMundo.dificuldade);
       if (en !== this.fome.en > 0 || f !== this.fome.f) this.desenhar();
