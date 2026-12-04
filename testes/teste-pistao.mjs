@@ -4,8 +4,8 @@
 // os blocos (um aparelho modificado não cria bloco do nada empurrando).
 // Partes: regras (node: regras, receitas e a sala de verdade com um armazenamento de mentira), tablet (toques) e pc
 // (mouse), sem internet, com o mod Máquinas: coloca tudo pela tela, liga a alavanca e vê o pistão e o atraso.
-// Uso: (cd public && python3 -m http.server 8772) e
-//   URL=http://localhost:8772 PARTES=regras,tablet,pc node testes/teste-pistao.mjs
+// Uso: (cd public && python3 -m http.server 8765) e
+//   URL=http://localhost:8765 PARTES=regras,tablet,pc node testes/teste-pistao.mjs
 import { createRequire } from 'module'; const { chromium, devices } = createRequire(import.meta.url)('playwright');
 import { register } from 'node:module';
 import { BLOCOS, SOLIDO, PRECISA_CHAO, INVENTARIO_MAQUINAS } from '../public/js/blocos.js';
@@ -17,7 +17,7 @@ import { lerArquivo, montarArquivo } from '../public/js/arquivo-mundo.js';
 import {
   REPETIDOR, PISTAO, CABECA, LISTAS, planejarEmpurrao, metaAoColocar, proximoAtraso, atrasoRep, dirRep, metaRep, soAtrasoMudou,
 } from '../public/js/pistao-regras.js';
-const URL = process.env.URL || 'http://localhost:8772', SAIDA = process.env.SAIDA || '/tmp';
+const URL = process.env.URL || 'http://localhost:8765', SAIDA = process.env.SAIDA || '/tmp';
 const ONLINE = process.env.ONLINE || 'http://localhost:8788';
 const PARTES = (process.env.PARTES || 'regras,tablet,pc,online').split(',');
 let falhas = 0; const erros = [];
