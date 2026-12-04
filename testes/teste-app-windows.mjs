@@ -34,18 +34,20 @@ let cdp = null, local = null;
 
 // tela inicial (#m-inicio) -> Entrar -> conta -> jogos -> Pradaria -> lista de mundos (como em teste-app-apk.mjs / teste-online.mjs)
 async function entrarPelaTela(p, conta) {
-  await p.waitForSelector('#m-inicio:not([hidden]), #m-jogos:not([hidden]), #m-mundos:not([hidden])', { timeout: 90000 });
+  // no Windows do GitHub (2 núcleos, sem placa de vídeo) o app desenhando o mundo deixa o segundo navegador bem lento:
+  // num run a tela inicial do Beto levou mais de 90 s para aparecer. Os prazos aqui são folgados de propósito.
+  await p.waitForSelector('#m-inicio:not([hidden]), #m-jogos:not([hidden]), #m-mundos:not([hidden])', { timeout: 240000 });
   if (!(await p.isVisible('#m-jogos')) && !(await p.isVisible('#m-mundos'))) {
     await p.click('#bt-entrar');
-    await p.waitForSelector('#m-conta:not([hidden])', { timeout: 30000 });
+    await p.waitForSelector('#m-conta:not([hidden])', { timeout: 120000 });
     await p.fill('#c-nome', conta.nome);
     await p.fill('#c-senha', senha);
     await p.click('#c-ok');
   }
-  await p.waitForSelector('#m-jogos:not([hidden]), #m-mundos:not([hidden])', { timeout: 60000 });
+  await p.waitForSelector('#m-jogos:not([hidden]), #m-mundos:not([hidden])', { timeout: 180000 });
   if (await p.isVisible('#m-jogos')) {
     await p.click('#lista-jogos .jogo[data-jogo=pradaria], .jogo[data-jogo=pradaria]');
-    await p.waitForSelector('#m-mundos:not([hidden])', { timeout: 60000 });
+    await p.waitForSelector('#m-mundos:not([hidden])', { timeout: 180000 });
   }
 }
 const noMundo = (p, outros = 0) => p.waitForFunction((o) => window.__jogo && window.__jogo.jog && window.__jogo.sala && document.querySelector('#menu').hidden && !document.querySelector('#hud').hidden && window.__jogo.outros >= o, outros, { timeout: 180000, polling: 500 });
@@ -128,10 +130,10 @@ try {
   local = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctxB = await local.newContext({ viewport: { width: 1024, height: 640 } });
   const pb = await ctxB.newPage();
-  pb.setDefaultTimeout(60000);
+  pb.setDefaultTimeout(180000);
   const errosB = [];
   pb.on('pageerror', (e) => errosB.push(e.message));
-  await pb.goto(URL + '/#teste', { waitUntil: 'load', timeout: 90000 });
+  await pb.goto(URL + '/#teste', { waitUntil: 'load', timeout: 240000 });
   await entrarPelaTela(pb, beto);
   ok(true, `Beto (${beto.nome}) entrou na conta no site (fora do app)`);
   await pb.click('#bt-codigo');
