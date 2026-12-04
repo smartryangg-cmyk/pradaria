@@ -4,12 +4,12 @@
 // estragada (e às vezes cristal de brasa); ao voltar lá para cima eles somem. Computador, tablet e celular sem
 // internet; online (2 jogadores) o que cai e a experiência vêm da sala.
 // Uso: (cd public && python3 -m http.server 8765) e, para o online, a sala e o site locais (ONLINE=http://localhost:PORTA)
-//   node testes/teste-monstros-brasa.mjs        (PARTES=pc,toque; o online: node testes/teste-monstros-brasa-online.mjs)
+//   node testes/teste-monstros-brasa.mjs        (PARTES=pc; o resto: teste-monstros-brasa-toque.mjs e teste-monstros-brasa-online.mjs)
 import { createRequire } from 'module'; const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const URL = process.env.URL || 'http://localhost:8765', ONLINE = process.env.ONLINE || 'http://localhost:8788', SAIDA = process.env.SAIDA || '/tmp';
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 let falhas = 0; const erros = [];
-const PARTES = (process.env.PARTES || 'pc,toque').split(','); // o online fica em teste-monstros-brasa-online.mjs (cada um em menos de 3 min)
+const PARTES = (process.env.PARTES || 'pc').split(','); // tablet/celular e online ficam em teste-monstros-brasa-toque.mjs e -online.mjs (cada um em menos de 3 min)
 const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALHA ') + m); if (!c) falhas++; };
 const esperar = (p, ms) => p.waitForTimeout(ms);
 const J = (p, fn, arg) => p.evaluate(fn, arg);
@@ -225,13 +225,13 @@ if (PARTES.includes('online')) {
   await a.click('#bt-novo-mundo'); await a.fill('#n-nome', 'Brasa');
   await a.click('#m-novo button[type=submit]');
   await a.waitForFunction(() => window.__jogo && window.__jogo.jog && window.__jogo.sala, null, { timeout: 30000 });
-  await esperar(a, 2000);
+  await esperar(a, 1000);
   const codigo = await J(a, () => window.__jogo.sala.codigo);
   const bt = await pagina('Beto', true);
   await conta(bt, 'Beto' + sfx);
   await bt.click('#bt-codigo'); await bt.fill('#n-nome', codigo); await bt.click('#m-novo button[type=submit]');
   await bt.waitForFunction(() => window.__jogo && window.__jogo.jog && window.__jogo.outros > 0, null, { timeout: 30000 });
-  await esperar(bt, 1500);
+  await esperar(bt, 800);
   // online o jeito de chegar na Brasa é o portal de verdade (a sala só deixa pegar o que caiu onde o jogador "andou")
   await J(a, () => { window.__jogo.vida.protegido = 999; window.__jogo.dia = 0.3; });
   const c = await J(a, () => {
@@ -254,7 +254,7 @@ if (PARTES.includes('online')) {
   ok(await ate(a, (F) => window.__jogo.mundo.bloco(F[0], F[1], F[2]) === 195, F, 6000), 'online: o isqueiro acendeu o portal');
   await J(a, (F) => { const j = window.__jogo.jog; j.pos.x = F[0] + 1; j.pos.y = F[1]; j.pos.z = F[2] + 0.5; j.vel.x = j.vel.y = j.vel.z = 0; }, F);
   ok(await ate(a, () => window.__jogo.jog.pos.z >= 40000, null, 40000), 'online: Ana atravessou o portal para a Brasa');
-  await esperar(a, 3000);
+  await esperar(a, 1500);
   const pa = await J(a, () => { const j = window.__jogo.jog.pos; return [Math.floor(j.x) + 4, Math.floor(j.y), Math.floor(j.z) + 4]; });
   await salao(a, pa, 12); await esperar(a, 1500); // anda um pouco (do portal até o salão)
   await limpar(a); await proteger(a);
@@ -266,7 +266,7 @@ if (PARTES.includes('online')) {
   // lá em cima um "fagulhão derrubado" não vale (a sala confere onde o Beto está)
   const xpB = await J(bt, () => window.__jogo.mercado.e.xp | 0);
   await J(bt, () => window.__jogo.mercado.enviar({ t: 'ev', e: 'caca', b: 'fagulhao', f: 0, x: window.__jogo.jog.pos.x, y: window.__jogo.jog.pos.y, z: window.__jogo.jog.pos.z }, true));
-  await esperar(bt, 2500);
+  await esperar(bt, 2000);
   ok(await J(bt, (xpB) => window.__jogo.mercado.qtd(1145) === 0 && (window.__jogo.mercado.e.xp | 0) === xpB && window.__jogo.drops.lista().every((d) => d.id !== 1145 || d.z >= 40000), xpB), 'online: o Beto lá em cima não ganha vara de brasa nem experiência inventando um fagulhão');
   await a.screenshot({ path: SAIDA + '/monstros-brasa-online-ana.png' });
   await bt.screenshot({ path: SAIDA + '/monstros-brasa-online-beto.png' });
