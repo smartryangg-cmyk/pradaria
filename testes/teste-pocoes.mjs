@@ -94,15 +94,15 @@ async function beberPC(p, id) {
   await p.mouse.up({ button: 'right' }); await esperar(p, 300);
   return barrinha;
 }
-// anda 1 s para a frente (tecla W) numa faixa livre do palco e devolve a distância
+// anda para a frente (tecla W) numa faixa livre do palco e devolve a velocidade (blocos por segundo) que o jogo deu
+// ao jogador já embalado: medir a distância andada em 1 s depende de quantos quadros o aparelho lento consegue mostrar
 async function andar1s(p, c) {
   await J(p, ([x, y, z]) => { const j = window.__jogo.jog; j.pos.x = x + 5.5; j.pos.y = y + 1; j.pos.z = z + 7.5; j.vel.x = j.vel.y = j.vel.z = 0; j.yaw = 0; j.pitch = 0; }, c);
   await esperar(p, 400);
-  const z0 = await J(p, () => window.__jogo.jog.pos.z);
-  await p.keyboard.down('KeyW'); await esperar(p, 1000); await p.keyboard.up('KeyW');
-  const z1 = await J(p, () => window.__jogo.jog.pos.z);
-  await esperar(p, 300);
-  return Math.abs(z1 - z0);
+  await p.keyboard.down('KeyW'); await esperar(p, 700);
+  const v = await J(p, () => new Promise((r) => { let k = 0, m = 0; const f = () => { const j = window.__jogo.jog; m = Math.max(m, Math.hypot(j.vel.x, j.vel.z)); if (++k >= 8) r(m); else requestAnimationFrame(f); }; requestAnimationFrame(f); }));
+  await p.keyboard.up('KeyW'); await esperar(p, 300);
+  return v;
 }
 
 // ================= computador, sem internet =================
@@ -182,7 +182,7 @@ if (PARTES.includes('pc')) {
   ok(await J(p, () => !!window.__jogo.vida.efeitos.rapidez && window.__jogo.vida.rapidez() > 1.19), 'efeito de rapidez (fator ' + await J(p, () => window.__jogo.vida.rapidez()) + ')');
   ok(await p.isVisible('#efeitos') && /Rapidez/.test(await p.textContent('#efeitos')), 'a rapidez aparece no canto (#efeitos)');
   const depois = await andar1s(p, c);
-  ok(depois > antes * 1.05, `anda mais rápido: ${antes.toFixed(2)} -> ${depois.toFixed(2)} blocos em 1 s`);
+  ok(depois > antes * 1.05, `anda mais rápido: ${antes.toFixed(2)} -> ${depois.toFixed(2)} blocos por segundo`);
   // força
   await beberPC(p, FORCA);
   ok(await J(p, () => window.__jogo.vida.forca()) === 3 && await qtd(p, FRASCO) === 2, 'bebeu a força: +3 no golpe');
