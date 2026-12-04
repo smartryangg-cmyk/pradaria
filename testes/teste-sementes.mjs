@@ -261,6 +261,8 @@ if (PARTES.includes('online')) {
   const terra = (c) => { const m = window.__jogo.mundo; for (let dx = 0; dx <= 3; dx++) for (let dy = -2; dy <= 0; dy++) m.definir(c.x + dx, c.y + dy, c.z, 3); for (let dx = -1; dx <= 3; dx++) for (let dy = 1; dy <= 3; dy++) m.definir(c.x + dx, c.y + dy, c.z, 0); m.definir(c.x + 2, c.y, c.z, 31); };
   await J(a, terra, c); await J(bt, terra, c);
   await J(bt, (c) => { const j = window.__jogo.jog; j.voando = true; j.pos.x = c.x + 2.5; j.pos.y = c.y + 4; j.pos.z = c.z + 4.5; j.pitch = -0.6; j.yaw = 0; }, c);
+  // a plantação não cresce durante a conferência (senão o broto vira trigo verde antes de olhar)
+  for (const q of [a, bt]) await J(q, () => { const P = window.__jogo.plantacoes; P.tique = () => {}; });
   await esperar(a, 800);
   const plantou = await usarNoTopo(a, true, c, SEM);
   ok(plantou === BROTO, `online: a Ana plantou as sementes (bloco ${plantou})`);
