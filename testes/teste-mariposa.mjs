@@ -332,6 +332,18 @@ if (PARTES.includes('online')) {
   await esperar(a, 1500);
   await a.screenshot({ path: SAIDA + '/mariposa-online-ana-creditos.png' });
   ok(await pularCreditos(a, false), 'online: Ana pulou os créditos');
+  const qa2 = await J(a, () => [window.__jogo.jog.pos.x, window.__jogo.jog.pos.z]);
+  ok(Math.hypot(qa2[0], qa2[1]) < 400, `online: Ana voltou para o começo do mundo (${qa2.map(Math.round)})`);
+  // aparelho modificado: pede a volta para um lugar qualquer longe (a casa de alguém); a sala manda para o começo
+  await por(bt, 3.5, S.topo + 1, S.meio + 0.5); await esperar(bt, 1200); // do lado da bacia (a sala confere: perto do portal)
+  const vb = await J(bt, (P) => new Promise((ok) => {
+    const s = window.__jogo.sala, ws = s.ws;
+    const ouvir = (ev) => { try { const m = JSON.parse(ev.data); if (m.t === 'ceu-vai') { ws && ws.removeEventListener('message', ouvir); ok(m.p); } } catch {} };
+    if (ws) ws.addEventListener('message', ouvir);
+    s.enviar({ t: 'ceu-ir', x: P[0], y: P[1], z: P[2], volta: [30000.5, 70, 30000.5] });
+    setTimeout(() => ok(null), 6000);
+  }), S.volta[4]);
+  ok(Array.isArray(vb) && Math.hypot(vb[0], vb[2]) < 400, 'online: pedir a volta do Céu para longe (30000, 30000) leva ao começo do mundo, não lá (' + (vb && vb.map(Math.round)) + ')');
   await a.close(); await bt.close();
 }
 

@@ -64,6 +64,8 @@ const ARMA_VEIC = { tanque: { raio: 4.2 }, jipeArmado: { alcance: 55 }, helicopt
 const VAGAS_GUERRA = { bt: 'tanque', bj: 'jipeArmado', bh: 'helicopteroGuerra', ft: 'tanque', dv1: 'viatura', dv2: 'viatura' };
 const MAX_CACA_MIN = 12, MAX_LA_MIN = 10; // bichos derrubados e lã tirada por conta, por minuto
 const ANDA_MAX = 40;
+// o começo do mundo (main.js acharInicio): a vila do meio ou terra firme até 200 blocos da origem
+const PERTO_DO_INICIO = 400;
 // a mão alcança 6 blocos (main.js mirar) e o balde pega a água até 3 adiante; com folga para a câmera de fora e o atraso
 const ALCANCE_MAO = 12;
 // mudança sem a mão (física, fogo, água) acontece em volta de quem manda: mais longe que a visão não vale
@@ -1456,9 +1458,12 @@ export class Sala extends DurableObject {
     if (!ida) {
       // a volta é para a cama ou o começo do mundo, que quem sabe é o aparelho: só não vale outro lugar do Céu,
       // da Brasa ou longe demais
+      // e só a cama (uma cama de verdade ali, nas edições) ou perto do começo do mundo: senão um aparelho modificado
+      // usava a volta como teleporte para a casa de qualquer um, longe
       const v = m.volta;
-      para = Array.isArray(v) && v.length === 3 && v.every(Number.isFinite) && !naCeu(v[2]) && !naBrasa(v[2]) && Math.abs(v[0]) <= LONGE && Math.abs(v[2]) <= LONGE && v[1] >= 1 && v[1] <= ALTURA_MAX + 1
-        ? v.map((n) => Math.round(n * 100) / 100) : [0.5, 70, 0.5];
+      const valeV = Array.isArray(v) && v.length === 3 && v.every(Number.isFinite) && !naCeu(v[2]) && !naBrasa(v[2]) && Math.abs(v[0]) <= LONGE && Math.abs(v[2]) <= LONGE && v[1] >= 1 && v[1] <= ALTURA_MAX + 1;
+      const naCama = valeV && ehCama(ed.get(Math.floor(v[0]) + ',' + (Math.floor(v[1]) - 1) + ',' + Math.floor(v[2])) | 0);
+      para = valeV && (naCama || Math.hypot(v[0], v[2]) <= PERTO_DO_INICIO) ? v.map((n) => Math.round(n * 100) / 100) : [0.5, 70, 0.5];
     }
     eu.p = eu.pv = para; eu.pvEm = Date.now(); // atravessou: não é andar
     ws.serializeAttachment(eu);

@@ -210,5 +210,30 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FALHA') + ' ' + msg); if (!
   ok(ed.get(`0,40,${zLivre}`) === 195, 'portal no meio da Brasa acende');
 }
 
+// 7) volta do Céu Partido: só para a cama de verdade ou perto do começo do mundo (não vira teleporte para qualquer lugar)
+{
+  const { MEIO_CEU, PORTAL_CEU } = await import('../public/js/ceu-regras.js');
+  const { ehCama } = await import('../public/js/dormir-regras.js');
+  const CAMA = [...Array(256).keys()].find((b) => ehCama(b));
+  const s = await novaSala({ gerador: 'classico', tipo: 'normal' });
+  const ed = await s.carregarEdicoes();
+  const P = [3, 80, MEIO_CEU];
+  ed.set(P.join(','), PORTAL_CEU);
+  ed.set('9000,40,9000', CAMA);
+  const volta = async (uid, para) => {
+    const c = await s.entrar(uid, 'J' + uid);
+    await c.manda({ t: 'pos', p: [P[0] + 0.5, P[1], P[2] + 0.5], r: [0, 0] });
+    await c.manda({ t: 'ceu-ir', x: P[0], y: P[1], z: P[2], volta: para });
+    const r = c.todos('ceu-vai').pop();
+    return r && r.p;
+  };
+  const longe = await volta(1, [30000.5, 60, 30000.5]);
+  ok(longe && Math.hypot(longe[0], longe[2]) < 500, 'volta do Céu para longe sem cama vai para o começo do mundo (' + (longe && longe.slice(0, 3).map(Math.round)) + ')');
+  const cama = await volta(2, [9000.5, 41.02, 9000.5]);
+  ok(cama && cama[0] === 9000.5 && cama[2] === 9000.5, 'volta do Céu para a cama de verdade vale');
+  const inicio = await volta(3, [40.5, 60, -25.5]);
+  ok(inicio && inicio[0] === 40.5 && inicio[2] === -25.5, 'volta do Céu para perto do começo do mundo vale');
+}
+
 if (falhas) { console.log(falhas + ' falha(s)'); process.exit(1); }
 console.log('tudo certo');
