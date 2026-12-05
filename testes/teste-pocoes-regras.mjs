@@ -288,7 +288,8 @@ ok(BLOCOS[201] && BLOCOS[201].nome === 'Fungo-de-brasa' && !BLOCOS[201].solido, 
   let todos = true;
   for (let id = 1134; id <= 1144; id++) if (!ITENS[id] || !ITENS[id].nome || !Number.isInteger(ITENS[id].tile)) todos = false;
   ok(todos, 'itens 1134..1144 têm nome e desenho');
-  const tiles = Object.values(ITENS).map((i) => i.tile);
+  // como em teste-brasa-regras: item com desenho próprio na mochila não conta; com tinta (ouro) é o tile repintado
+  const tiles = Object.values(ITENS).filter((i) => !i.desenho).map((i) => i.tile + (i.tinta ? ':' + i.tinta : ''));
   ok(new Set(tiles).size === tiles.length, 'nenhum item divide o desenho com outro item');
 }
 
