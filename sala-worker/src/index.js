@@ -345,9 +345,10 @@ export class Sala extends DurableObject {
         if (!Array.isArray(e) || (e.length !== 4 && e.length !== 5)) continue;
         const [x, y, z, b, d] = e;
         if (![x, y, z].every(Number.isInteger) || y < 1 || y > ALTURA_MAX || !blocoOk(b) || Math.abs(x) > LONGE || Math.abs(z) > LONGE) continue;
+        if (e.length === 5 && !TEM_META(b)) continue;
         const k = x + ',' + y + ',' + z;
         ed.set(k, b); lote['b:' + k] = b;
-        if (TEM_META(b) && metaOk(b, d)) { this.metas.set(k, d); lote['d:' + k] = d; }
+        if (e.length === 5 && metaOk(b, d)) { this.metas.set(k, d); lote['d:' + k] = d; }
         if (++n % 128 === 0) { await this.ctx.storage.put(lote); lote = {}; }
       }
       if (Object.keys(lote).length) await this.ctx.storage.put(lote);

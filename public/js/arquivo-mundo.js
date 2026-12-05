@@ -1,7 +1,7 @@
 // Arquivo de um mundo (exportar/importar): nome, semente, opções e os blocos que os jogadores mudaram.
 // Usado pelo jogo (navegador) e pelo servidor (functions/api), então só importa o que também roda lá.
 import { normalizarOpcoes } from './opcoes-mundo.js';
-import { metaOk } from './pistao-regras.js';
+import { metaOk, TEM_META } from './pistao-regras.js';
 
 export const FORMATO = 'pradaria-mundo';
 export const MAX_EDICOES_ARQUIVO = 200000; // o mesmo limite da sala
@@ -25,7 +25,8 @@ export function lerArquivo(dados) {
     if (!Array.isArray(e) || (e.length !== 4 && e.length !== 5) || !e.every(Number.isInteger)) continue;
     const [x, y, z, b, d] = e;
     if (Math.abs(x) > LONGE || Math.abs(z) > LONGE || y < 1 || y > 95 || b < 0 || b > 255) continue;
-    edicoes.push(e.length === 5 && metaOk(b, d) ? [x, y, z, b, d] : [x, y, z, b]);
+    if (e.length === 5 && !TEM_META(b)) continue; // bloco que não tem jeito com jeito: o arquivo está mexido
+    edicoes.push(e.length === 5 && metaOk(b, d) ? [x, y, z, b, d] : [x, y, z, b]); // jeito errado: fica o jeito de padrão
   }
   return { nome: typeof a.nome === 'string' ? a.nome : '', semente: a.semente, opcoes: normalizarOpcoes(a.opcoes), edicoes };
 }
