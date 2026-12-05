@@ -28,7 +28,9 @@ ok(!INVENTARIO.includes(PORTAL_BRASA) && INVENTARIO.includes(PEDRA_BRASA), 'cria
   const donos = {};
   // item feito do material de um bloco (material: id do bloco; ex.: a bola de argila, do barro) pode usar o desenho dele
   for (const k in ITENS) (donos[ITENS[k].tile] ||= []).push(ITENS[k].material && BLOCOS[ITENS[k].material] ? BLOCOS[ITENS[k].material].nome : ITENS[k].nome);
-  const choques = Object.entries(donos).filter(([t, n]) => n.length > 1 || (deBloco.has(+t) && deBloco.get(+t) !== n[0]));
+  // de propósito: o olho-do-céu encaixado na moldura é o próprio item (ceu-regras.js; faltam quadradinhos livres)
+  const MESMO = { 'Olho-do-céu': 'Moldura do céu com olho' };
+  const choques = Object.entries(donos).filter(([t, n]) => n.length > 1 || (deBloco.has(+t) && deBloco.get(+t) !== n[0] && MESMO[n[0]] !== deBloco.get(+t)));
   ok(!choques.length, 'nenhum item divide o desenho com outro item ou bloco' + (choques.length ? ': ' + JSON.stringify(choques) : ''));
 }
 
@@ -80,6 +82,63 @@ function moldura(w, x0, y0, z0, eixo = 'x', semCantos = true) {
   ok(R.acharVao(w2.get, 0, 11, 1)?.eixo === 'z', 'moldura no eixo z também');
   const w3 = mundoFake(); moldura(w3, 0, 10, 0); w3.set(-1, 11, 0, 0);
   ok(!R.acharVao(w3.get, 0, 11, 0), 'moldura com buraco não acende');
+}
+// vão de qualquer tamanho de 2x3 até 21x21 (como no clássico)
+function molduraWH(w, W, H, x0, y0, z0, eixo = 'x', cantos = false) {
+  for (let l = -1; l <= W; l++) for (let h = -1; h <= H; h++) {
+    const borda = l === -1 || l === W || h === -1 || h === H;
+    const canto = (l === -1 || l === W) && (h === -1 || h === H);
+    if (!borda || (canto && !cantos)) continue;
+    eixo === 'x' ? w.set(x0 + l, y0 + h, z0, OBS) : w.set(x0, y0 + h, z0 + l, OBS);
+  }
+}
+for (const [W, H, eixo, cantos] of [[2, 3, 'x', false], [3, 3, 'z', true], [4, 5, 'x', false], [2, 21, 'z', false], [21, 3, 'x', true], [21, 21, 'x', false], [21, 21, 'z', true], [7, 12, 'z', false]]) {
+  const w = mundoFake(); molduraWH(w, W, H, 50, 30, -20, eixo, cantos);
+  const P = (l, h) => (eixo === 'x' ? [50 + l, 30 + h, -20] : [50, 30 + h, -20 + l]);
+  let certos = 0;
+  for (const [l, h] of [[0, 0], [W - 1, H - 1], [W >> 1, H >> 1], [W - 1, 0], [0, H - 1]]) {
+    const v = R.acharVao(w.get, ...P(l, h));
+    if (v && v.eixo === eixo && v.larg === W && v.alt === H && v.celulas.length === W * H && v.y0 === 30 && (eixo === 'x' ? v.x0 === 50 : v.z0 === -20)) certos++;
+  }
+  ok(certos === 5, `vão ${W}x${H} no eixo ${eixo}${cantos ? ' com cantos' : ''}: acende tocando em qualquer lugar dele (${certos}/5)`);
+  ok(!!R.vaoEm(w.get, eixo, ...P(0, 0), undefined, W, H), `vaoEm confere o vão ${W}x${H}`);
+}
+for (const [W, H, nome] of [[1, 3, 'estreito (1x3)'], [2, 2, 'baixo (2x2)'], [22, 3, 'largo demais (22x3)'], [2, 22, 'alto demais (2x22)'], [22, 22, 'grande demais (22x22)']]) {
+  const w = mundoFake(); molduraWH(w, W, H, 0, 10, 0);
+  ok(!R.acharVao(w.get, 0, 10, 0) && !R.acharVao(w.get, W - 1, 10 + H - 1, 0), `vão ${nome} não acende`);
+}
+{
+  // L dentro da moldura (não é retângulo), bloco no meio, buraco na parede alta, teto pela metade
+  const w = mundoFake(); molduraWH(w, 5, 6, 0, 10, 0); w.set(4, 15, 0, OBS);
+  ok(!R.acharVao(w.get, 1, 11, 0), 'vão com obsidiana num canto de dentro (não é retângulo) não acende');
+  const w2 = mundoFake(); molduraWH(w2, 6, 8, 0, 10, 0); w2.set(3, 14, 0, 1);
+  ok(!R.acharVao(w2.get, 0, 10, 0) && !R.acharVao(w2.get, 5, 17, 0), 'vão grande com uma pedra dentro não acende');
+  const w3 = mundoFake(); molduraWH(w3, 6, 8, 0, 10, 0); w3.set(6, 16, 0, 0);
+  ok(!R.acharVao(w3.get, 2, 12, 0), 'vão grande com buraco na parede (lá em cima) não acende');
+  const w4 = mundoFake(); molduraWH(w4, 6, 8, 0, 10, 0); w4.set(2, 18, 0, 0);
+  ok(!R.acharVao(w4.get, 2, 12, 0), 'vão grande com buraco no teto não acende');
+  const w5 = mundoFake(); molduraWH(w5, 6, 8, 0, 10, 0); w5.set(4, 9, 0, 1);
+  ok(!R.acharVao(w5.get, 2, 12, 0), 'vão grande com buraco no chão não acende');
+  const w6 = mundoFake(); molduraWH(w6, 9, 9, 0, 10, 0); for (const [x, y] of [[3, 14], [7, 11]]) w6.set(x, y, 0, FOGO);
+  ok(R.acharVao(w6.get, 4, 13, 0, (b) => b === 0 || b === FOGO)?.celulas.length === 81, 'vão 9x9 com fogo dentro: acende por cima');
+  // o portal aceso (vão cheio de portal) continua valendo; quebrar a moldura invalida
+  const w7 = mundoFake(); molduraWH(w7, 10, 12, 0, 10, 0);
+  for (const [x, y, z] of R.acharVao(w7.get, 5, 15, 0).celulas) w7.set(x, y, z, R.PORTAL);
+  ok(!!R.acharVao(w7.get, 9, 21, 0, (b) => b === R.PORTAL), 'portal 10x12 aceso: a moldura vale');
+  w7.set(10, 20, 0, 0);
+  ok(!R.acharVao(w7.get, 9, 21, 0, (b) => b === R.PORTAL), 'portal 10x12: moldura quebrada apaga');
+}
+{
+  // a sala não conhece o mundo (-1 conta como vão): moldura aberta não acende e o trabalho é limitado
+  let n = 0;
+  const pega = (x, y, z) => { n++; return y === 9 && x >= -50 && x <= 50 ? OBS : -1; };
+  ok(!R.acharVao(pega, 0, 15, 0, (b) => b === -1 || b === 0), 'sala: só o chão de obsidiana, sem paredes: não acende');
+  ok(n < 400, `sala: procurar o vão olha poucos blocos (${n})`);
+  n = 0;
+  const w = mundoFake(); molduraWH(w, 21, 21, 0, 10, 0);
+  const pega2 = (x, y, z) => { n++; return w.get(x, y, z) || -1; };
+  ok(R.acharVao(pega2, 20, 30, 0, (b) => b === -1 || b === 0)?.celulas.length === 441, 'sala: vão 21x21 acende');
+  ok(n < 2000, `sala: o 21x21 olha no máximo uns mil blocos (${n})`);
 }
 {
   const blocos = R.molduraNova('x', 100, 40, 200);

@@ -4,6 +4,7 @@
 // Este arquivo não usa DOM nem Three.js: roda tanto na página quanto no worker (gerador-worker.js).
 import { criarRuido, hash3, rngSemente } from './ruido.js';
 import { BRASA_Z, criarBrasa } from './brasa-regras.js';
+import { naCeu, terrenoCeu, carimbarSantuario, TOPO_ILHA } from './ceu-regras.js';
 
 // ids dos blocos (iguais aos de blocos.js; o teste testes/teste-gerador.mjs confere)
 export const G = {
@@ -24,10 +25,10 @@ export const NIVEL_LAVA_CAVERNA = 7; // cavernas até esta altura ficam com lava
 
 export const BIOMA = {
   OCEANO: 0, OCEANO_GELADO: 1, PRAIA: 2, RIO: 3, PLANICIE: 4, FLORESTA: 5, TAIGA: 6, NEVE: 7,
-  DESERTO: 8, SAVANA: 9, SELVA: 10, MONTANHA: 11, RIO_GELADO: 12, BRASA: 13,
+  DESERTO: 8, SAVANA: 9, SELVA: 10, MONTANHA: 11, RIO_GELADO: 12, BRASA: 13, CEU: 14,
 };
 export const NOME_BIOMA = ['Oceano', 'Oceano gelado', 'Praia', 'Rio', 'Planície', 'Floresta', 'Taiga', 'Campos de neve',
-  'Deserto', 'Savana', 'Selva', 'Montanhas', 'Rio congelado', 'Mundo de Brasa'];
+  'Deserto', 'Savana', 'Selva', 'Montanhas', 'Rio congelado', 'Mundo de Brasa', 'Céu Partido'];
 
 const CX = 16, CZ = 16;
 const idx = (x, y, z) => x + z * CX + y * CX * CZ;
@@ -120,6 +121,7 @@ export function criarGerador(semente, alt, limite = null) {
   // tudo que se sabe de uma coluna só olhando x,z (barato; usado pelas vilas e pelo mapa)
   function coluna(x, z) {
     if (ehBrasa(z)) return { h: brasa.teto - 1, b: BIOMA.BRASA, temp: 2, umid: -1, rio: 0 };
+    if (naCeu(z)) return { h: TOPO_ILHA, b: BIOMA.CEU, temp: 0, umid: 0, rio: 0 }; // Céu Partido (ceu-regras.js)
     let c = rc.fbm(x / 720, z / 720, 4) * 1.35 + 0.1;
     if (limite) c = c * 0.6 + 0.22; // mundo-ilha: quase tudo terra firme (o mar fica na borda)
     const e = re.fbm(x / 430 + 31, z / 430 - 17, 3);
@@ -167,6 +169,7 @@ export function criarGerador(semente, alt, limite = null) {
   // ---------- terreno pesado (cavernas, minérios): pode rodar no worker ----------
   function terreno(cx, cz) {
     if (ehBrasa(cz * CZ)) { const t = brasa.terreno(cx, cz); t.biomas.fill(BIOMA.BRASA); return t; }
+    if (naCeu(cz * CZ)) { const t = terrenoCeu(semente, cx, cz, ALT); t.biomas.fill(BIOMA.CEU); return t; } // ilhas no vazio
     const d = new Uint8Array(CX * CZ * ALT);
     const ox = cx * CX, oz = cz * CZ;
     // alturas com 2 blocos de folga em volta (para inclinação e beira d'água)
@@ -262,6 +265,8 @@ export function criarGerador(semente, alt, limite = null) {
 
     // minérios e bolsões (veios): só entram onde ficou pedra
     veios(semente, cx, cz, ALT, (bloco, k) => { if (d[k] === G.PEDRA) d[k] = bloco; });
+    // o santuário escondido com o portal do Céu Partido (ceu-regras.js): por cima das cavernas e dos minérios
+    carimbarSantuario(semente, d, cx, cz, ALT, limite);
     return { dados: d, alturas, biomas };
   }
 
@@ -270,7 +275,7 @@ export function criarGerador(semente, alt, limite = null) {
   // argila = manchas de barro no fundo raso da água (só no jogo clássico; mundo.js decide)
   function decorar(d, cx, cz, alturas, biomas, semArvore, natureza = false, argila = false) {
     const ox = cx * CX, oz = cz * CZ;
-    if (ehBrasa(oz)) return; // a Brasa não tem árvore, flor nem bicho de cima
+    if (ehBrasa(oz) || naCeu(oz)) return; // a Brasa e o Céu Partido não têm árvore, flor nem bicho de cima
     if (argila) manchasDeArgila(d, ox, oz, alturas, biomas);
     if (natureza) cogumelosDaCaverna(d, ox, oz, alturas);
     for (let z = 0; z < CZ; z++) for (let x = 0; x < CX; x++) {

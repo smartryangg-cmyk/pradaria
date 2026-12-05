@@ -8,7 +8,8 @@
 //
 // Desempenho (tablet fraco): o "pensar" (olhar em volta, decidir) roda só de 0,3 em 0,3 s por bicho,
 // espalhado entre os quadros; a cada quadro só anda e anima. Longe do jogador fica escondido e parado.
-import { naBrasa } from './brasa-regras.js';
+import { naBrasa, NIVEL_LAVA_BRASA } from './brasa-regras.js';
+import { naCeu } from './ceu-regras.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { ESPECIES, montarBicho, matModelo } from './modelos.js';
 import { texturaIcone, nomeEmote } from './icones.js';
@@ -19,6 +20,7 @@ import { instinto, acordado } from './instintos.js';
 import { classico } from './vida.js';
 import { EMITE } from './luz-blocos.js';
 import { MAX_MONSTROS, LONGE_MIN, LONGE_MAX, SEM_LUZ, escuroPara, aranhaBrava, qualMonstro, NOITE } from './monstros-regras.js';
+import { MAX_BRASA, MAX_FAGULHAO, BANDO_CASCUDO, qualMonstroBrasa, lugarCascudo, lugarFagulhao, TIRO_ESPERA, TIRO_LONGE, BOLA_VEL, BOLA_VIDA, TIROS_ANTES_DE_DESCER } from './monstros-regras.js';
 
 const MAX = 18; // bichos ao mesmo tempo perto do jogador
 const MAX_PREDADORES = 3; // na natureza há bem menos caçadores que presas
@@ -80,6 +82,7 @@ export class Bichos {
     this.cena = cena; this.mundo = mundo; this.som = som;
     this.lista = [];
     this.particulas = [];
+    this.bolas = []; // bolas de fogo do fagulhão (monstros da Brasa) voando
     this.tempoSpawn = 0;
     this.proxGrupo = 1;
     this.tempoUivo = 20;
@@ -155,7 +158,7 @@ export class Bichos {
   }
 
   tentarSpawn(px, py, pz, sol) {
-    if (this.lista.length >= MAX || naBrasa(pz)) return; // no Mundo de Brasa não há bicho daqui de cima
+    if (this.lista.length >= MAX || naBrasa(pz) || naCeu(pz)) return; // no Mundo de Brasa não há bicho daqui de cima
     const domesticos = opcoesMundo.animais, selvagens = opcoesMundo.selvagens;
     if (!domesticos && !selvagens) return;
     const ang = Math.random() * TAU, dist = 18 + Math.random() * 16;
@@ -198,7 +201,7 @@ export class Bichos {
   // monstros da noite (monstros-regras.js): só no jogo clássico, no escuro, longe de luz e do jogador
   tentarMonstro(px, py, pz, sol, forcar = null) {
     if (!classico() && !forcar) return 0;
-    if (naBrasa(pz) && !forcar) return 0; // os monstros de lá vêm no próximo passo (os daqui de cima não descem)
+    if ((naBrasa(pz) || naCeu(pz)) && !forcar) return 0; // os monstros de lá vêm no próximo passo (os daqui de cima não descem)
     let n = 0;
     for (const b of this.lista) if (b.I.monstro && !b.caindo) n++;
     if (n >= MAX_MONSTROS) return 0;
@@ -250,6 +253,182 @@ export class Bichos {
     else this.mudar(b, 'parar', 1.5 + Math.random() * 3);
   }
 
+  // ---------- monstros do Mundo de Brasa (monstros-regras.js) ----------
+  // nascem lá embaixo em qualquer hora (lá não tem dia), longe do jogador e com limite por perto (tablet fraco).
+  // O fagulhão precisa de um salão aberto; o cascudo nasce em bando na areia-cinza.
+  tentarMonstroBrasa(px, py, pz, forcar = null) {
+    if (!naBrasa(pz) || (!classico() && !forcar)) return 0;
+    let n = 0, nf = 0;
+    for (const b of this.lista) if (b.I.monstro && !b.caindo) { n++; if (b.I.voa) nf++; }
+    if (n >= MAX_BRASA) return 0;
+    let esp = forcar || qualMonstroBrasa(Math.random());
+    if (esp === 'fagulhao' && nf >= MAX_FAGULHAO) { if (forcar) return 0; esp = 'cascudo'; }
+    const ang = Math.random() * TAU, dist = LONGE_MIN + Math.random() * (LONGE_MAX - LONGE_MIN);
+    const x = Math.floor(px + Math.cos(ang) * dist), z = Math.floor(pz + Math.sin(ang) * dist);
+    if (!naBrasa(z)) return 0;
+    const bloco = (a, b, c) => this.mundo.bloco(a, b, c);
+    if (esp === 'fagulhao') {
+      const y = Math.floor(py) + 2 + Math.floor(Math.random() * 6);
+      if (!lugarFagulhao(bloco, x, y, z)) return 0;
+      const b = this.criar('fagulhao', x + 0.5, y - 0.5, z + 0.5, { grupo: this.proxGrupo++ });
+      b.ninhoY = b.y; b.tiro = 1.5; b.tiros = 0; b.desce = 0;
+      return 1;
+    }
+    const y = lugarCascudo(bloco, x, py, z);
+    if (y === null) return 0;
+    const grupo = this.proxGrupo++, quantos = Math.min(sorteio(BANDO_CASCUDO[0], BANDO_CASCUDO[1]), MAX_BRASA - n);
+    let feitos = 0;
+    for (let i = 0; i < quantos; i++) {
+      const bx = x + (i === 0 ? 0 : i === 1 ? 2 : -2), bz = z + (i === 0 ? 0 : 1);
+      const yy = lugarCascudo(bloco, bx, y, bz);
+      if (yy === null) continue;
+      this.criar('cascudo', bx + 0.5, yy, bz + 0.5, { grupo });
+      feitos++;
+    }
+    return feitos;
+  }
+
+  // dá para ver o jogador daqui? (nenhum bloco sólido no caminho; só olha quando pensa, poucas vezes por segundo)
+  linhaLivre(ax, ay, az, bx, by, bz) {
+    const d = Math.hypot(bx - ax, by - ay, bz - az), n = Math.ceil(d / 0.5);
+    for (let k = 1; k < n; k++) {
+      const t = k / n;
+      if (SOLIDO[this.mundo.bloco(Math.floor(ax + (bx - ax) * t), Math.floor(ay + (by - ay) * t), Math.floor(az + (bz - az) * t))]) return false;
+    }
+    return true;
+  }
+
+  // fagulhão: vê o jogador (perto e sem parede no meio) e vai atrás; senão passeia devagar pelo salão
+  pensarFagulhao(b, p, jog) {
+    const d = Math.hypot(p.x - b.x, p.y + 1 - b.y, p.z - b.z);
+    const ve = d < TIRO_LONGE && !(jog.voando && p.y - b.y > 12);
+    b.vejo = ve && this.linhaLivre(b.x, b.y + 0.5, b.z, p.x, p.y + 1.5, p.z);
+    if (ve && (b.vejo || b.estado === 'atacar' || b.provocado > 0)) {
+      if (b.estado !== 'atacar' && this.aoAvisar) this.aoAvisar(b);
+      b.estado = 'atacar'; b.cacandoGente = true; b.alvo = 'jog'; b.timer = 4;
+      return;
+    }
+    if (b.estado === 'atacar') { b.estado = 'vagar'; b.cacandoGente = false; b.desce = 0; }
+    b.timer -= PENSAR;
+    if (b.timer <= 0) { b.timer = 3 + Math.random() * 3; b.dir += (Math.random() - 0.5) * 2.5; b.ninhoY += (Math.random() - 0.5) * 2; }
+  }
+
+  // um bloco sólido no corpo do fagulhão (y = baixo do corpo)?
+  batePedra(x, y, z) {
+    const m = this.mundo, bx = Math.floor(x), bz = Math.floor(z);
+    return !!(SOLIDO[m.bloco(bx, Math.floor(y + 0.1), bz)] || SOLIDO[m.bloco(bx, Math.floor(y + 0.95), bz)]);
+  }
+
+  // o fagulhão a cada quadro: vai devagar para onde quer ficar, atira e às vezes desce perto para queimar
+  voar(b, dt, jog, tempo) {
+    const p = jog.pos, I = b.I;
+    if (b.provocado > 0) b.provocado -= dt;
+    if (b.ninhoY === undefined) { b.ninhoY = b.y; b.tiro = 1.5; b.tiros = 0; b.desce = 0; }
+    let tx, ty, tz, vel = b.e.vel;
+    if (b.estado === 'atacar') {
+      const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz) || 1;
+      b.dir = angulo(dx, dz);
+      if (b.desce > 0) {
+        // desce até perto do jogador para queimar: é a hora de bater nele com a espada
+        b.desce -= dt;
+        tx = p.x - (dx / d) * 1.2; tz = p.z - (dz / d) * 1.2; ty = p.y + 0.5; vel = I.corrida * 1.6;
+        if (d < 1.7 && Math.abs(p.y + 0.5 - b.y) < 1.6) this.morder(b, jog);
+        if (b.desce <= 0) { b.tiros = 0; b.tiro = TIRO_ESPERA; }
+      } else {
+        // de longe: fica a uns 10 blocos, um pouco mais alto, e joga bolas de fogo
+        tx = p.x - (dx / d) * 10; tz = p.z - (dz / d) * 10; ty = p.y + 3; vel = I.corrida * 0.7;
+        b.tiro -= dt;
+        if (b.tiro <= 0) {
+          b.tiro = b.vejo ? TIRO_ESPERA : 0.6;
+          if (b.vejo) { this.atirar(b, jog); if (++b.tiros >= TIROS_ANTES_DE_DESCER) b.desce = 5; }
+        }
+      }
+    } else {
+      tx = b.x + Math.sin(b.dir) * 3; tz = b.z + Math.cos(b.dir) * 3; ty = b.ninhoY;
+    }
+    ty = Math.max(ty, NIVEL_LAVA_BRASA + 3); // não desce no mar de lava
+    // anda em linha reta até lá; parede no caminho: tenta subir, depois só de lado; senão vira
+    const ddx = tx - b.x, ddy = ty - b.y, ddz = tz - b.z, len = Math.hypot(ddx, ddy, ddz);
+    b.andando = len > 0.3;
+    if (b.andando) {
+      const passo = Math.min(len, vel * dt) / len;
+      const nx = b.x + ddx * passo, ny = b.y + ddy * passo, nz = b.z + ddz * passo;
+      if (!this.batePedra(nx, ny, nz)) { b.x = nx; b.y = ny; b.z = nz; }
+      else if (!this.batePedra(b.x, b.y + vel * dt, b.z)) b.y += vel * dt;
+      else if (!this.batePedra(nx, b.y, nz)) { b.x = nx; b.z = nz; }
+      else { b.dir += Math.PI * (0.5 + Math.random()); b.ninhoY = b.y; }
+    }
+    // empurrão do golpe (sem gravidade: ele voa)
+    if (b.empX || b.empZ) {
+      const nx = b.x + b.empX * dt, nz = b.z + b.empZ * dt;
+      if (!this.batePedra(nx, b.y, nz)) { b.x = nx; b.z = nz; }
+      const f = Math.max(0, 1 - dt * 5);
+      b.empX *= f; b.empZ *= f;
+      if (Math.abs(b.empX) + Math.abs(b.empZ) < 0.05) b.empX = b.empZ = 0;
+    }
+    b.vy = 0;
+    // desenho: sobe e desce de leve, bate as asas e vira para onde vai
+    const atual = b.grupo.rotation.y, delta = ((b.dir - atual + Math.PI * 3) % TAU) - Math.PI;
+    b.grupo.rotation.y = atual + delta * Math.min(1, dt * 4);
+    const bate = Math.sin(tempo * 7 + b.fase) * 0.45;
+    if (b.pernas[0]) b.pernas[0].rotation.z = -(1.25 + bate);
+    if (b.pernas[1]) b.pernas[1].rotation.z = 1.25 + bate;
+    b.cabeca.rotation.y = Math.sin(tempo * 3 + b.fase) * 0.3;
+    b.grupo.position.set(b.x, b.y + Math.sin(tempo * 2 + b.fase) * 0.12, b.z);
+    if (b.golpe > 0) { b.golpe = Math.max(0, b.golpe - dt); if (b.golpe <= 0) pintarFerido(b, false); }
+  }
+
+  // bola de fogo: sai do fagulhão na direção do peito do jogador (com um pouco de erro)
+  atirar(b, jog) {
+    const p = jog.pos;
+    if (!this.matBola) this.matBola = new THREE.SpriteMaterial({ map: texturaIcone('fogo'), transparent: true, depthWrite: false });
+    const ox = b.x, oy = b.y + 0.5, oz = b.z;
+    const ax = p.x + (Math.random() - 0.5) * 0.6, ay = p.y + 1.1 + (Math.random() - 0.5) * 0.4, az = p.z + (Math.random() - 0.5) * 0.6;
+    const d = Math.hypot(ax - ox, ay - oy, az - oz) || 1;
+    const s = new THREE.Sprite(this.matBola);
+    s.scale.set(0.55, 0.55, 1);
+    s.position.set(ox, oy, oz);
+    this.cena.add(s);
+    this.bolas.push({ s, x: ox, y: oy, z: oz, vx: (ax - ox) / d * BOLA_VEL, vy: (ay - oy) / d * BOLA_VEL, vz: (az - oz) / d * BOLA_VEL, vida: BOLA_VIDA, dono: b });
+    this.som.bicho('bola-fogo', false, b);
+  }
+
+  // as bolas voam; batem na pedra e apagam, ou acertam o jogador (queima e empurra)
+  moverBolas(dt, jog) {
+    const p = jog.pos;
+    for (let i = this.bolas.length - 1; i >= 0; i--) {
+      const q = this.bolas[i];
+      q.vida -= dt;
+      q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
+      q.s.position.set(q.x, q.y, q.z);
+      const t = 0.5 + Math.sin(q.vida * 20) * 0.06; q.s.scale.set(t, t, 1);
+      const acertou = Math.hypot(q.x - p.x, q.z - p.z) < 0.55 && q.y > p.y - 0.2 && q.y < p.y + 1.9;
+      const pedra = SOLIDO[this.mundo.bloco(Math.floor(q.x), Math.floor(q.y), Math.floor(q.z))];
+      if (acertou) {
+        const n = Math.hypot(q.vx, q.vz) || 1;
+        jog.vel.x += (q.vx / n) * 4; jog.vel.z += (q.vz / n) * 4;
+        if (!jog.voando) { jog.vel.y = Math.max(jog.vel.y, 3); jog.noChao = false; }
+        if (this.aoMorder) this.aoMorder(q.dono, q.dono.I.danoBola || 1);
+      }
+      if (acertou || pedra || q.vida <= 0 || Math.hypot(q.x - p.x, q.z - p.z) > 60) this.apagarBola(i, acertou || pedra);
+    }
+  }
+  apagarBola(i, estoura) {
+    const q = this.bolas[i];
+    this.cena.remove(q.s);
+    this.bolas.splice(i, 1);
+    if (!estoura) return;
+    this.icone('fogo', q.x, q.y, q.z, 0.35, 0.7);
+    for (let k = 0; k < 4; k++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: fumaca(), transparent: true, depthWrite: false }));
+      s.position.set(q.x + (Math.random() - 0.5) * 0.5, q.y + (Math.random() - 0.5) * 0.5, q.z + (Math.random() - 0.5) * 0.5);
+      s.scale.set(0.3, 0.3, 1);
+      this.cena.add(s);
+      this.particulas.push({ s, vida: 0.5, v: [(Math.random() - 0.5), 0.8, (Math.random() - 0.5)], g: 0, cresce: 1 });
+    }
+  }
+  apagarBolas() { for (let i = this.bolas.length - 1; i >= 0; i--) this.apagarBola(i, false); }
+
   // procura um bloco que brilha (lampião, lâmpada acesa) perto: bicho selvagem evita luz de noite
   luzPerto(x, y, z, r) {
     const bx = Math.floor(x), by = Math.floor(y), bz = Math.floor(z);
@@ -266,7 +445,7 @@ export class Bichos {
     const sol = opcoesMundo.cicloDia === false ? 1 : Math.sin(tempoDia * TAU);
     const noite = sol < -0.15;
     this.tempoSpawn -= dt;
-    if (this.tempoSpawn <= 0) { this.tempoSpawn = 1.5; this.tentarSpawn(p.x, p.y, p.z, sol); this.tentarMonstro(p.x, p.y, p.z, sol); }
+    if (this.tempoSpawn <= 0) { this.tempoSpawn = 1.5; this.tentarSpawn(p.x, p.y, p.z, sol); this.tentarMonstro(p.x, p.y, p.z, sol); this.tentarMonstroBrasa(p.x, p.y, p.z); }
     // uivo de lobo ao longe, de noite (lobos uivam para chamar a matilha)
     if (noite && dt > 0) {
       this.tempoUivo -= dt;
@@ -301,12 +480,16 @@ export class Bichos {
       if (b.caindo > 0) { this.tombar(b, dt, i); continue; }
       b.pensa -= dt;
       if (b.pensa <= 0) { b.pensa = PENSAR * (0.8 + Math.random() * 0.4); this.pensar(b, ctx, jog); }
+      if (!this.lista.includes(b)) continue;
+      if (b.I.voa) { this.voar(b, dt, jog, tempo); continue; } // fagulhão: anda no ar
       this.agir(b, dt, jog);
       if (!this.lista.includes(b)) continue; // virou caça
       this.mover(b, dt);
       this.animar(b, dt, tempo);
       if (b.tosada) this.lanCresce(b, dt);
     }
+
+    if (dt > 0) this.moverBolas(dt, jog);
 
     // partículas (corações etc.)
     for (let i = this.particulas.length - 1; i >= 0; i--) {
@@ -325,6 +508,7 @@ export class Bichos {
   // olhar em volta e decidir o que fazer (roda poucas vezes por segundo)
   pensar(b, { p, sol, noite }, jog) {
     const I = b.I;
+    if (I.voa) { this.pensarFagulhao(b, p, jog); return; }
     if (I.monstro) { this.pensarMonstro(b, { p, sol }, jog); return; }
     const dist = b.distJog;
     const ativo = acordado(I.atividade, sol);
@@ -717,10 +901,11 @@ export class Bichos {
     this.lista.splice(i, 1);
   }
 
-  limpar() { for (let i = this.lista.length - 1; i >= 0; i--) this.remover(i); }
+  limpar() { for (let i = this.lista.length - 1; i >= 0; i--) this.remover(i); this.apagarBolas(); }
 
   // depois de desmaiar: os bichos bravos vão embora
   acalmar() {
+    this.apagarBolas();
     for (let i = this.lista.length - 1; i >= 0; i--) {
       const b = this.lista[i];
       if (b.estado === 'avisar' || b.estado === 'atacar' || b.estado === 'recuar' || b.cacandoGente) this.remover(i);
@@ -854,6 +1039,7 @@ export class Bichos {
     if (agora - b.golpeEm < INVULNERAVEL) return false;
     b.golpeEm = agora; b.semGolpe = 0; b.cura = 0;
     const dx = b.x - this._px, dz = b.z - this._pz, n = Math.hypot(dx, dz) || 1;
+    empurrao *= b.I.firme || 1; // o cascudo é pesado: quase não sai do lugar
     b.empX = (dx / n) * EMPURRAO * empurrao; b.empZ = (dz / n) * EMPURRAO * empurrao;
     // como no clássico, o golpe só levanta o bicho que está no chão (no ar não dá para ir jogando ele para cima
     // golpe após golpe até sair de um buraco de 2 blocos)

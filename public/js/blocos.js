@@ -132,6 +132,21 @@ def(AREIA_CINZA, 'Areia-cinza', 213);
 export const SUPORTE_POCOES = 200, FUNGO_BRASA = 201;
 def(SUPORTE_POCOES, 'Suporte de poções', [113, 114, 115]);
 def(FUNGO_BRASA, 'Fungo-de-brasa', 116, { solido: false, opaco: false, planta: true });
+// ruínas de brasa (brasa-regras.js): tijolo de brasa, rachado, grade (deixa ver através) e o entalhado (brilha)
+export const TIJOLO_BRASA = 202, TIJOLO_RACHADO = 203, GRADE_BRASA = 204, TIJOLO_ENTALHADO = 205;
+def(TIJOLO_BRASA, 'Tijolo de brasa', 250);
+def(TIJOLO_RACHADO, 'Tijolo de brasa rachado', 251);
+def(GRADE_BRASA, 'Grade de brasa', 252, { opaco: false });
+def(TIJOLO_ENTALHADO, 'Tijolo entalhado de brasa', 161, { brilho: 0.6 });
+// Céu Partido (ceu-regras.js): moldura do santuário (vazia e com olho), portal do céu, pedra-clara e cristal-do-céu.
+// Tiles 166, 167, 254, 255. A moldura tem o lado de pedra-clara e o encaixe em cima; o cristal é feito do mesmo
+// céu estrelado do portal (brilha)
+export const MOLDURA_CEU = 206, MOLDURA_OLHO = 207, PORTAL_CEU = 208, PEDRA_CLARA = 209, CRISTAL_CEU = 210;
+def(MOLDURA_CEU, 'Moldura do céu', [167, 166, 166]);
+def(MOLDURA_OLHO, 'Moldura do céu com olho', [254, 166, 166], { brilho: 0.4 });
+def(PORTAL_CEU, 'Portal do céu', 255, { solido: false, opaco: false, brilho: 1 });
+def(PEDRA_CLARA, 'Pedra-clara', 166);
+def(CRISTAL_CEU, 'Cristal-do-céu', 255, { brilho: 1 });
 
 // ---------- itens (não são blocos: não vão para o mundo) ----------
 // Números a partir de 1000, longe de todos os blocos (0..255). Receitas e força das ferramentas: receitas.js.
@@ -160,9 +175,12 @@ export const ITEM = {
   CAPACETE_DIAMANTE: 1125, PEITORAL_DIAMANTE: 1126, CALCA_DIAMANTE: 1127, BOTAS_DIAMANTE: 1128,
   // encantar (encantos-regras.js)
   PEDRA_AZUL: 1129, PAPEL: 1130, LIVRO: 1131, CRISTAL_BRASA: 1132, PO_LUZITA: 1133,
+  // monstros do Mundo de Brasa (monstros-regras.js)
+  VARA_BRASA: 1145,
   // poções (pocoes-regras.js P): frasco, frasco com água, poção turva e as poções
   FRASCO: 1134, FRASCO_AGUA: 1135, POCAO_TURVA: 1136, POCAO_RAPIDEZ: 1137, POCAO_RAPIDEZ_LONGA: 1138, POCAO_RAPIDEZ_FORTE: 1139,
   POCAO_FORCA: 1140, POCAO_FORCA_LONGA: 1141, POCAO_FORCA_FORTE: 1142, POCAO_CURA: 1143, POCAO_CURA_FORTE: 1144,
+  OLHO_CEU: 1150, // Céu Partido (ceu-regras.js): encaixa na moldura do santuário; jogado, aponta para ele
 };
 export const ITENS = {
   [ITEM.GRAVETO]: { nome: 'Graveto', tile: 130 },
@@ -180,8 +198,8 @@ export const ITENS = {
   [1012]: { nome: 'Bolo', tile: 158 },
   [1013]: { nome: 'Fatia de melancia', tile: 232 },
   [1014]: { nome: 'Bola de neve', tile: 233 },
-  [1015]: { nome: 'Tesoura', tile: 250 },
-  [1018]: { nome: 'Sementes', tile: 254 },
+  [1015]: { nome: 'Tesoura', tile: 146 },
+  [1018]: { nome: 'Sementes', tile: 147 },
   // sem tile livre no atlas: no chão aparece com a textura do barro (material 145, tile 84); na mochila, a bolinha da bola de neve
   // pintada da cor do barro (iconeBloco)
   [1024]: { nome: 'Bola de argila', tile: 84, material: 145, bola: { tile: 233, cor: '#b07850' } },
@@ -217,6 +235,7 @@ export const ITENS = {
   [ITEM.PEDRA_AZUL]: { nome: 'Pedra-azul', tile: 206 },
   [ITEM.CRISTAL_BRASA]: { nome: 'Cristal de brasa', tile: 205 },
   [ITEM.PO_LUZITA]: { nome: 'Pó de luzita', tile: 253 },
+  [ITEM.VARA_BRASA]: { nome: 'Vara de brasa', tile: 145 },
   [ITEM.PAPEL]: { nome: 'Papel', tile: 207 },
   [ITEM.LIVRO]: { nome: 'Livro', tile: 208 },
   [ITEM.FRASCO]: { nome: 'Frasco de vidro', tile: 117 },
@@ -230,6 +249,7 @@ export const ITENS = {
   [ITEM.POCAO_FORCA_FORTE]: { nome: 'Poção de força II', tile: 126 },
   [ITEM.POCAO_CURA]: { nome: 'Poção de cura', tile: 127 },
   [ITEM.POCAO_CURA_FORTE]: { nome: 'Poção de cura II', tile: 139 },
+  [ITEM.OLHO_CEU]: { nome: 'Olho-do-céu', tile: 254 },
 };
 export const ehItem = (id) => id >= 1000;
 // nome de qualquer coisa que cabe na mão (bloco ou item)
@@ -345,7 +365,7 @@ export const INVENTARIO = [
   ...VIDRO_COLORIDO,
   B.FLOR_VERMELHA, B.FLOR_AMARELA, B.FLOR_AZUL, B.COGUMELO_MARROM, B.COGUMELO_VERMELHO, B.ABOBORA, B.MELANCIA, B.TEIA_BLOCO, B.CAPIM, B.TRIGO, B.MUDA, B.MUDA_PINHEIRO, B.AGUA, LAVA, OBSIDIANA,
   BE.BLOCO_NEVE, BE.GELO, BE.ARENITO, BE.ARENITO_ENTALHADO,
-  B.CACTO, B.CASCALHO, B.CARVAO, B.FERRO, B.OURO, B.DIAMANTE, PEDRA_BRASA, AREIA_CINZA, LUZITA, MINERIO_BRASA,
+  B.CACTO, B.CASCALHO, B.CARVAO, B.FERRO, B.OURO, B.DIAMANTE, PEDRA_BRASA, AREIA_CINZA, LUZITA, MINERIO_BRASA, PEDRA_CLARA, TIJOLO_BRASA, TIJOLO_RACHADO, GRADE_BRASA, TIJOLO_ENTALHADO,
   B.TRONCO_PINHEIRO, B.FOLHAS_PINHEIRO, B.TRONCO_BETULA, B.FOLHAS_SELVA, B.ARBUSTO_SECO,
   M.PORTA, 84, 85, 90, 95, M.FORNO, M.FARINHA, M.PAO,
   MV.CAMA, MV.CADEIRA, MV.MESA, MV.BALCAO, MV.ESTANTE, MV.ESTANTE_PAO,
@@ -592,8 +612,8 @@ function pintarCriacao(img) {
     if (d > 4.4) return var_(hex(0xa9bccd), r, 0.04);
     return var_(x - y > 2 ? hex(0xd5e1ec) : x + y < 11 ? hex(0xffffff) : hex(0xf0f5fa), r, 0.03);
   });
-  // 254 sementes: punhado de grãos ovais, verde-amarelados, com ponta mais escura
-  pintarTile(img, 254, (x, y, r) => {
+  // 147 sementes (o 254 ficou com o olho-do-céu): punhado de grãos ovais, verde-amarelados, com ponta mais escura
+  pintarTile(img, 147, (x, y, r) => {
     for (const [cx, cy, inc] of [[5, 6, 1], [10, 5, -1], [7.5, 10, 1], [3.5, 11.5, -1], [12, 10.5, 1], [9.5, 13.5, -1]]) {
       const dx = x - cx, dy = y - cy, u = (dx + inc * dy * 0.6) / 1.4, v = (dy - inc * dx * 0.3) / 2.1;
       const d = u * u + v * v;
@@ -650,8 +670,8 @@ function pintarCriacao(img) {
   // ferro (cinza claro, brilho) e diamante (azul-piscina)
   const ferroC = hex(0xdfe3e8), ferroE = hex(0x8d949c), diaC = hex(0x5fe0d6), diaE = hex(0x1f8f8a);
   pintarTile(img, 178, ferramenta(picareta(ferroC, ferroE)));
-  // 250 tesoura: duas lâminas de ferro em X e dois cabos redondos vermelhos
-  pintarTile(img, 250, (x, y, r) => {
+  // 146 tesoura (era o 250, que ficou com o tijolo de brasa das ruínas): duas lâminas de ferro em X e dois cabos redondos vermelhos
+  pintarTile(img, 146, (x, y, r) => {
     const lamina = (y <= 9 && (Math.abs(x - (4 + y * 0.75)) < 1.1 || Math.abs(x - (11 - y * 0.75)) < 1.1)) && y >= 1;
     if (lamina) return var_(x + y < 12 ? ferroC : ferroE, r, 0.06);
     if (Math.hypot(x - 7.5, y - 8.5) < 1.2) return var_(hex(0x4b4f55), r, 0.04); // o pino
@@ -796,6 +816,13 @@ function pintarCriacao(img) {
     if (y > 13 || d > 1) return [0, 0, 0, 0];
     if ((x * 7 + y * 3) % 11 === 0) return var_(hex(0xfff6c0), r, 0.05);
     return var_(d > 0.8 ? hex(0xb0801e) : hex(0xf0c040), r, 0.08);
+  });
+  // 145 vara de brasa (cai do fagulhão): varinha na diagonal, miolo amarelo e casca laranja, com fagulhas
+  pintarTile(img, 145, (x, y, r) => {
+    const a = x - 7.5, b = y - 7.5, u = (a - b) * 0.7071, v = (a + b) * 0.7071;
+    if (Math.abs(u) > 6.6 || Math.abs(v) > 1.6) return (x * 5 + y * 3) % 17 === 0 && Math.abs(v) < 3.2 && Math.abs(u) < 6 ? var_(hex(0xffd860), r, 0.1) : [0, 0, 0, 0];
+    if (Math.abs(v) > 0.9) return var_(Math.abs(u) > 5.6 ? hex(0x5a2a12) : hex(0xb8400e), r, 0.06);
+    return var_(Math.abs(u) > 5.6 ? hex(0x8a3a12) : (Math.round(u) % 3 === 0 ? hex(0xfff0a0) : hex(0xffa82a)), r, 0.06);
   });
   // poções (pocoes-regras.js): 113..115 suporte de poções, 116 fungo-de-brasa, 117..127 e 139 os frascos
   pintarTile(img, 113, (x, y, r) => {

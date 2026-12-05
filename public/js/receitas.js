@@ -44,11 +44,17 @@ export const IDS = {
   // encantar (encantos-regras.js): minério e pedra-azul, papel, livro e a mesa de encantar
   MINERIO_AZUL: 193, MESA_ENCANTAR: 194, OBSIDIANA: 220, CANA: 224, ESTANTE: 186,
   PEDRA_AZUL: 1129, PAPEL: 1130, LIVRO: 1131, CRISTAL_BRASA: 1132, PO_LUZITA: 1133,
+  // monstros do Mundo de Brasa (monstros-regras.js): a vara de brasa cai do fagulhão
+  VARA_BRASA: 1145,
   PEDRA_BRASA: 196, LUZITA: 197, MINERIO_BRASA: 198, AREIA_CINZA: 199, PORTAL_BRASA: 195,
   // jogo clássico: sementes (caem do capim e do trigo; plantadas na Terra de plantar viram trigo crescendo)
   SEMENTES: 1018,
   // poções (pocoes-regras.js): suporte de poções, fungo-de-brasa e o frasco vazio
   SUPORTE_POCOES: 200, FUNGO_BRASA: 201, FRASCO: 1134,
+  // ruínas da Brasa (brasa-regras.js)
+  TIJOLO_BRASA: 202, TIJOLO_RACHADO: 203, GRADE_BRASA: 204, TIJOLO_ENTALHADO: 205,
+  // Céu Partido (ceu-regras.js): molduras do santuário, portal do céu, pedra-clara, cristal-do-céu e o olho
+  MOLDURA_CEU: 206, MOLDURA_OLHO: 207, PORTAL_CEU: 208, PEDRA_CLARA: 209, CRISTAL_CEU: 210, OLHO_CEU: 1150,
 };
 const I = IDS;
 // vidro colorido (blocos.js VIDRO_COLORIDO), na ordem das lãs que tingem: 8 vidros em volta de 1 lã = 8 vidros da cor
@@ -61,7 +67,7 @@ export function geloViraAgua(de, z, abaixo) {
   return (de | 0) === I.GELO && !naBrasa(z) && abaixo !== 0;
 }
 export const ULTIMO_ITEM = 1024; // 1010 isqueiro (fogo-regras.js); 1011 açúcar, 1012 bolo (cana-regras.js); 1013 fatia de melancia; 1014 bola de neve; 1015 tesoura; 1016-1023 (pederneira, maçã, sementes, ouro); 1024 bola de argila
-export const PRIMEIRO_CLASSICO = 1100, ULTIMO_CLASSICO = 1144; // itens do jogo clássico (minérios, fornalha, monstros, espadas, armadura, encantar, Brasa, poções 1134..1144)
+export const PRIMEIRO_CLASSICO = 1100, ULTIMO_CLASSICO = 1150; // itens do jogo clássico (minérios, fornalha, monstros, espadas, armadura, encantar, Brasa, poções 1134..1144, vara de brasa 1145, Céu Partido 1150)
 export const MAIOR_ITEM = ULTIMO_CLASSICO;
 export const MAX_BLOCO = 255;
 
@@ -92,7 +98,7 @@ const VIRA = { [I.GRAMA]: I.TERRA, [I.GRAMA_NEVE]: I.TERRA, [I.TERRA_ARADA]: I.T
 // com a mão ou picareta fraca o bloco quebra (devagar) e não dá nada, como no clássico
 export const PRECISA_PICARETA = {
   [I.PEDRA]: 1, [I.PEDRISCO]: 1, [I.TIJOLO]: 1, [I.TIJOLO_PEDRA]: 1, [I.ARENITO]: 1, [I.ARENITO_ENTALHADO]: 1, [I.CARVAO_MINERIO]: 1, [I.FERRO_MINERIO]: 2, [I.OURO_MINERIO]: 3,
-  [I.DIAMANTE_MINERIO]: 3, [I.MINERIO_AZUL]: 2, [I.MESA_ENCANTAR]: 1, [I.PEDRA_BRASA]: 1, [I.MINERIO_BRASA]: 1, [I.FORNALHA]: 1, 189: 1, [I.SUPORTE_POCOES]: 1, [I.BLOCO_FERRO]: 2, [I.BLOCO_OURO]: 3, [I.BLOCO_DIAMANTE]: 3,
+  [I.DIAMANTE_MINERIO]: 3, [I.MINERIO_AZUL]: 2, [I.MESA_ENCANTAR]: 1, [I.PEDRA_BRASA]: 1, [I.MINERIO_BRASA]: 1, [I.PEDRA_CLARA]: 1, [I.FORNALHA]: 1, 189: 1, [I.SUPORTE_POCOES]: 1, [I.TIJOLO_BRASA]: 1, [I.TIJOLO_RACHADO]: 1, [I.GRADE_BRASA]: 1, [I.TIJOLO_ENTALHADO]: 1, [I.BLOCO_FERRO]: 2, [I.BLOCO_OURO]: 3, [I.BLOCO_DIAMANTE]: 3,
   83: 1, 86: 1, 87: 1, 88: 1, 90: 1, 91: 1, 92: 1, 93: 1, 94: 1, // formas de pedra e tijolo
 };
 export const NOME_NIVEL = ['', 'de madeira', 'de pedra', 'de ferro', 'de diamante'];
@@ -135,6 +141,8 @@ export function oQueCai(b, x = 0, y = 0, z = 0, natural = true, mao = 0, classic
   if (b === 220 && !(FERRAMENTAS[mao] && FERRAMENTAS[mao][0] === 'picareta')) return []; // obsidiana: só com picareta
   if (b === I.MINERIO_AZUL) return [[I.PEDRA_AZUL, 4 + (sorteio(x, y, z) % 6)]]; // como no clássico: 4 a 9 pedras-azuis
   if (b === I.PORTAL_BRASA) return []; // o portal some (apaga) e não vira item
+  if (b >= I.MOLDURA_CEU && b <= I.PORTAL_CEU) return []; // moldura e portal do céu não quebram (ceu-regras.js)
+  if (b === I.CRISTAL_CEU) return []; // o cristal-do-céu estilhaça
   if (b === I.MINERIO_BRASA) return [[I.CRISTAL_BRASA, 1]]; // Mundo de Brasa (brasa-regras.js)
   if (b === I.LUZITA) return [[I.PO_LUZITA, 2 + (sorteio(x, y, z) % 3)]]; // 2 a 4 pós, como no clássico
   if (classico && (b === 76 || b === 77)) return [[I.SEMENTES, 1]]; // trigo verde: só a semente de volta
@@ -178,8 +186,9 @@ TIPO_DO_BLOCO[223] = 'machado'; // baú
 TIPO_DO_BLOCO[242] = 'machado'; // abóbora (como no clássico)
 TIPO_DO_BLOCO[247] = 'machado'; // melancia
 TIPO_DO_BLOCO[246] = 'picareta'; // tijolo de pedra
-for (const b of [196, 198]) TIPO_DO_BLOCO[b] = 'picareta'; // pedra-de-brasa e minério de brasa
+for (const b of [196, 198, 202, 203, 204, 205]) TIPO_DO_BLOCO[b] = 'picareta'; // pedra-de-brasa, minério de brasa e os tijolos das ruínas
 TIPO_DO_BLOCO[199] = 'pa'; // areia-cinza
+TIPO_DO_BLOCO[209] = 'picareta'; // pedra-clara (Céu Partido)
 for (const b of [51, 52, 55, 56]) TIPO_DO_BLOCO[b] = 'picareta';
 for (const b of [I.TERRA, I.GRAMA, I.AREIA, I.TERRA_ARADA]) TIPO_DO_BLOCO[b] = 'pa';
 // formas (80..99): madeira com machado, pedra/vidro com picareta
@@ -211,6 +220,7 @@ export const GRUPOS = [
   { id: 'armadura', nome: 'Armadura', icone: 'escudo' },
   { id: 'encantar', nome: 'Encantar', icone: 'livro' },
   { id: 'pocoes', nome: 'Poções', icone: 'gota' },
+  { id: 'ceu', nome: 'Céu Partido', icone: 'estrela' },
 ];
 export const RECEITAS = [
   // na mão
@@ -253,13 +263,18 @@ export const RECEITAS = [
   { id: 'calca-diamante', faz: [I.CALCA_DIAMANTE, 1], usa: [[I.DIAMANTE, 7]], bancada: true, grupo: 'armadura', soClassico: true, forma: ['LLL', 'L.L', 'L.L'] },
   { id: 'botas-diamante', faz: [I.BOTAS_DIAMANTE, 1], usa: [[I.DIAMANTE, 4]], bancada: true, grupo: 'armadura', soClassico: true, forma: ['L.L', 'L.L'] },
   { id: 'la-de-fio', faz: [14, 1], usa: [[I.TEIA, 4]], grupo: 'construir', forma: ['II', 'II'] }, // 4 fios de teia de aranha = 1 lã
-  { id: 'balde', faz: [I.BALDE, 1], usa: [[I.TABUAS, 3]], bancada: true, grupo: 'ferramentas', forma: ['T.T', '.T.'] },
+  // balde: no clássico 3 barras de ferro em V; os mundos com mods guardam a receita antiga (tábuas)
+  { id: 'balde', faz: [I.BALDE, 1], usa: [[I.TABUAS, 3]], bancada: true, grupo: 'ferramentas', forma: ['T.T', '.T.'], classico: false },
+  { id: 'balde-ferro', faz: [I.BALDE, 1], usa: [[I.BARRA_FERRO, 3]], bancada: true, grupo: 'ferramentas', forma: ['F.F', '.F.'] },
   // construção
   { id: 'tijolo-pedra', faz: [I.TIJOLO_PEDRA, 4], usa: [[I.PEDRA, 4]], grupo: 'construir', forma: ['LL', 'LL'] }, // como no clássico: 4 pedras = 4 tijolos
   { id: 'melancia', faz: [I.MELANCIA, 1], usa: [[I.FATIA_MELANCIA, 9]], bancada: true, grupo: 'construir', forma: ['LLL', 'LLL', 'LLL'] }, // 9 fatias = 1 melancia
   { id: 'arenito', faz: [I.ARENITO, 1], usa: [[I.AREIA, 4]], grupo: 'construir', forma: ['LL', 'LL'] }, // como no clássico: 4 areias = 1 arenito
   { id: 'bloco-argila', faz: [I.BARRO, 1], usa: [[I.BOLA_ARGILA, 4]], grupo: 'construir', soClassico: true, forma: ['LL', 'LL'] }, // como no clássico: 4 bolas de argila = 1 barro
   { id: 'bloco-neve', faz: [I.BLOCO_NEVE, 1], usa: [[I.BOLA_NEVE, 4]], grupo: 'construir', forma: ['LL', 'LL'] }, // 4 bolas de neve = 1 bloco
+  // ruínas da Brasa: o tijolo de brasa sai da fornalha (pedra-de-brasa assada); com ele, na bancada, a grade e o entalhado
+  { id: 'grade-brasa', faz: [I.GRADE_BRASA, 6], usa: [[I.TIJOLO_BRASA, 6]], bancada: true, grupo: 'construir', soClassico: true, forma: ['LLL', 'LLL'] },
+  { id: 'tijolo-entalhado-brasa', faz: [I.TIJOLO_ENTALHADO, 1], usa: [[I.TIJOLO_BRASA, 1], [I.PO_LUZITA, 1]], bancada: true, grupo: 'construir', soClassico: true },
   // vidro colorido: 8 vidros em volta de 1 lã da cor (a lã tinge, como a tinta no clássico)
   { id: 'vidro-branco', faz: [35, 8], usa: [[14, 1], [I.VIDRO, 8]], bancada: true, grupo: 'cores', forma: ['VVV', 'VLV', 'VVV'] },
   { id: 'vidro-vermelho', faz: [36, 8], usa: [[15, 1], [I.VIDRO, 8]], bancada: true, grupo: 'cores', forma: ['VVV', 'VLV', 'VVV'] },
@@ -280,7 +295,8 @@ export const RECEITAS = [
   { id: 'pedrisco', faz: [I.PEDRISCO, 2], usa: [[I.PEDRA, 2]], grupo: 'construir', forma: ['P.', '.P'] },
   { id: 'terra-arada', faz: [I.TERRA_ARADA, 1], usa: [[I.TERRA, 1]], grupo: 'construir' },
   { id: 'tijolo', faz: [I.TIJOLO, 2], usa: [[I.TERRA, 1], [I.AREIA, 1]], bancada: true, grupo: 'construir' },
-  { id: 'vidro', faz: [I.VIDRO, 1], usa: [[I.AREIA, 2]], bancada: true, grupo: 'construir' },
+  // vidro: no clássico só sai da fornalha (1 areia = 1 vidro, fornalha-regras.js); os mundos com mods guardam a bancada
+  { id: 'vidro', faz: [I.VIDRO, 1], usa: [[I.AREIA, 2]], bancada: true, grupo: 'construir', classico: false },
   // isqueiro e tocha: no clássico com barra de ferro e carvão; os mundos com mods guardam a receita antiga (minério)
   { id: 'isqueiro', faz: [1010, 1], usa: [[20, 1], [67, 1]], bancada: true, grupo: 'ferramentas', classico: false }, // pedrisco + minério de ferro
   { id: 'isqueiro-ferro', faz: [1010, 1], usa: [[20, 1], [I.BARRA_FERRO, 1]], bancada: true, grupo: 'ferramentas' },
@@ -304,7 +320,9 @@ export const RECEITAS = [
   { id: 'forno', faz: [I.FORNO, 1], usa: [[I.PEDRA, 6], [I.PEDRISCO, 2]], bancada: true, grupo: 'construir', extra: true },
   { id: 'manivela', faz: [I.SARILHO, 1], usa: [[I.TRONCO, 1], [I.GRAVETO, 2]], bancada: true, grupo: 'construir', extra: true },
   // móveis (moveis.js); o pedreiro gasta o mesmo material quando faz os móveis da casa (casas.js BRUTO)
-  { id: 'cama', faz: [176, 1], usa: [[I.TABUAS, 2], [I.LA_BRANCA, 1], [I.LA_VERMELHA, 1]], bancada: true, grupo: 'construir' },
+  // cama: no clássico 3 lãs da mesma cor em cima de 3 tábuas (a nossa cama é vermelha); os mundos com mods guardam a antiga
+  { id: 'cama', faz: [176, 1], usa: [[I.TABUAS, 2], [I.LA_BRANCA, 1], [I.LA_VERMELHA, 1]], bancada: true, grupo: 'construir', classico: false },
+  { id: 'cama-la', faz: [176, 1], usa: [[I.LA_VERMELHA, 3], [I.TABUAS, 3]], bancada: true, grupo: 'construir', forma: ['AAA', 'TTT'] },
   { id: 'cadeira', faz: [180, 1], usa: [[I.TABUAS, 2]], bancada: true, grupo: 'construir', forma: ['TT'], extra: true },
   { id: 'mesa', faz: [184, 1], usa: [[I.TABUAS, 3]], bancada: true, grupo: 'construir', forma: ['TTT'], extra: true },
   { id: 'balcao', faz: [185, 1], usa: [[I.TABUAS, 3]], bancada: true, grupo: 'construir', forma: ['TT', 'T.'], extra: true },
@@ -313,10 +331,12 @@ export const RECEITAS = [
   { id: 'papel', faz: [I.PAPEL, 3], usa: [[I.CANA, 3]], bancada: true, grupo: 'encantar', soClassico: true, forma: ['KKK'] },
   { id: 'livro', faz: [I.LIVRO, 1], usa: [[I.PAPEL, 3], [I.COURO, 1]], grupo: 'encantar', soClassico: true },
   { id: 'estante-livros', faz: [I.ESTANTE, 1], usa: [[I.TABUAS, 6], [I.LIVRO, 3]], bancada: true, grupo: 'encantar', soClassico: true, forma: ['TTT', 'BBB', 'TTT'] },
+  // Céu Partido (ceu-regras.js): o olho-do-céu acha o santuário escondido e acende o portal
+  { id: 'olho-do-ceu', faz: [I.OLHO_CEU, 1], usa: [[I.PO_LUZITA, 1], [I.CRISTAL_BRASA, 1]], bancada: true, grupo: 'ceu', soClassico: true },
   { id: 'mesa-encantar', faz: [I.MESA_ENCANTAR, 1], usa: [[I.LIVRO, 1], [I.DIAMANTE, 2], [I.OBSIDIANA, 4]], bancada: true, grupo: 'encantar', soClassico: true, forma: ['.B.', 'DXD', 'XXX'] },
   // poções (só no clássico, pocoes-regras.js): frascos de vidro e o suporte de poções (cristal de brasa em cima de 3 pedregulhos)
   { id: 'frasco', faz: [I.FRASCO, 3], usa: [[I.VIDRO, 3]], bancada: true, grupo: 'pocoes', soClassico: true, forma: ['V.V', '.V.'] },
-  { id: 'suporte-pocoes', faz: [I.SUPORTE_POCOES, 1], usa: [[I.CRISTAL_BRASA, 1], [I.PEDRISCO, 3]], bancada: true, grupo: 'pocoes', soClassico: true, forma: ['.L.', 'RRR'] },
+  { id: 'suporte-pocoes', faz: [I.SUPORTE_POCOES, 1], usa: [[I.VARA_BRASA, 1], [I.PEDRISCO, 3]], bancada: true, grupo: 'pocoes', soClassico: true, forma: ['.L.', 'RRR'] },
   { id: 'prateleira-paes', faz: [187, 1], usa: [[I.TABUAS, 4]], bancada: true, grupo: 'construir', forma: ['TTT', '.T.'], extra: true },
   // cores
   { id: 'la-vermelha', faz: [I.LA_VERMELHA, 1], usa: [[I.LA_BRANCA, 1], [I.FLOR_VERMELHA, 1]], grupo: 'cores' },
@@ -437,8 +457,8 @@ function cabeDepois(itens, r) {
 // receita com `forma`: o desenho tem de ser esse (em qualquer lugar da grade, e pode ser espelhado);
 // sem `forma`: as coisas podem estar em qualquer lugar (uma por espaço). Cada espaço gasta 1.
 // Letras: T tábuas, G graveto, P pedra, R pedrisco, W trigo, F barra de ferro, D diamante, O barra de ouro,
-// C carvão, L = o único ingrediente da receita.
-const LETRAS = { V: I.VIDRO, T: I.TABUAS, G: I.GRAVETO, P: I.PEDRA, R: I.PEDRISCO, W: I.TRIGO, F: I.BARRA_FERRO, D: I.DIAMANTE, O: I.BARRA_OURO, C: I.CARVAO, I: I.TEIA, K: I.CANA, B: I.LIVRO, X: I.OBSIDIANA };
+// C carvão, A lã vermelha, L = o único ingrediente da receita.
+const LETRAS = { A: I.LA_VERMELHA, V: I.VIDRO, T: I.TABUAS, G: I.GRAVETO, P: I.PEDRA, R: I.PEDRISCO, W: I.TRIGO, F: I.BARRA_FERRO, D: I.DIAMANTE, O: I.BARRA_OURO, C: I.CARVAO, I: I.TEIA, K: I.CANA, B: I.LIVRO, X: I.OBSIDIANA };
 const letra = (r, c) => (c === '.' ? 0 : c === 'L' ? r.usa[0][0] : LETRAS[c]);
 export function desenhoDe(r) {
   if (r.forma) return r.forma.map((l) => [...l].map((c) => letra(r, c)));

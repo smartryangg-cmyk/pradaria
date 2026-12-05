@@ -17,9 +17,13 @@ EMITE[170] = 5;  // cristal
 EMITE[56] = 7;   // forno aceso (blocos-mecanismos.js)
 for (let b = 215; b <= 219; b++) EMITE[b] = 8; // lava (lava-regras.js)
 EMITE[221] = 7; // tocha (escada-mao.js)
+EMITE[205] = 6; // tijolo entalhado de brasa (ruínas da Brasa, brasa-regras.js)
 EMITE[222] = 8; // fogo (fogo-regras.js)
 EMITE[197] = 8; // luzita (Mundo de Brasa)
 EMITE[195] = 5; // portal
+EMITE[208] = 6; // portal do céu (Céu Partido)
+EMITE[210] = 8; // cristal-do-céu
+EMITE[207] = 3; // moldura com o olho aceso
 
 const R = RAIO_LUZ;
 // nível -> claridade (cai mais rápido longe da luz, como no clássico)

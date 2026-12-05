@@ -20,7 +20,7 @@ async function ate(p, fn, arg, ms = 5000) {
   while (Date.now() < fim) { if (await p.evaluate(fn, arg)) return true; await p.waitForTimeout(100); }
   return false;
 }
-const SUP = 200, FUNGO = 201, VIDRO = 9, PEDREGULHO = 20, CRISTAL = 1132, ACUCAR = 1011, MELANCIA = 1013, AGUA = 5, AREIA_CINZA = 199;
+const SUP = 200, FUNGO = 201, VIDRO = 9, PEDREGULHO = 20, CRISTAL = 1132, ACUCAR = 1011, MELANCIA = 1013, AGUA = 5, AREIA_CINZA = 199, VARA = 1145;
 const FRASCO = 1134, FRASCO_AGUA = 1135, TURVA = 1136, RAPIDEZ = 1137, FORCA = 1140, CURA = 1143;
 const qtd = (p, id) => J(p, (id) => window.__jogo.mercado.qtd(id), id);
 const dar = (p, id, n) => J(p, ([id, n]) => window.__jogo.mercado.mexer({ t: 'pegar', id, n }, true), [id, n]);
@@ -113,7 +113,7 @@ if (PARTES.includes('pc')) {
   const c = await palco(p); await esperar(p, 600);
 
   // frascos e suporte na bancada (pela tela de receitas)
-  await dar(p, VIDRO, 3); await dar(p, PEDREGULHO, 3); await dar(p, CRISTAL, 1); await esperar(p, 200);
+  await dar(p, VIDRO, 3); await dar(p, PEDREGULHO, 3); await dar(p, VARA, 1); await esperar(p, 200);
   await alvo(p, c, 34); await olharAlvo(p, c); await esperar(p, 400); await segurar(p, VIDRO);
   await J(p, () => window.__jogo.usar(null)); await esperar(p, 500);
   ok(await p.isVisible('#inventario') && (await p.textContent('#inv-titulo')) === 'Bancada', 'tocou na bancada: abriu a bancada');
@@ -124,7 +124,7 @@ if (PARTES.includes('pc')) {
   }
   await p.keyboard.press('Escape'); await esperar(p, 300);
   ok(await qtd(p, FRASCO) === 3 && await qtd(p, VIDRO) === 0, `criou 3 frascos com 3 vidros (${await qtd(p, FRASCO)})`);
-  ok(await qtd(p, SUP) === 1 && await qtd(p, PEDREGULHO) === 0 && await qtd(p, CRISTAL) === 0, 'criou o suporte de poções (cristal + 3 pedregulhos)');
+  ok(await qtd(p, SUP) === 1 && await qtd(p, PEDREGULHO) === 0 && await qtd(p, VARA) === 0, 'criou o suporte de poções (vara de brasa + 3 pedregulhos)');
 
   // encher os frascos: água no chão bem na frente
   await alvo(p, c, 0);

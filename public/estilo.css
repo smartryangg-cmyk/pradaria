@@ -34,6 +34,14 @@ button { font-family: inherit; color: inherit; }
 body.toque #mira { display: none; }
 #recarga { position: absolute; left: 50%; top: calc(50% + 18px); width: 34px; height: 5px; transform: translateX(-50%); background: rgba(0,0,0,.45); border-radius: 3px; overflow: hidden; pointer-events: none; }
 #recarga[hidden] { display: none; }
+/* barra de vida da Mariposa-Rainha (chefe do Céu Partido, mariposa.js): no alto da tela, no meio */
+#chefe { position: absolute; top: 72px; left: 50%; transform: translateX(-50%); width: min(56vw, 420px); text-align: center; pointer-events: none; z-index: 5; }
+#chefe[hidden] { display: none; }
+#chefe b { display: block; color: #f3e9ff; font-size: 15px; letter-spacing: .5px; text-shadow: 0 1px 2px #000, 0 0 6px rgba(120, 80, 180, .8); margin-bottom: 4px; }
+.chefe-barra { height: 10px; border: 2px solid rgba(20, 10, 30, .85); background: rgba(30, 20, 45, .6); border-radius: 2px; overflow: hidden; }
+.chefe-barra i { display: block; height: 100%; width: 100%; background: linear-gradient(#e7a3ff, #a547d6 55%, #7a2aa8); transition: width .2s; }
+/* (tela larga também fica embaixo dos botões de cima: o que aparece no topo muda de aparelho para aparelho) */
+@media (max-height: 500px) { #chefe { top: 54px; width: min(44vw, 360px); } #chefe b { font-size: 12px; margin-bottom: 2px; } .chefe-barra { height: 8px; } }
 #recarga i { display: block; height: 100%; width: 0; background: #fff; }
 #comer { position: absolute; left: 50%; top: calc(50% + 28px); width: 60px; height: 7px; transform: translateX(-50%); background: rgba(0,0,0,.5); border-radius: 4px; overflow: hidden; pointer-events: none; }
 #comer[hidden] { display: none; }
@@ -1142,6 +1150,32 @@ body.morto #efeitos { display: none !important; }
   #inventario.classico #grade:has(.c-bau) { --s: clamp(24px, min(calc((100dvh - 118px) / 4), calc((100vw - 170px) / 18)), 46px); }
   #grade:has(.c-bau) .inv-bau { grid-template-columns: repeat(9, var(--s)); }
 }
+
+/* ---------- créditos do jogo clássico (js/creditos.js) ----------
+   fundo escuro parado, o texto sobe só com transform (leve no tablet), o Pular fica sempre no canto */
+#creditos { position: fixed; inset: 0; z-index: 70; overflow: hidden; background: radial-gradient(ellipse at 50% 120%, #2a1a10 0%, #120c08 55%, #07050a 100%); color: #f3e6c8; touch-action: none; cursor: default; }
+#creditos .cred-rolo { position: absolute; left: 0; right: 0; top: 0; padding: 0 max(16px, env(safe-area-inset-left)); text-align: center; will-change: transform; }
+#creditos .cred-rolo p { margin: 0 auto; max-width: 34em; }
+#creditos .cred-linha { font-size: clamp(17px, 2.6vw, 26px); line-height: 1.55; font-weight: 700; color: #f3e6c8; }
+#creditos .cred-espaco { height: 1.6em; font-size: clamp(17px, 2.6vw, 26px); }
+#creditos .cred-pausa { height: 60vh; }
+#creditos .cred-titulo { font-size: clamp(40px, 8vw, 84px); font-weight: 900; letter-spacing: .04em; color: var(--amarelo); text-shadow: 0 4px 0 #6b3d12; }
+#creditos .cred-sub { font-size: clamp(18px, 2.8vw, 28px); font-weight: 800; color: #f3e6c8; margin-bottom: 2.4em !important; }
+#creditos .cred-papel { font-size: clamp(13px, 1.8vw, 18px); font-weight: 800; text-transform: uppercase; letter-spacing: .12em; color: #c9a875; margin-top: 1.6em !important; }
+#creditos .cred-nome { font-size: clamp(20px, 3.2vw, 32px); font-weight: 900; color: #fff8e8; }
+#creditos .cred-fim { font-size: clamp(24px, 4vw, 44px); font-weight: 900; color: var(--amarelo); }
+#creditos .cred-dica { position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); margin: 0; max-width: calc(100% - 200px); font-size: 14px; font-weight: 700; color: rgba(243, 230, 200, .55); pointer-events: none; }
+#creditos.rapido .cred-dica { color: var(--amarelo); }
+#creditos .cred-pular { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); min-width: 150px; min-height: 60px; font-size: 22px; background: var(--amarelo); }
+#creditos .cred-pular:focus-visible, #creditos .cred-pular.foco-tv { outline: 4px solid #fff; outline-offset: 4px; }
+#creditos .cred-pular .ic-svg { width: 26px; height: 26px; flex: none; }
+/* o texto some suave em cima e embaixo (atrás do Pular e da dica) */
+#creditos::before, #creditos::after { content: ""; position: absolute; left: 0; right: 0; height: 18%; pointer-events: none; z-index: 1; }
+#creditos::before { top: 0; background: linear-gradient(#07050a, rgba(7, 5, 10, 0)); }
+#creditos::after { bottom: 0; background: linear-gradient(rgba(18, 12, 8, 0), #120c08 70%); }
+#creditos .cred-dica, #creditos .cred-pular { z-index: 2; }
+/* o mundo 3D por baixo fica escondido enquanto os créditos passam (o navegador não precisa juntá-lo à tela) */
+body.com-creditos #tela { visibility: hidden; }
 /* ---------- dentro do app (html.app, marcado por js/app.js): nada com cara de site ---------- */
 html, body { overscroll-behavior: none; }
 html.app * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-user-drag: none; }

@@ -463,6 +463,11 @@ export class Som {
       // monstros da noite: o barrento geme grave e borbulha; a aranha chia e estala
       case 'barrento': this.tom(95, 0.9, { tipo: 'sawtooth', vol: 0.22, ate: 70, vibrato: 4, vibAmp: 0.08, filtro: { tipo: 'lowpass', f: 320, q: 6 }, ataque: 0.15 }); this.ruido(0.4, { vol: 0.1, freq: 220, marrom: true, atraso: 0.4 }); break;
       case 'aranha': this.ruido(0.25, { vol: 0.14, freq: 3500, tipo: 'bandpass' }); for (let i = 0; i < 3; i++) this.tom(1900, 0.03, { tipo: 'square', vol: 0.08, atraso: 0.25 + i * 0.06 }); break;
+      // monstros da Brasa: o fagulhão chia como fogo que estala; o cascudo ronca grave como pedra rolando
+      case 'fagulhao': this.ruido(0.5, { vol: 0.16, freq: 900, tipo: 'bandpass' }); for (let i = 0; i < 3; i++) this.ruido(0.04, { vol: 0.12, freq: 2600, tipo: 'highpass', atraso: 0.1 + i * 0.11 }); this.tom(160, 0.5, { tipo: 'sawtooth', vol: 0.1, ate: 120, filtro: { tipo: 'lowpass', f: 500, q: 4 } }); break;
+      case 'cascudo': this.tom(70, 0.7, { tipo: 'square', vol: 0.18, ate: 55, filtro: { tipo: 'lowpass', f: 260, q: 5 }, ataque: 0.08 }); this.ruido(0.5, { vol: 0.12, freq: 180, marrom: true, atraso: 0.15 }); break;
+      // a bola de fogo do fagulhão saindo
+      case 'bola-fogo': this.ruido(0.35, { vol: 0.2, freq: 700, tipo: 'bandpass' }); this.tom(300, 0.3, { tipo: 'sawtooth', vol: 0.1, ate: 90, filtro: { tipo: 'lowpass', f: 800, q: 3 } }); break;
       default: this.oi();
     }
   }
