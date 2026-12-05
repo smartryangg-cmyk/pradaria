@@ -113,6 +113,26 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FALHA') + ' ' + msg); if (!
   ok(((await s.econDe(3)).itens[69] | 0) === 2, 'baú: quem anda até lá tira normalmente');
 }
 
+// 2b) suporte de poções: tirar só de perto de onde a pessoa andou (igual ao baú)
+{
+  const { SUPORTE, P: POC } = await import('../public/js/pocoes-regras.js');
+  const s = await novaSala({ sobrevivencia: true, dificuldade: 'normal' });
+  const dono = await s.entrar(1, 'Dono'), chato = await s.entrar(2, 'Chato');
+  (await s.carregarEdicoes()).set('5,60,5', SUPORTE);
+  await dono.manda({ t: 'pos', p: [5.5, 61, 6.5], r: [0, 0] });
+  (await s.econDe(1)).itens[POC.CURA] = 1;
+  await dono.manda({ t: 'pocao-por', x: 5, y: 60, z: 5, k: 'f0', id: POC.CURA, n: 1 });
+  ok((await s.suporteDe('5,60,5')).f[0] === POC.CURA, 'suporte: o dono, do lado, põe a poção');
+  await chato.manda({ t: 'pos', p: [5000, 61, 5], r: [0, 0] });
+  andar(50);
+  await chato.manda({ t: 'pos', p: [5.5, 61, 4], r: [0, 0] });
+  await chato.manda({ t: 'pocao-tirar', x: 5, y: 60, z: 5, k: 'f0' });
+  ok(!((await s.econDe(2)).itens[POC.CURA] > 0), 'suporte: pulo de 5 mil blocos não tira a poção');
+  await andarAte(dono, [5.5, 61, 6.5], [5.5, 61, 4]);
+  await dono.manda({ t: 'pocao-tirar', x: 5, y: 60, z: 5, k: 'f0' });
+  ok(((await s.econDe(1)).itens[POC.CURA] | 0) === 1, 'suporte: quem está perto tira normalmente');
+}
+
 // 3) teleporte aceito: a posição vai junto (o baú do amigo fica perto na hora)
 {
   const s = await novaSala({ sobrevivencia: true, dificuldade: 'normal' });
@@ -164,6 +184,30 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FALHA') + ' ' + msg); if (!
   andar(600);
   await a.manda({ t: 'dar', para: b.id, n: 1000 });
   ok((await s.econDe(2)).moedas < 1000, 'não dá para dar moedas que não tem');
+}
+
+// 6) portal da Brasa: a sala não deixa "acender" por cima da rocha-mãe (abriria buraco na parede da Brasa)
+{
+  const { BRASA_Z } = await import('../public/js/brasa-regras.js');
+  const s = await novaSala({ gerador: 'classico', tipo: 'normal' });
+  const c = await s.entrar(1, 'Ana');
+  const ed = await s.carregarEdicoes();
+  const moldura = (x0, y0, z) => {
+    for (let x = x0 - 1; x <= x0 + 2; x++) { ed.set(`${x},${y0 - 1},${z}`, 220); ed.set(`${x},${y0 + 3},${z}`, 220); }
+    for (let y = y0; y <= y0 + 2; y++) { ed.set(`${x0 - 1},${y},${z}`, 220); ed.set(`${x0 + 2},${y},${z}`, 220); }
+  };
+  const zParede = BRASA_Z + 5, zLivre = BRASA_Z + 6000;
+  moldura(0, 40, zParede);
+  await c.manda({ t: 'pos', p: [0.5, 40, zParede + 2.5], r: [0, 0] });
+  andar(1100);
+  await c.manda({ t: 'portal-acender', x: 0, y: 40, z: zParede });
+  ok(!ed.has(`0,40,${zParede}`), 'portal na parede de rocha-mãe da Brasa não acende');
+  moldura(0, 40, zLivre);
+  const d = await s.entrar(2, 'Beto'); // outra pessoa, já lá (andar 6 mil blocos levaria minutos)
+  await d.manda({ t: 'pos', p: [0.5, 40, zLivre + 2.5], r: [0, 0] });
+  andar(1100);
+  await d.manda({ t: 'portal-acender', x: 0, y: 40, z: zLivre });
+  ok(ed.get(`0,40,${zLivre}`) === 195, 'portal no meio da Brasa acende');
 }
 
 if (falhas) { console.log(falhas + ' falha(s)'); process.exit(1); }

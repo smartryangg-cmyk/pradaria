@@ -13,7 +13,7 @@ import { MINERIOS, minerioPossivel, NIVEL_MAR, NIVEL_LAVA_CAVERNA, G as BLOCOS_G
 import { contarEstantes } from '../../public/js/encantos-regras.js';
 import {
   PORTAL, PEDRA_BRASA, LUZITA, MINERIO_BRASA, AREIA_CINZA, FUNGO_BRASA, fungoPossivel, acharVao, molduraNova, paraBrasa, paraCima, naBrasa, minerioBrasaPossivel,
-  RAIO_BUSCA_BRASA, RAIO_BUSCA_CIMA, NIVEL_LAVA_BRASA,
+  RAIO_BUSCA_BRASA, RAIO_BUSCA_CIMA, NIVEL_LAVA_BRASA, paredeBrasa,
 } from '../../public/js/brasa-regras.js';
 const MESA_ENCANTAR = 194;
 const FORNALHA = 188;
@@ -1063,7 +1063,7 @@ export class Sala extends DurableObject {
       const k = m.x + ',' + m.y + ',' + m.z, ed = await this.carregarEdicoes();
       const recusar = async (f) => { if (m.t !== 'pocao-ver') ws.send(JSON.stringify({ t: 'econ', s: await this.econDe(eu.uid) })); if (f !== undefined) ws.send(JSON.stringify({ t: 'pocao', x: m.x, y: m.y, z: m.z, f })); };
       if (ed.get(k) !== SUPORTE) { await recusar(null); return; }
-      if (!eu.p || Math.hypot(eu.p[0] - m.x - 0.5, eu.p[1] - m.y, eu.p[2] - m.z - 0.5) > 9 || !this.balde(ws, eu, 'po', 12, 1000)) {
+      if (longeDe(eu, m.x, m.y - 0.5, m.z, 9) || !this.balde(ws, eu, 'po', 12, 1000)) { // pela posição andada, como o baú
         const s0 = await this.suporteDe(k); avancarSuporte(s0, Date.now()); await recusar(suportePublico(s0)); return;
       }
       const s = await this.suporteDe(k), agora = Date.now();
@@ -1311,7 +1311,22 @@ export class Sala extends DurableObject {
       // o vão: ar (do mundo ou de alguém), fogo; a moldura: obsidiana que alguém pôs
       const v = acharVao(pega, x, y, z, (b) => b === -1 || b === 0 || b === FOGO);
       if (!v) return;
-      for (const [cx, cy, cz] of v.celulas) await gravar(cx, cy, cz, PORTAL);
+      // a sala não conhece o mundo gerado (o vão "do mundo" é o que o aparelho diz), mas sabe onde está a rocha-mãe:
+      // o chão do mundo, o fundo e o teto da Brasa e a parede que fecha a faixa. Um portal "aceso" por cima dela abria
+      // buraco na rocha-mãe (até 21x21) quando a moldura quebrasse.
+      const rochaMae = (cx, cy, cz) => cy <= 0 || (naBrasa(cz) && (cy <= 1 || cy >= ALTURA_MAX - 2 || paredeBrasa(cx, cz)));
+      if (v.celulas.some(([cx, cy, cz]) => !ed.has(cx + ',' + cy + ',' + cz) && rochaMae(cx, cy, cz))) return;
+      // vão de até 21x21 (brasa-regras.js): grava em lotes e manda para todos de uma vez
+      const l = [];
+      let lote = {}, n = 0;
+      for (const [cx, cy, cz] of v.celulas) {
+        const k = cx + ',' + cy + ',' + cz;
+        if (!ed.has(k) && ed.size >= MAX_EDICOES) break;
+        ed.set(k, PORTAL); lote['b:' + k] = PORTAL; l.push([cx, cy, cz, PORTAL]);
+        if (++n >= 120) { await this.ctx.storage.put(lote); lote = {}; n = 0; }
+      }
+      if (n) await this.ctx.storage.put(lote);
+      if (l.length) this.enviarTodos({ t: 'blocos', l });
       return;
     }
     if (m.t === 'portal-ir') {

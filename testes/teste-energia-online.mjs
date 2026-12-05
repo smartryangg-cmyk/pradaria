@@ -32,7 +32,10 @@ await bb.waitForTimeout(1500);
 // Ana monta perto de onde os dois estão
 const pos = await a.evaluate(() => {
   const { mundo, jog, comoJogador } = window.__jogo;
-  const X = Math.floor(jog.pos.x) + 2, Z = Math.floor(jog.pos.z) + 2, Y = 50;
+  const X = Math.floor(jog.pos.x) + 2, Z = Math.floor(jog.pos.z) + 2;
+  // logo acima do chão daquelas colunas: com a mão só se coloca no vazio (a sala desfaz o que for por cima de terra)
+  let Y = 0;
+  for (let d = -1; d <= 4; d++) for (let y = 120; y > 0; y--) if (mundo.bloco(X + d, y, Z)) { Y = Math.max(Y, y + 1); break; }
   // como o jogador colocando com as mãos (a sala só aceita blocos novos assim)
   comoJogador(() => {
     for (let d = -1; d <= 4; d++) mundo.definir(X + d, Y, Z, 3);
