@@ -16,7 +16,7 @@ import {
   RAIO_BUSCA_BRASA, RAIO_BUSCA_CIMA, NIVEL_LAVA_BRASA, paredeBrasa, TIJOLO_BRASA, TIJOLO_ENTALHADO, ruinaPossivel, bauDaRuina, tesouroBau,
 } from '../../public/js/brasa-regras.js';
 import {
-  naCeu, MOLDURA, MOLDURA_OLHO, PORTAL_CEU, PEDRA_CLARA, CRISTAL, ITEM_OLHO, blocoCeu, santuarioEm, molduras, vaoSantuario,
+  naCeu, paredeCeu, MOLDURA, MOLDURA_OLHO, PORTAL_CEU, PEDRA_CLARA, CRISTAL, ITEM_OLHO, blocoCeu, santuarioEm, molduras, vaoSantuario,
   blocoSantuario, CHEGADA, PERTO_PORTAL, cristais as cristaisDoCeu,
 } from '../../public/js/ceu-regras.js';
 import {
@@ -645,6 +645,8 @@ export class Sala extends DurableObject {
       const k = x + ',' + y + ',' + z;
       // recusou: o aparelho já tinha mudado o bloco; devolve o que está ali (e a mochila certa)
       const desfazer = () => { ws.send(JSON.stringify({ t: 'bloco', x, y, z, b: ed.has(k) ? ed.get(k) | 0 : m.de | 0 })); if (econ) ws.send(JSON.stringify({ t: 'econ', s: econ })); };
+      // rocha-mãe que o terreno pôs (paredes, chão e teto da Brasa, parede do Céu): não quebra nem mentindo o "de"
+      if (!ed.has(k) && this.rochaDoMundo(x, y, z)) { if (m.j) desfazer(); return; }
       // com a mão: só perto de onde a pessoa andou (um aparelho modificado quebrava a casa dos outros de qualquer lugar do mapa)
       if (m.j && longeDe(eu, x, y, z, ALCANCE_MAO, true)) { desfazer(); return; }
       // com a mão só se coloca no vazio (ar, água, planta): pôr "em cima" de um bloco trocava a construção dos outros
@@ -1444,6 +1446,13 @@ export class Sala extends DurableObject {
     if (s === MOLDURA || s === MOLDURA_OLHO) return true;
     return naCeu(z) && blocoCeu(this.info.semente, x, y, z) === PORTAL_CEU;
   }
+  // rocha-mãe do terreno clássico que nenhum aparelho tira: paredes, chão e teto da Brasa, parede do Céu
+  rochaDoMundo(x, y, z) {
+    if (!(this.info && this.info.classico)) return false;
+    return (naBrasa(z) && (y <= 1 || y >= ALTURA_MAX - 2 || paredeBrasa(x, z))) || paredeCeu(z);
+  }
+  // não muda nunca (nem quebrando, nem empurrando): o que o terreno pôs e não sai
+  fixoDoMundo(x, y, z) { return this.ceuFixo(x, y, z) || this.rochaDoMundo(x, y, z); }
   async ceu(ws, eu, m) {
     if (!(this.info && this.info.classico) || !this.regras().construcao) return;
     if (!this.balde(ws, eu, 'ce', 4, 1000)) return;
@@ -1587,6 +1596,8 @@ export class Sala extends DurableObject {
     };
     const plano = planejarEmpurrao(get, x, y, z, d);
     if (!plano) return;
+    // a moldura do santuário e a rocha-mãe que o terreno pôs não andam nem são cobertas (o aparelho pode mentir que ali é ar)
+    if (plano.linha.some(([a, b2, c]) => !ed.has(a + ',' + b2 + ',' + c) && this.fixoDoMundo(a, b2, c))) return;
     // blocos do mundo original que andam (o aparelho disse o que são)
     const doMundo = plano.linha.slice(0, plano.n).filter(([a, b2, c, q]) => !ed.has(a + ',' + b2 + ',' + c) && classePistao(q) !== VAZIO_PISTAO);
     if (doMundo.some(([a, b2, c, q]) => !this.podeSerDoMundo(a, b2, c, q))) return;
