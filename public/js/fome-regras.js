@@ -13,6 +13,7 @@ export const COMIDA = {
   [I.CARNE]: { f: 3, s: 1.8 },
   [I.CARNE_ASSADA]: { f: 8, s: 12.8 }, // assada na fornalha (fornalha-regras.js) enche bem mais
   [I.FATIA_MELANCIA]: { f: 2, s: 1.2 }, // fatia de melancia: pouquinho, mas come rápido de muitas
+  [I.MACA]: { f: 4, s: 2.4 }, // maçã (cai das folhas no clássico): igual ao clássico
   [I.CARNE_ESTRAGADA]: { f: 4, s: 0.8 }, // cai do barrento (monstro): mata pouco a fome
 };
 export const ehComida = (id) => Object.prototype.hasOwnProperty.call(COMIDA, id);

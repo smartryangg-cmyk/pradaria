@@ -2268,6 +2268,8 @@ const GOLPE = { // [dano, segundos de recarga]
   [ITEM.PA_FERRO]: [2.25, 1], [ITEM.PA_DIAMANTE]: [2.75, 1],
   // espadas: o melhor para lutar (golpe rápido)
   [ITEM.ESPADA_MADEIRA]: [2, 0.625], [ITEM.ESPADA_PEDRA]: [2.5, 0.625], [ITEM.ESPADA_FERRO]: [3, 0.625], [ITEM.ESPADA_DIAMANTE]: [3.5, 0.625],
+  // ouro (clássico): bate como a madeira (o machado de ouro é um pouco mais rápido)
+  [ITEM.PICARETA_OURO]: [1, 0.83], [ITEM.MACHADO_OURO]: [3.5, 1], [ITEM.PA_OURO]: [1.25, 1], [ITEM.ESPADA_OURO]: [2, 0.625],
 };
 const golpeDe = (id) => GOLPE[id] || GOLPE.mao;
 let golpeEm = -1e9, tentouEm = -1e9;

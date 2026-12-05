@@ -6,7 +6,7 @@
 // Mensagens da sala: chao-pegar / chao-largar (daqui) e chao / chao-pegou (de lá).
 // ('pegar'/'pegou' sem "chao-" são das armas.)
 import * as THREE from '../vendor/three.module.min.js';
-import { BLOCOS, SOLIDO, AGUA, uvTile, ITENS, ehItem } from './blocos.js';
+import { BLOCOS, SOLIDO, AGUA, uvTile, ITENS, ehItem, TINTAS } from './blocos.js';
 import { Chao, publico, podePegar, VIDA_CHAO, podeNoChao } from './regras-chao.js';
 import { temMochila } from './economia.js';
 
@@ -36,7 +36,9 @@ const plano = (id) => {
 const tileDe = (id) => (ehItem(id) ? (ITENS[id] ? ITENS[id].tile : 0) : BLOCOS[id].icone ?? BLOCOS[id].tiles[2]);
 
 // forma de um item (em volta da origem): copiada a cada quadro para a malha única de todos os itens
-const geometria = (P, U, Nn, I, brilho) => ({ P, U, N: Nn, I, brilho, n: P.length / 3 });
+const geometria = (P, U, Nn, I, brilho, cor = null) => ({ P, U, N: Nn, I, brilho, cor, n: P.length / 3 });
+// item com tinta (blocos.js TINTAS, ex.: ferramentas de ouro): no 3D a cor do tile é multiplicada
+const corDe = (id) => { const t = ehItem(id) && ITENS[id] && TINTAS[ITENS[id].tinta]; return t ? t.mult : null; };
 
 function geoCubo(id) {
   const def = BLOCOS[id];
@@ -76,7 +78,7 @@ function geoPlano(id) {
       I.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
   }
-  return geometria(P, U, Nn, I, 0);
+  return geometria(P, U, Nn, I, 0, corDe(id));
 }
 
 export class Drops {
@@ -246,7 +248,7 @@ export class Drops {
     if (!nv) { this.malha.visible = false; return; }
     this.espaco(nv, ni);
     const g = this.malha.geometry;
-    const P = g.attributes.position.array, U = g.attributes.uv.array, N = g.attributes.normal.array, B = g.attributes.brilho.array, I = g.index.array;
+    const P = g.attributes.position.array, U = g.attributes.uv.array, N = g.attributes.normal.array, B = g.attributes.brilho.array, C = g.attributes.color.array, I = g.index.array;
     let v = 0, k = 0;
     for (const [e, x, y, z, esc] of lista) {
       const s = Math.sin(e.giro), c = Math.cos(e.giro), q = e.g;
@@ -260,12 +262,14 @@ export class Drops {
           N[v * 3] = nx * c + nz * s; N[v * 3 + 1] = q.N[j * 3 + 1]; N[v * 3 + 2] = -nx * s + nz * c;
           U[v * 2] = q.U[j * 2]; U[v * 2 + 1] = q.U[j * 2 + 1];
           B[v] = q.brilho;
+          const cor = q.cor;
+          C[v * 3] = cor ? cor[0] : 1; C[v * 3 + 1] = cor ? cor[1] : 1; C[v * 3 + 2] = cor ? cor[2] : 1;
           v++;
         }
         for (let j = 0; j < q.I.length; j++) I[k++] = base + q.I[j];
       }
     }
-    for (const a of ['position', 'uv', 'normal', 'brilho']) { g.attributes[a].needsUpdate = true; g.attributes[a].addUpdateRange ? (g.attributes[a].clearUpdateRanges(), g.attributes[a].addUpdateRange(0, v * g.attributes[a].itemSize)) : null; }
+    for (const a of ['position', 'uv', 'normal', 'brilho', 'color']) { g.attributes[a].needsUpdate = true; g.attributes[a].addUpdateRange ? (g.attributes[a].clearUpdateRanges(), g.attributes[a].addUpdateRange(0, v * g.attributes[a].itemSize)) : null; }
     g.index.needsUpdate = true;
     g.setDrawRange(0, k);
     this.malha.visible = true;
