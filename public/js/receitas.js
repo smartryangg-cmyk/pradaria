@@ -242,7 +242,9 @@ export const RECEITAS = [
   { id: 'calca-diamante', faz: [I.CALCA_DIAMANTE, 1], usa: [[I.DIAMANTE, 7]], bancada: true, grupo: 'armadura', soClassico: true, forma: ['LLL', 'L.L', 'L.L'] },
   { id: 'botas-diamante', faz: [I.BOTAS_DIAMANTE, 1], usa: [[I.DIAMANTE, 4]], bancada: true, grupo: 'armadura', soClassico: true, forma: ['L.L', 'L.L'] },
   { id: 'la-de-fio', faz: [14, 1], usa: [[I.TEIA, 4]], grupo: 'construir', forma: ['II', 'II'] }, // 4 fios de teia de aranha = 1 lã
-  { id: 'balde', faz: [I.BALDE, 1], usa: [[I.TABUAS, 3]], bancada: true, grupo: 'ferramentas', forma: ['T.T', '.T.'] },
+  // balde: no clássico 3 barras de ferro em V; os mundos com mods guardam a receita antiga (tábuas)
+  { id: 'balde', faz: [I.BALDE, 1], usa: [[I.TABUAS, 3]], bancada: true, grupo: 'ferramentas', forma: ['T.T', '.T.'], classico: false },
+  { id: 'balde-ferro', faz: [I.BALDE, 1], usa: [[I.BARRA_FERRO, 3]], bancada: true, grupo: 'ferramentas', forma: ['F.F', '.F.'] },
   // construção
   { id: 'tijolo-pedra', faz: [I.TIJOLO_PEDRA, 4], usa: [[I.PEDRA, 4]], grupo: 'construir', forma: ['LL', 'LL'] }, // como no clássico: 4 pedras = 4 tijolos
   { id: 'melancia', faz: [I.MELANCIA, 1], usa: [[I.FATIA_MELANCIA, 9]], bancada: true, grupo: 'construir', forma: ['LLL', 'LLL', 'LLL'] }, // 9 fatias = 1 melancia
@@ -271,7 +273,8 @@ export const RECEITAS = [
   { id: 'pedrisco', faz: [I.PEDRISCO, 2], usa: [[I.PEDRA, 2]], grupo: 'construir', forma: ['P.', '.P'] },
   { id: 'terra-arada', faz: [I.TERRA_ARADA, 1], usa: [[I.TERRA, 1]], grupo: 'construir' },
   { id: 'tijolo', faz: [I.TIJOLO, 2], usa: [[I.TERRA, 1], [I.AREIA, 1]], bancada: true, grupo: 'construir' },
-  { id: 'vidro', faz: [I.VIDRO, 1], usa: [[I.AREIA, 2]], bancada: true, grupo: 'construir' },
+  // vidro: no clássico só sai da fornalha (1 areia = 1 vidro, fornalha-regras.js); os mundos com mods guardam a bancada
+  { id: 'vidro', faz: [I.VIDRO, 1], usa: [[I.AREIA, 2]], bancada: true, grupo: 'construir', classico: false },
   // isqueiro e tocha: no clássico com barra de ferro e carvão; os mundos com mods guardam a receita antiga (minério)
   { id: 'isqueiro', faz: [1010, 1], usa: [[20, 1], [67, 1]], bancada: true, grupo: 'ferramentas', classico: false }, // pedrisco + minério de ferro
   { id: 'isqueiro-ferro', faz: [1010, 1], usa: [[20, 1], [I.BARRA_FERRO, 1]], bancada: true, grupo: 'ferramentas' },
@@ -295,7 +298,9 @@ export const RECEITAS = [
   { id: 'forno', faz: [I.FORNO, 1], usa: [[I.PEDRA, 6], [I.PEDRISCO, 2]], bancada: true, grupo: 'construir', extra: true },
   { id: 'manivela', faz: [I.SARILHO, 1], usa: [[I.TRONCO, 1], [I.GRAVETO, 2]], bancada: true, grupo: 'construir', extra: true },
   // móveis (moveis.js); o pedreiro gasta o mesmo material quando faz os móveis da casa (casas.js BRUTO)
-  { id: 'cama', faz: [176, 1], usa: [[I.TABUAS, 2], [I.LA_BRANCA, 1], [I.LA_VERMELHA, 1]], bancada: true, grupo: 'construir' },
+  // cama: no clássico 3 lãs da mesma cor em cima de 3 tábuas (a nossa cama é vermelha); os mundos com mods guardam a antiga
+  { id: 'cama', faz: [176, 1], usa: [[I.TABUAS, 2], [I.LA_BRANCA, 1], [I.LA_VERMELHA, 1]], bancada: true, grupo: 'construir', classico: false },
+  { id: 'cama-la', faz: [176, 1], usa: [[I.LA_VERMELHA, 3], [I.TABUAS, 3]], bancada: true, grupo: 'construir', forma: ['AAA', 'TTT'] },
   { id: 'cadeira', faz: [180, 1], usa: [[I.TABUAS, 2]], bancada: true, grupo: 'construir', forma: ['TT'], extra: true },
   { id: 'mesa', faz: [184, 1], usa: [[I.TABUAS, 3]], bancada: true, grupo: 'construir', forma: ['TTT'], extra: true },
   { id: 'balcao', faz: [185, 1], usa: [[I.TABUAS, 3]], bancada: true, grupo: 'construir', forma: ['TT', 'T.'], extra: true },
@@ -430,8 +435,8 @@ function cabeDepois(itens, r) {
 // receita com `forma`: o desenho tem de ser esse (em qualquer lugar da grade, e pode ser espelhado);
 // sem `forma`: as coisas podem estar em qualquer lugar (uma por espaço). Cada espaço gasta 1.
 // Letras: T tábuas, G graveto, P pedra, R pedrisco, W trigo, F barra de ferro, D diamante, O barra de ouro,
-// C carvão, L = o único ingrediente da receita.
-const LETRAS = { V: I.VIDRO, T: I.TABUAS, G: I.GRAVETO, P: I.PEDRA, R: I.PEDRISCO, W: I.TRIGO, F: I.BARRA_FERRO, D: I.DIAMANTE, O: I.BARRA_OURO, C: I.CARVAO, I: I.TEIA, K: I.CANA, B: I.LIVRO, X: I.OBSIDIANA };
+// C carvão, A lã vermelha, L = o único ingrediente da receita.
+const LETRAS = { A: I.LA_VERMELHA, V: I.VIDRO, T: I.TABUAS, G: I.GRAVETO, P: I.PEDRA, R: I.PEDRISCO, W: I.TRIGO, F: I.BARRA_FERRO, D: I.DIAMANTE, O: I.BARRA_OURO, C: I.CARVAO, I: I.TEIA, K: I.CANA, B: I.LIVRO, X: I.OBSIDIANA };
 const letra = (r, c) => (c === '.' ? 0 : c === 'L' ? r.usa[0][0] : LETRAS[c]);
 export function desenhoDe(r) {
   if (r.forma) return r.forma.map((l) => [...l].map((c) => letra(r, c)));
