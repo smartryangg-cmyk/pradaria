@@ -235,5 +235,47 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FALHA') + ' ' + msg); if (!
   ok(inicio && inicio[0] === 40.5 && inicio[2] === -25.5, 'volta do Céu para perto do começo do mundo vale');
 }
 
+// 8) o que o mundo pôs e não quebra (moldura do santuário, rocha-mãe da Brasa) também não vale "mentindo" que ali é ar:
+//    nem com a mão, nem empurrando com o pistão
+{
+  const { santuarioPerto, molduras } = await import('../public/js/ceu-regras.js');
+  const { BRASA_Z } = await import('../public/js/brasa-regras.js');
+  const { PISTAO } = await import('../public/js/pistao-regras.js');
+  const s = await novaSala({ gerador: 'classico', tipo: 'normal' });
+  const c = await s.entrar(1, 'Ana');
+  const ed = await s.carregarEdicoes();
+  const san = santuarioPerto(1234, 0, 0);
+  const [mx, my, mz] = molduras(san).find(([x, , z]) => x === san.x - 2 && z === san.z);
+  // pistão em mx-2 virado para +x, uma pedra (posta) em mx-1, e a moldura em mx: o aparelho diz que a moldura é ar
+  ed.set(`${mx - 2},${my},${mz}`, PISTAO); s.metas.set(`${mx - 2},${my},${mz}`, 0);
+  ed.set(`${mx - 1},${my},${mz}`, 3);
+  await c.manda({ t: 'pos', p: [mx - 3.5, my, mz + 2.5], r: [0, 0] });
+  await c.manda({ t: 'pistao', x: mx - 2, y: my, z: mz, e: 1, l: [3, 0] });
+  ok(ed.get(`${mx},${my},${mz}`) !== 3, 'pistão não empurra pedra para dentro da moldura do santuário (dizendo que ali é ar)');
+  andar(1100);
+  await c.manda({ t: 'bloco', x: mx, y: my, z: mz + 0, b: 0, j: 1, de: 3, mao: 0 });
+  ok(!ed.has(`${mx},${my},${mz}`) || ed.get(`${mx},${my},${mz}`) !== 0, 'com a mão também não quebra a moldura (dizendo que é pedra)');
+  // parede de rocha-mãe da Brasa
+  const z0 = BRASA_Z + 5;
+  const b = await s.entrar(2, 'Beto');
+  await b.manda({ t: 'pos', p: [10.5, 40, z0 + 0.5], r: [0, 0] });
+  andar(1100);
+  await b.manda({ t: 'bloco', x: 10, y: 40, z: z0, b: 0, j: 1, de: 3, mao: 0 });
+  ok(!ed.has(`10,40,${z0}`), 'com a mão não abre buraco na parede de rocha-mãe da Brasa (dizendo que é pedra)');
+  ed.set(`8,40,${z0}`, PISTAO); s.metas.set(`8,40,${z0}`, 0);
+  ed.set(`9,40,${z0}`, 3);
+  andar(1100);
+  await b.manda({ t: 'pistao', x: 8, y: 40, z: z0, e: 1, l: [3, 0] });
+  ok(ed.get(`10,40,${z0}`) !== 3, 'pistão não empurra pedra para dentro da parede de rocha-mãe da Brasa');
+  // o normal continua: pistão empurra a pedra para o ar de verdade longe da parede
+  const z1 = BRASA_Z + 3000;
+  b.att.p = b.att.pv = [10.5, 40, z1 + 0.5]; b.att.pvEm = Date.now(); // (o teste não anda 3 mil blocos)
+  ed.set(`8,40,${z1}`, PISTAO); s.metas.set(`8,40,${z1}`, 0);
+  ed.set(`9,40,${z1}`, 3);
+  andar(1100);
+  await b.manda({ t: 'pistao', x: 8, y: 40, z: z1, e: 1, l: [3, 0] });
+  ok(ed.get(`10,40,${z1}`) === 3, 'longe da parede o pistão empurra normalmente');
+}
+
 if (falhas) { console.log(falhas + ' falha(s)'); process.exit(1); }
 console.log('tudo certo');
