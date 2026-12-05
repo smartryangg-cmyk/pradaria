@@ -2333,6 +2333,66 @@ PINT[204] = (t) => {
 };
 for (const k of [0, 1, 2, 3, 4, 6, 7, 8, 9, 11, 15, 16, 17, 18, 19, 20, 21, 30, 65, 76, 203, 204, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 230, 231]) DESENHADOS.add(k);
 
+// repetidor (bloco 252), topo: laje de pedra lisa com o canal do sinal no meio e a seta para a frente
+// (a frente é o alto do tile: mundo.js gira o topo para onde o sinal sai)
+PINT[148] = (t) => {
+  const nf = fbm(2511, 4, 4, 2), pedra = hex(0xb6b9bd), borda = hex(0x7c8088), canal = hex(0x5a1a14), sinal = hex(0xd8352a);
+  t.cada((u, v, i) => {
+    const b = Math.min(u, v, 16 - u, 16 - v);
+    t.H[i] = b < 1 ? 0.2 : 0.7;
+    if (b < 1) return esc(borda, 0.95 + nf(u, v) * 0.1);
+    return esc(pedra, 0.94 + nf(u, v) * 0.1);
+  });
+  // canal escuro com o fio vermelho dentro, de trás até a seta
+  t.traco(8, 13.6, 8, 5, 1.3, 1.3, (i) => { t.H[i] = 0.3; t.set(i, canal); });
+  t.traco(8, 13.2, 8, 5.4, 0.55, 0.55, (i) => t.set(i, sinal));
+  // seta para a frente
+  t.traco(8, 2.2, 4.6, 5.6, 0.7, 0.7, (i) => { t.H[i] = 0.3; t.set(i, sinal); });
+  t.traco(8, 2.2, 11.4, 5.6, 0.7, 0.7, (i) => { t.H[i] = 0.3; t.set(i, sinal); });
+  // rebites nos cantos
+  for (const [cu, cv] of [[2.6, 2.6], [13.4, 2.6], [2.6, 13.4], [13.4, 13.4]]) t.elipse(cu, cv, 0.8, 0.8, 0, (i, a, c, d) => { t.H[i] = 1; t.set(i, d > 0.6 ? hex(0x5c6068) : hex(0xd4d8dc)); });
+  t.relevo(0.5, 0.6, 1); t.grao(0.03);
+};
+// pistão (bloco 253), lado: faixa de tábuas na frente (alto do tile), costura escura e o corpo de pedra
+// com uma tira de ferro no meio (mundo.js gira o lado para a faixa ficar sempre do lado da cara)
+PINT[149] = (t) => {
+  const nf = fbm(2521, 6, 6, 2), cel = voronoi(2522, 4, 3, 0.8);
+  const tabua = hex(0xb07a42), tabuaE = hex(0x7e5228), costura = hex(0x3a2c22), ferro = hex(0x8c929a), ferroE = hex(0x50565e);
+  const tons = [0x8d9299, 0x9ca1a8, 0x80858c, 0x969a9f].map(hex);
+  t.cada((u, v, i) => {
+    if (v < 4) { t.H[i] = 0.8 - (Math.abs(v - 2) > 1.4 ? 0.3 : 0); return esc(u % 8 < 0.6 ? tabuaE : tabua, 0.94 + nf(u, v) * 0.12); }
+    if (v < 5) { t.H[i] = 0; return costura; }
+    if (Math.abs(u - 8) < 2.2) {
+      t.H[i] = 0.9;
+      if (Math.abs(u - 8) > 1.6) return ferroE;
+      return esc(ferro, 0.95 + nf(u, v) * 0.1);
+    }
+    const c = cel(u, v);
+    if (c.borda < 0.35) { t.H[i] = 0.1; return hex(0x5a5e66); }
+    t.H[i] = 0.5 + Math.min(1, c.borda) * 0.4;
+    return esc(tons[c.id % tons.length], 0.95 + nf(u, v) * 0.1);
+  });
+  for (const cv of [7.2, 13.2]) t.elipse(8, cv, 0.75, 0.75, 0, (i, a, c, d) => { t.H[i] = 1.1; t.set(i, d > 0.6 ? ferroE : hex(0xc8ccd2)); });
+  t.traco(0, 15.6, 16, 15.6, 0.4, 0.4, (i) => t.set(i, hex(0x4a4e56)));
+  t.relevo(0.6, 0.8, 1); t.grao(0.04);
+};
+// cara do pistão e da cabeça (tile 255): tábuas deitadas numa moldura de ferro, com o disco de empurrar no meio
+PINT[160] = (t) => {
+  const nf = fbm(2541, 4, 8, 2), tabua = hex(0xb88448), tabuaE = hex(0x8a5c2e), ferro = hex(0x9aa0a8), ferroE = hex(0x5a6068);
+  t.cada((u, v, i) => {
+    const b = Math.min(u, v, 16 - u, 16 - v);
+    if (b < 1.6) { t.H[i] = 1; return b < 0.5 ? ferroE : esc(ferro, 0.95 + nf(u, v) * 0.1); }
+    const junta = (v % 4.5) < 0.55;
+    t.H[i] = junta ? 0.1 : 0.6;
+    return junta ? tabuaE : esc(tabua, 0.92 + nf(u, v) * 0.14);
+  });
+  for (const [cu, cv] of [[1.6, 1.6], [14.4, 1.6], [1.6, 14.4], [14.4, 14.4]]) t.elipse(cu, cv, 0.7, 0.7, 0, (i) => { t.H[i] = 1.2; t.set(i, hex(0xd8dce2)); });
+  t.elipse(8, 8, 3.4, 3.4, 0, (i, a, c, d) => { t.H[i] = 1.2 - d * 0.3; t.set(i, d > 0.82 ? ferroE : esc(ferro, 1.08 - d * 0.2)); });
+  t.elipse(8, 8, 1, 1, 0, (i) => { t.H[i] = 0.7; t.set(i, ferroE); });
+  t.relevo(0.6, 0.7, 1); t.grao(0.04);
+};
+for (const k of [148, 149, 160]) DESENHADOS.add(k);
+
 // ---------- filtro "desenho" para os outros tiles ----------
 // Achata o ruído (filtro de Kuwahara: média do quadrante mais liso, mantém as bordas), junta os tons em
 // poucas faixas (posterização suave) e deixa as cores mais vivas. Barato: só roda ao gerar o atlas.

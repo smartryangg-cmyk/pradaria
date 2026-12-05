@@ -8,11 +8,14 @@ import { Vilas } from './vilas.js';
 import { IlhaAventura } from './ilha-aventura.js';
 import { IlhaGuerra } from './guerra-mapa.js';
 import { opcoesMundo, limiteMundo } from './opcoes-mundo.js';
-import { Energia, desenharForma, ELETRICO } from './energia.js';
+import { Energia, desenharForma, ELETRICO, BASE } from './energia.js';
+import { REPETIDOR, PISTAO, CABECA, DIRS6, TEM_META, metaOk, planejarEmpurrao, pistaoDaCabeca } from './pistao-regras.js';
 import { ESPECIAL } from './mecanismos.js';
 import { F, FORMA_NOVA, desenharFormaNova, mirarForma } from './formas.js';
 const ELET = new Uint8Array(256);
 for (let b = 1; b < 256; b++) ELET[b] = ELETRICO(b) ? 1 : 0;
+ELET[REPETIDOR] = ELET[PISTAO] = 1; // ao carregar o pedaço, o repetidor calcula a saída e o pistão confere a energia
+const META_PADRAO = (b) => (b === PISTAO ? 4 : 0);
 import { criarSuavizador, GRUPO_SUAVE, PALETA, COR_CAPIM, COR_CAPIM_BASE, COR_FLOR, COR_MIOLO } from './suave.js';
 import { calcularLuz, EMITE, RAIO_LUZ } from './luz-blocos.js';
 import { LAVA, LAVA_CORRENTE, LAVA_CAINDO, OBSIDIANA, ehLava, NIVEL_LAVA, TICK_LAVA } from './lava-regras.js';
@@ -82,6 +85,10 @@ export class Mundo {
     this.ruido2 = criarRuido(semente + 1013);
     this.chunks = new Map();
     this.edicoes = new Map(); // chave chunk -> Map(idx -> bloco)
+    this.meta = new Map(); // "x,y,z" -> jeito do repetidor/pistão (pistao-regras.js); vai junto nas edições
+    this.pedirPistao = null; // online: (mensagem) => true se mandou para a sala (ela empurra para todos); sem internet, false
+    this.pedidosPistao = new Map();
+    this.aoPistao = null; // (x, y, z, estendeu) para o som
     this.fila = [];
     this.raio = 3;
     this.aoMudarBloco = null;
@@ -317,15 +324,28 @@ export class Mundo {
   }
 
   // muda um bloco (local ou vindo da rede). Retorna true se mudou.
-  definir(x, y, z, b, daRede = false) {
+  // meta: o jeito do repetidor/pistão (sem ele, o padrão; pistao-regras.js)
+  definir(x, y, z, b, daRede = false, meta = undefined) {
     if (y < 1 || y >= ALT) return false;
     if (b !== AR && !BLOCOS[b]) return false; // bloco que não existe (de outra versão ou de alguém atrapalhando)
     const cx = Math.floor(x / CX), cz = Math.floor(z / CZ);
     const c = this.pegarChunk(cx, cz);
     const lx = x - cx * CX, lz = z - cz * CZ;
     const i = idx(lx, y, lz);
-    if (c.dados[i] === b) return false;
+    const km = x + ',' + y + ',' + z;
+    if (c.dados[i] === b) {
+      // mesmo bloco com outro jeito (tocar no repetidor troca o atraso)
+      if (!TEM_META(b) || !metaOk(b, meta) || this.meta.get(km) === meta) return false;
+      this.meta.set(km, meta);
+      this.marcarSujo(cx, cz);
+      this.energia.agendar(x, y, z);
+      if (!daRede && this.aoMudarBloco) this.aoMudarBloco(x, y, z, b, b, false);
+      return true;
+    }
     const antes = c.dados[i];
+    const metaAntes = this.meta.get(km);
+    if (TEM_META(b)) this.meta.set(km, metaOk(b, meta) ? meta : META_PADRAO(b));
+    else if (metaAntes !== undefined) this.meta.delete(km);
     c.dados[i] = b;
     const k = chave(cx, cz);
     if (!this.edicoes.has(k)) this.edicoes.set(k, new Map());
@@ -350,6 +370,11 @@ export class Mundo {
     if (b === FOGO) this.acender(x, y, z);
     // planta (ou fio, botão...) sem chão some
     if (!SOLIDO[b] && PRECISA_CHAO[this.bloco(x, y + 1, z)]) this.definir(x, y + 1, z, AR, daRede);
+    // o pistão saiu: a cabeça dele (na frente) sai junto
+    if (antes === PISTAO && metaAntes !== undefined && DIRS6[metaAntes]) {
+      const v = DIRS6[metaAntes];
+      if (this.bloco(x + v[0], y + v[1], z + v[2]) === CABECA) this.definir(x + v[0], y + v[1], z + v[2], AR, daRede);
+    }
     this.agendarAgua(x, y, z);
     this.energia.agendar(x, y, z);
     if (!daRede && this.aoMudarBloco) this.aoMudarBloco(x, y, z, b, antes, natural);
@@ -619,8 +644,10 @@ export class Mundo {
 
   // aplica uma lista de edições [x,y,z,b] (ex.: vindas do servidor) antes de gerar
   carregarEdicoes(lista) {
-    for (let [x, y, z, b] of lista) {
+    for (let [x, y, z, b, d] of lista) {
       if (b !== AR && !BLOCOS[b]) continue;
+      const km = x + ',' + y + ',' + z;
+      if (TEM_META(b)) this.meta.set(km, metaOk(b, d) ? d : META_PADRAO(b)); else this.meta.delete(km);
       if (b === E.BOTAO_LIGADO) b = E.BOTAO; // salvou com o botão apertado: ele volta solto
       if (b === FOGO) this.acender(x, y, z); // fogo salvo continua queimando (e apaga)
       const cx = Math.floor(x / CX), cz = Math.floor(z / CZ);
@@ -630,6 +657,40 @@ export class Mundo {
       const c = this.chunks.get(k);
       if (c) { c.dados[idx(x - cx * CX, y, z - cz * CZ)] = b; c.sujo = true; this.agendarAgua(x, y, z); this.energia.agendar(x, y, z, true); }
     }
+  }
+
+  // jeito guardado do repetidor/pistão em (x, y, z)
+  metaEm(x, y, z) {
+    const v = this.meta.get(x + ',' + y + ',' + z);
+    return v === undefined ? META_PADRAO(this.bloco(x, y, z)) : v;
+  }
+  // o que o desenho precisa saber (energia.js desenharForma)
+  metaDesenho(x, y, z, b) {
+    if (b === REPETIDOR) return this.metaEm(x, y, z) | (this.energia.saidaRep(x, y, z) ? 16 : 0);
+    if (b === PISTAO) return this.metaEm(x, y, z);
+    const p = pistaoDaCabeca((a, c, e) => this.bloco(a, c, e), (a, c, e) => this.metaEm(a, c, e), x, y, z);
+    return p ? p[3] : -1;
+  }
+
+  // o pistão em (x, y, z), virado para d, quer estender (true) ou recolher. Sem internet empurra aqui mesmo
+  // (os blocos mudam como se alguém mexesse: ficam salvos). Online só pede: a sala confere e manda para todos.
+  moverPistao(x, y, z, d, estender) {
+    const v = DIRS6[d];
+    if (!v) return;
+    const getBase = (a, c, e) => BASE[this.bloco(a, c, e)];
+    const plano = estender ? planejarEmpurrao(getBase, x, y, z, d) : null;
+    if (estender && !plano) return; // travado (rocha-mãe, mais de 12 blocos...)
+    const k = x + ',' + y + ',' + z, agora = performance.now(), ult = this.pedidosPistao.get(k);
+    if (ult && ult.e === estender && agora - ult.t < 1500) return; // online: já pediu, espera a sala
+    if (this.pedirPistao && this.pedirPistao(estender ? { t: 'pistao', x, y, z, e: 1, l: plano.linha.map((q) => q[3]) } : { t: 'pistao', x, y, z, e: 0 })) {
+      this.pedidosPistao.set(k, { e: estender, t: agora });
+      if (this.pedidosPistao.size > 200) this.pedidosPistao.clear();
+      return;
+    }
+    if (!estender) {
+      if (this.bloco(x + v[0], y + v[1], z + v[2]) === CABECA) this.definir(x + v[0], y + v[1], z + v[2], AR);
+    } else for (const [a, c, e, b] of plano.mudancas) this.definir(a, c, e, b);
+    if (this.aoPistao) this.aoPistao(x, y, z, estender);
   }
 
   // true se o bloco foi mudado por algum jogador (não é da geração do mundo)
@@ -645,7 +706,9 @@ export class Mundo {
       const [cx, cz] = k.split(',').map(Number);
       for (const [i, b] of m) {
         const x = i % CX, z = Math.floor(i / CX) % CZ, y = Math.floor(i / (CX * CZ));
-        out.push([cx * CX + x, y, cz * CZ + z, b]);
+        const e = [cx * CX + x, y, cz * CZ + z, b];
+        if (TEM_META(b)) e.push(this.meta.get(e[0] + ',' + y + ',' + e[2]) ?? META_PADRAO(b));
+        out.push(e);
       }
     }
     return out;
@@ -993,7 +1056,7 @@ export class Mundo {
       if (def.forma) {
         const FA_ = tr ? FORMA_T : FORMA_A;
         if (FORMA_NOVA[b]) desenharFormaNova(FA_, get, x, y, z, b, coberto(x, y, z) ? 0.72 : 1);
-        else desenharForma(FA_, get, x, y, z, b);
+        else desenharForma(FA_, get, x, y, z, b, b === REPETIDOR || b === PISTAO || b === CABECA ? this.metaDesenho(ox + x, y, oz + z, b) : 0);
         continue;
       }
       if (def.planta && liso && (b === B.CAPIM || COR_FLOR[b])) {

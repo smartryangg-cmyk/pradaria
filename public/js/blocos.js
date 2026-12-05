@@ -11,6 +11,7 @@ import { ESCADA_MAO, TOCHA } from './escada-mao.js';
 import { FOGO, ISQUEIRO } from './fogo-regras.js';
 import { desenharIcone } from './icones.js';
 import { LAVA, LAVA_CORRENTE, LAVA_CAINDO, OBSIDIANA } from './lava-regras.js';
+import { REPETIDOR, PISTAO, CABECA } from './pistao-regras.js';
 export { INVENTARIO_FORMAS };
 
 export const AR = 0;
@@ -339,6 +340,11 @@ def(E.PISCA, 'Pisca-pisca', T.PISCA);
 def(E.PISCA_LIGADO, 'Pisca-pisca', T.PISCA, { brilho: 0.8 });
 def(E.TRAMPOLIM, 'Trampolim', [T.TRAMP, T.METAL, T.METAL]);
 for (let d = 0; d < 4; d++) def(E.ESTEIRA + d, 'Esteira', [T.ESTEIRA, T.METAL, T.METAL], { forma: 'esteira' });
+// repetidor e pistão (pistao-regras.js): o jeito (para onde estão virados, o atraso) fica no meta de mundo.js
+// tiles: 148 topo do repetidor, 149 lado do pistão, 160 cara do pistão e da cabeça (texturas.js)
+def(REPETIDOR, 'Repetidor', [148, 3, 3], { ...fino, forma: 'repetidor', icone: 148 });
+def(PISTAO, 'Pistão', [160, 21, 149], { opaco: false, forma: 'pistao' });
+def(CABECA, 'Cabeça do pistão', [160, 9, 149], { opaco: false, forma: 'cabeca' }); // não vai para a mochila: sai e entra com o pistão
 
 
 // mecanismos das construções (portas, catavento, mó, forno...): IDs 47..59, veja blocos-mecanismos.js
@@ -403,7 +409,7 @@ export const BLOCOS_EXTRAS = new Set([49, 50, 51, 52, 53, 54, 55, 56, 57, 59, 18
 export const INVENTARIO_MAQUINAS = [
   E.ALAVANCA, E.BOTAO, E.PLACA, E.SENSOR, E.PISCA, E.FIO,
   E.LAMPADA, E.PORTAO, E.VENTILADOR, E.SINO, E.CONFETE, E.TRAMPOLIM, E.ESTEIRA,
-  M.CATAVENTO, M.CABO, M.MO, M.SARILHO,
+  M.CATAVENTO, M.CABO, M.MO, M.SARILHO, REPETIDOR, PISTAO,
 ];
 
 export const TILE = 16;

@@ -12,7 +12,7 @@ PARES_TOQUE.forEach(([a, b], i) => { PAR.set(a, i); PAR.set(b, i); });
 export const CAI = new Set([4, 65]);
 export const FOLHA = new Set([7, 72, 74, 132]);
 // some quando tiram o bloco de baixo (blocos.js PRECISA_CHAO: plantas, fios, alavanca, botão, placa)
-export const PRECISA_CHAO = new Set([11, 12, 13, 22, 32, 75, 76, 77, 78, 79, 100, 101, 102, 103, 104, 105, 106, 107, 129, 130, 135, 201, 221, 222, 224, 225, 226, 227, 228, 229, 230, 231, 243, 244]); // 221 tocha, 222 fogo, 224 cana, 225..231 bolo, 243 e 244 cogumelos, 201 fungo-de-brasa (a teia fica no ar)
+export const PRECISA_CHAO = new Set([11, 12, 13, 22, 32, 75, 76, 77, 78, 79, 100, 101, 102, 103, 104, 105, 106, 107, 129, 130, 135, 201, 221, 222, 224, 225, 226, 227, 228, 229, 230, 231, 243, 244, 252]); // 252 repetidor, 221 tocha, 222 fogo, 224 cana, 225..231 bolo, 243 e 244 cogumelos, 201 fungo-de-brasa (a teia fica no ar)
 const vazio = (b) => !b || b === 5 || (b >= 23 && b <= 30); // ar ou água
 
 // atual = o que está no lugar (o servidor sabe se alguém já mexeu; se não, é o que o aparelho diz)
@@ -24,6 +24,7 @@ export function mudancaSemMao(atual, b, construcao = true) {
   if (atual === 195 && b === 0) return true; // portal do Mundo de Brasa apaga quando a moldura quebra (portal.js)
   if (!construcao) return false; // mundo sem Construção: só os toques acima
   if (atual === b) return true;
+  if (atual === 254 && b === 0) return true; // a cabeça do pistão sai junto com o pistão quebrado (pistao-regras.js)
   if (b === 0) return CAI.has(atual) || FOLHA.has(atual) || PRECISA_CHAO.has(atual);
   if (CAI.has(b)) return vazio(atual); // areia caindo
   // lava (lava-regras.js): com água a lava vira obsidiana ou pedrisco; lava caindo na água vira pedra
