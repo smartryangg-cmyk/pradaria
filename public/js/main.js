@@ -80,6 +80,7 @@ import { criarMariposa } from './mariposa.js';
 import { naCeu, MOLDURA as MOLDURA_CEU, PORTAL_CEU } from './ceu-regras.js';
 import { mostrarCreditos, pularCreditos, creditosAbertos, marcarZerado, zerou } from './creditos.js';
 import { protegerAtalhos } from './atalhos.js';
+import { REPETIDOR, PISTAO, CABECA, TEM_META, metaAoColocar, proximoAtraso, atrasoRep, pistaoDaCabeca } from './pistao-regras.js';
 
 const $ = (s) => document.querySelector(s);
 ligarThree(THREE);
@@ -2111,6 +2112,14 @@ function usar(ponto) {
     return;
   }
   if (BASE[h.b] === E.BOTAO) { apertarBotao(h.x, h.y, h.z); return; }
+  // tocar no repetidor troca o atraso (1 a 4 tiques), como no clássico
+  if (h.b === REPETIDOR && podeConstruir()) {
+    const meta = proximoAtraso(mundo.metaEm(h.x, h.y, h.z));
+    mundo.definir(h.x, h.y, h.z, REPETIDOR, false, meta);
+    som.alavanca();
+    aviso(`Repetidor: espera ${atrasoRep(meta)} ${atrasoRep(meta) > 1 ? 'tiques' : 'tique'}`, 1400, 'raio');
+    return;
+  }
   // portas, forno, pedra de moinho e manivela do poço (com Porta/Forno... na mão, coloca em vez de mexer)
   if (naMao() !== h.b && mecanismos.tocar(h)) return; // (não conta como colocar bloco nas missões)
   if (tentarVestir() || tentarComer()) return; // armadura na mão veste; comida na mão (clássico) come em vez de colocar
@@ -2181,7 +2190,9 @@ function usar(ponto) {
     novo += novo === MV.CAMA ? d : (d + 2) & 3;
   }
   if (daMao2) inv.preferir = MAO2; // a mochila vai contar 1 a menos: sai da segunda mão
-  comoJogador(() => mundo.definir(x, y, z, novo));
+  // repetidor: o sinal sai para onde o jogador olha; pistão: a cara fica virada para o jogador (para cima/baixo olhando de cima/de baixo)
+  const meta = TEM_META(novo) ? metaAoColocar(novo, jog.yaw, jog.pitch) : undefined;
+  comoJogador(() => mundo.definir(x, y, z, novo, false, meta));
   som.em(meioDe(x, y, z), () => som.colocar(novo));
   // coletando: despejou a última água, o balde vazio volta para a mão
   if (novo === B.AGUA && sobrev() && qtd(B.AGUA) < 1) trocarNaMao(B.AGUA, ITEM.BALDE);
@@ -2366,7 +2377,7 @@ function quebrar(ponto) {
   // a água não se quebra: a mira atravessa e acerta o que está atrás. Só o balde vazio pega a água
   const mao = naMao();
   if (mao === ITEM.BALDE && recolherAgua(ponto)) return;
-  const h = m.bloco;
+  const h = alvoQuebra(m.bloco);
   if (!h || h.y < 1) return;
   if (h.b >= MOLDURA_CEU && h.b <= PORTAL_CEU) return; // moldura e portal do céu não quebram (ceu-regras.js)
   if (guerra.quebrarBloco(h)) return; // grade da cela (serrar), paredes do presídio e alvos do forte
@@ -2377,6 +2388,13 @@ function quebrar(ponto) {
   const total = toquesCom(toquesPara(h.b), h.b, mao);
   maoQuebrando = mao;
   if (comoJogador(() => escav.bater(h, p, total))) { vida.cansar(0.005); som.em(meioDe(h.x, h.y, h.z), () => som.quebrar(h.b)); mostrarQueCaiu(h.b, h.x, h.y, h.z); } else som.em(meioDe(h.x, h.y, h.z), () => som.bater(h.b));
+}
+
+// a cabeça do pistão não sai sozinha: quebrar a cabeça quebra o pistão (e a cabeça vai junto)
+function alvoQuebra(h) {
+  if (!h || h.b !== CABECA) return h;
+  const p = pistaoDaCabeca((a, b, c) => mundo.bloco(a, b, c), (a, b, c) => mundo.metaEm(a, b, c), h.x, h.y, h.z);
+  return p ? { ...h, x: p[0], y: p[1], z: p[2], b: PISTAO } : h;
 }
 
 // quebrar como no clássico: o controle chama quebrar() ao apertar e a cada 260 ms segurando; o progresso
@@ -2399,7 +2417,7 @@ function quadroQuebra(dt) {
   cq.mira -= dt;
   if (cq.mira <= 0) {
     cq.mira = 0.1;
-    const dir = direcaoDe(cq.ponto), h = mundo.raycast(raio.ray.origin, dir, 6);
+    const dir = direcaoDe(cq.ponto), h = alvoQuebra(mundo.raycast(raio.ray.origin, dir, 6));
     if (!h || h.y < 1) { pararQuebra(); return; }
     if (h.x !== cq.x || h.y !== cq.y || h.z !== cq.z) { const { mao, ponto } = cq; pararQuebra(); segurarQuebra(h, naMao() ?? mao, ponto); return; }
   }
@@ -2659,7 +2677,11 @@ function iniciarMundo({ semente, edicoes = [], pos = null, yaw = 0, opcoes = nul
   mundo.carregarEdicoes(edicoes);
   mundo.aoMudarBloco = (x, y, z, b, de, natural) => {
     edicoesPendentes = true;
-    if (sala) sala.enviar(porJogador ? { t: 'bloco', x, y, z, b, de, j: 1, mao: b ? 0 : maoQuebrando } : acendendo ? { t: 'bloco', x, y, z, b, de, isq: 1 } : { t: 'bloco', x, y, z, b, de });
+    if (sala) {
+      const msg = porJogador ? { t: 'bloco', x, y, z, b, de, j: 1, mao: b ? 0 : maoQuebrando } : acendendo ? { t: 'bloco', x, y, z, b, de, isq: 1 } : { t: 'bloco', x, y, z, b, de };
+      if (TEM_META(b)) msg.d = mundo.metaEm(x, y, z); // para onde o repetidor/pistão está virado (e o atraso)
+      sala.enviar(msg);
+    }
     if (fisica) fisica.mudou(x, y, z, b);
     if (porJogador) mercado.bloco(b, y, de, natural, x, z, b ? 0 : maoQuebrando);
     if (de === FORNALHA && b !== FORNALHA) fornalhaSumiu(x, y, z);
@@ -2673,6 +2695,9 @@ function iniciarMundo({ semente, edicoes = [], pos = null, yaw = 0, opcoes = nul
     }
   };
   mundo.energia.aoEvento = eventoEnergia;
+  // pistão: online quem empurra é a sala (ela confere e manda os blocos para todos); sem internet, o mundo mesmo
+  mundo.pedirPistao = (msg) => { if (!sala) return false; sala.enviar(msg); return true; };
+  mundo.aoPistao = (x, y, z) => som.em(meioDe(x, y, z), () => som.porta());
   minhaPlaca = null;
   jog = new Jogador(mundo);
   let avisoBorda = 0;
@@ -2891,7 +2916,7 @@ async function jogarOnline(m, volta = null) {
       if (!mundo) return;
       const antes = mundo.bloco(msg.x, msg.y, msg.z);
       if (msg.b === FOGO && Array.isArray(msg.bom) && msg.bom.length === 3 && msg.bom.every(Number.isInteger)) mundo.marcarFogo(msg.x, msg.y, msg.z, msg.bom); // fogo de verdade (a sala marcou, com o isqueiro de origem)
-      mundo.definir(msg.x, msg.y, msg.z, msg.b, true);
+      mundo.definir(msg.x, msg.y, msg.z, msg.b, true, msg.d);
       portalCeu.blocoDaSala(msg.x, msg.y, msg.z, msg.b);
       // o amigo quebrou/colocou: ouve de onde foi (só o que alguém fez, não a água escorrendo)
       if (msg.j && antes !== msg.b) som.em(meioDe(msg.x, msg.y, msg.z), () => (msg.b ? som.colocar(msg.b) : som.quebrar(antes)));
@@ -2901,7 +2926,16 @@ async function jogarOnline(m, volta = null) {
       if (!opcoesMundo.esculpir) { if (rachas) rachas.mostrar(msg.x + ',' + msg.y + ',' + msg.z, msg.x, msg.y, msg.z, Math.round(((msg.n - 1) / (msg.de - 1)) * ESTAGIOS)); return; }
       if (escav) escav.remoto(msg.x, msg.y, msg.z, msg.b, msg.n, msg.de);
     },
-    blocos: (msg) => { if (Array.isArray(msg.l)) porBlocosObra(msg.l, true); },
+    blocos: (msg) => {
+      if (!Array.isArray(msg.l)) return;
+      porBlocosObra(msg.l, true);
+      // um pistão empurrou (a sala mandou para todos): quem pediu cuida da areia que ficou sem chão
+      if (msg.pist && mundo && msg.l.length && Array.isArray(msg.l[0])) {
+        const [x, y, z] = msg.l[msg.l.length - 1];
+        som.em(meioDe(x, y, z), () => som.porta());
+        if (msg.pist === euId && fisica) for (const [a, b, c, q] of msg.l) fisica.mudou(a, b, c, q);
+      }
+    },
     emote: (msg) => {
       const o = outros.get(msg.id);
       const nome = nomeEmote(msg.e); // aceita nome novo ou emoji de versão antiga

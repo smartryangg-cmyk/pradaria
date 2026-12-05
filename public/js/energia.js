@@ -7,8 +7,14 @@
 //    olhando os blocos. Mesmo mundo => mesmo resultado.
 //  * Tudo que é elétrico e encosta conduz: fio, lâmpada, portão, ventilador, sino e confete.
 //    Um grupo de peças encostadas fica ligado se alguma fonte ligada encostar nele.
+//  * Repetidor: não é do grupo. Olha só o bloco de trás e, depois do atraso (1 a 4 tiques), liga ou desliga
+//    o que está na frente (como uma fonte que só dá energia para a frente). O sinal não fica mais fraco com a
+//    distância neste jogo, então "renovar o sinal" é o próprio repetidor virar uma fonte nova.
+//  * Pistão: com energia encostada (menos na cara) empurra; sem energia recolhe. Mexer nos blocos é de verdade
+//    (fica salvo): sem internet o mundo empurra aqui; online quem empurra é a sala (mundo.moverPistao).
 import { desenharMovel } from './moveis.js';
 import { E, M, ESTEIRA_DIRS, BLOCOS, OPACO, SOLIDO, BRILHO, uvTile } from './blocos.js';
+import { REPETIDOR, PISTAO, CABECA, DIRS6, dirRep, atrasoRep } from './pistao-regras.js';
 const ALT_MAX = 96; // altura do mundo (igual a ALT de mundo.js)
 
 // pares desligado -> ligado
@@ -64,12 +70,86 @@ export class Energia {
     this.noite = false;
     this.ultimo = 0;
     this.aoEvento = null; // (tipo, x, y, z) quando um sino toca ou o confete dispara
+    this.tique = 0;
+    this.repSaida = new Set(); // repetidores com a saída ligada ("x,y,z"): calculado aqui, não é salvo
+    this.repAgenda = new Map(); // "x,y,z" -> { t: tique em que muda, v: ligado }
+    this.mudados = []; // posições que mudaram neste passo: repetidores e pistões em volta são conferidos
   }
 
   // algo mudou em x,y,z: recalcular a energia em volta no próximo passo
   agendar(x, y, z, silencioso = false) {
     const k = k3(x, y, z);
     if (!this.fila.has(k) || !silencioso) this.fila.set(k, silencioso);
+  }
+
+  // o bloco em (x, y, z) dá energia para o vizinho (ax, ay, az)? (fonte ligada, peça ligada ou repetidor virado para ele)
+  fornece(x, y, z, ax, ay, az) {
+    if (y < 1 || y >= ALT_MAX || !this.carregado(x, z)) return false;
+    const b = this.m.bloco(x, y, z);
+    if (ESTA_LIGADO[b] && (FONTE[b] || CONDUZ[b])) return true;
+    if (b !== REPETIDOR || !this.repSaida.has(k3(x, y, z))) return false;
+    const v = DIRS6[dirRep(this.m.metaEm(x, y, z))];
+    return x + v[0] === ax && y + v[1] === ay && z + v[2] === az;
+  }
+  saidaRep(x, y, z) { return this.repSaida.has(k3(x, y, z)); }
+
+  // repetidores e pistões em volta do que mudou
+  conferirConsumidores() {
+    const m = this.m, lista = this.mudados;
+    this.mudados = [];
+    const vistos = new Set();
+    for (const [x, y, z] of lista) {
+      for (const [dx, dy, dz] of [[0, 0, 0], ...V6]) {
+        const a = x + dx, b = y + dy, c = z + dz, k = k3(a, b, c);
+        if (b < 1 || b >= ALT_MAX || vistos.has(k) || !this.carregado(a, c)) continue;
+        vistos.add(k);
+        const q = m.bloco(a, b, c);
+        if (q === REPETIDOR) this.conferirRepetidor(a, b, c, k);
+        else if (q === PISTAO) this.conferirPistao(a, b, c);
+        else if (this.repSaida.has(k) || this.repAgenda.has(k)) { this.repSaida.delete(k); this.repAgenda.delete(k); }
+      }
+    }
+  }
+
+  conferirRepetidor(x, y, z, k) {
+    const meta = this.m.metaEm(x, y, z), v = DIRS6[dirRep(meta)];
+    const quer = this.fornece(x - v[0], y - v[1], z - v[2], x, y, z);
+    const ag = this.repAgenda.get(k);
+    const vai = ag ? ag.v : this.repSaida.has(k);
+    if (quer === vai) return;
+    this.repAgenda.set(k, { t: this.tique + atrasoRep(meta), v: quer });
+  }
+
+  conferirPistao(x, y, z) {
+    const d = this.m.metaEm(x, y, z), v = DIRS6[d];
+    if (!v) return;
+    let quer = false;
+    for (let j = 0; j < 6 && !quer; j++) {
+      if (j === d) continue; // a cara não recebe energia
+      const w = DIRS6[j];
+      if (this.fornece(x + w[0], y + w[1], z + w[2], x, y, z)) quer = true;
+    }
+    const fx = x + v[0], fy = y + v[1], fz = z + v[2];
+    const estendido = fy >= 1 && fy < ALT_MAX && this.carregado(fx, fz) && this.m.bloco(fx, fy, fz) === CABECA;
+    if (quer !== estendido && this.m.moverPistao) this.m.moverPistao(x, y, z, d, quer);
+  }
+
+  // repetidores cujo atraso acabou: liga/desliga a saída e recalcula a frente
+  passoRepetidores() {
+    for (const [k, ag] of this.repAgenda) {
+      if (ag.t > this.tique) continue;
+      this.repAgenda.delete(k);
+      const [x, y, z] = k.split(',').map(Number);
+      if (!this.carregado(x, z) || this.m.bloco(x, y, z) !== REPETIDOR) { this.repSaida.delete(k); continue; }
+      if (ag.v === this.repSaida.has(k)) continue;
+      if (ag.v) this.repSaida.add(k); else this.repSaida.delete(k);
+      this.m.marcarSujo(Math.floor(x / 16), Math.floor(z / 16)); // as tochinhas acendem/apagam
+      const v = DIRS6[dirRep(this.m.metaEm(x, y, z))];
+      this.agendar(x + v[0], y + v[1], z + v[2]);
+      this.mudados.push([x + v[0], y + v[1], z + v[2]]);
+      // a entrada pode ter mudado de novo durante a espera
+      this.mudados.push([x, y, z]);
+    }
   }
 
   // muda o estado visível sem salvar (cada aparelho calcula o mesmo)
@@ -81,6 +161,7 @@ export class Energia {
     const lx = x - cx * 16, lz = z - cz * 16;
     const antes = c.dados[lx + lz * 16 + y * 256];
     c.dados[lx + lz * 16 + y * 256] = b;
+    this.mudados.push([x, y, z]);
     m.marcarSujo(cx, cz);
     if (m.sujarLuz) m.sujarLuz(x, z, antes, b); // lâmpada acendeu/apagou: a luz em volta muda
     if (lx === 0) m.marcarSujo(cx - 1, cz);
@@ -94,7 +175,9 @@ export class Energia {
   atualizar(agora = performance.now()) {
     if (agora - this.ultimo < TICK) return;
     this.ultimo = agora;
+    this.tique++;
     const m = this.m;
+    if (this.repAgenda.size) this.passoRepetidores();
     // 1) sensores de noite e pisca-piscas
     const piscaAceso = Math.floor(Date.now() / PISCA_MS) % 2 === 0;
     const ventando = vento() > 0.2;
@@ -107,13 +190,14 @@ export class Energia {
       if (alvo !== b) { this.definirDerivado(x, y, z, alvo); this.agendar(x, y, z); }
     }
     // 2) recalcula os grupos de peças perto do que mudou
-    if (!this.fila.size) return;
+    if (!this.fila.size) { if (this.mudados.length) this.conferirConsumidores(); return; }
     const fila = this.fila;
     this.fila = new Map();
     const visto = new Set();
     for (const [k, silencioso] of fila) {
       const [x, y, z] = k.split(',').map(Number);
       if (y < 1 || y >= ALT_MAX || !this.carregado(x, z)) continue;
+      this.mudados.push([x, y, z]);
       const b = m.bloco(x, y, z);
       if (DO_TEMPO[b]) this.relogio.set(k, [x, y, z]);
       // sementes: a própria peça e as vizinhas (inclusive fio subindo/descendo degrau)
@@ -126,6 +210,8 @@ export class Energia {
         this.resolverGrupo(sx, sy, sz, visto, silencioso);
       }
     }
+    // 3) repetidores e pistões encostados no que mudou
+    if (this.mudados.length) this.conferirConsumidores();
   }
 
   // acha todas as peças encostadas e liga ou desliga todas juntas
@@ -146,6 +232,7 @@ export class Energia {
         if (ny < 1 || ny >= ALT_MAX) continue;
         const nb = m.bloco(nx, ny, nz);
         if (FONTE[nb] && ESTA_LIGADO[nb]) energia = true;
+        else if (nb === REPETIDOR && this.fornece(nx, ny, nz, x, y, z)) energia = true;
         if (!CONDUZ[nb]) continue;
         // degrau: só fio com fio
         if (ny !== y && nx !== x || ny !== y && nz !== z) { if (BASE[nb] !== E.FIO || BASE[b] !== E.FIO) continue; }
@@ -190,12 +277,64 @@ function caixa(A, get, x, y, z, x0, y0, z0, x1, y1, z1, tile, luz, girarTopo = 0
   }
 }
 
+// caixa com um desenho por face, virado: info(n) -> [tile, cima] (cima = para onde aponta o alto do tile na face).
+// As UVs saem da posição (uma caixa menor pega só o pedaço do tile, como nos modelos do clássico).
+const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+function caixaVirada(A, get, x, y, z, x0, y0, z0, x1, y1, z1, info, luz) {
+  const faces = [
+    { n: [1, 0, 0], c: [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], borda: x1 >= 1 },
+    { n: [-1, 0, 0], c: [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], borda: x0 <= 0 },
+    { n: [0, 1, 0], c: [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], borda: y1 >= 1 },
+    { n: [0, -1, 0], c: [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], borda: y0 <= 0 },
+    { n: [0, 0, 1], c: [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], borda: z1 >= 1 },
+    { n: [0, 0, -1], c: [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], borda: z0 <= 0 },
+  ];
+  const cl = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+  for (const f of faces) {
+    if (f.borda && OPACO[get(x + f.n[0], y + f.n[1], z + f.n[2])]) continue;
+    const [tile, cima] = info(f.n);
+    const dir = cruz(cima, f.n);
+    const [u0, v0, u1, v1] = uvTile(tile);
+    const k = A.P.length / 3;
+    for (const c of f.c) {
+      A.P.push(x + c[0], y + c[1], z + c[2]);
+      A.C.push(1, 1, 1); A.N.push(f.n[0], f.n[1], f.n[2]); A.O.push(0); A.L.push(luz); if (A.BD) A.BD.push(0);
+      const px = c[0] - 0.5, py = c[1] - 0.5, pz = c[2] - 0.5;
+      const u = cl(px * dir[0] + py * dir[1] + pz * dir[2] + 0.5), v = cl(px * cima[0] + py * cima[1] + pz * cima[2] + 0.5);
+      A.U.push(u0 + u * (u1 - u0), v0 + v * (v1 - v0));
+    }
+    A.I.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  }
+}
+// modelo "em pé" (a frente para +y) girado para a direção d (pistao-regras.js DIRS6); giros de 90 graus
+// (mantêm o sentido das faces). Devolve a caixa no bloco: [x0, y0, z0, x1, y1, z1]
+const GIRO = [
+  (u, v, w) => [v, 1 - u, w], (u, v, w) => [u, 1 - w, v], (u, v, w) => [1 - v, u, w], (u, v, w) => [u, w, 1 - v],
+  (u, v, w) => [u, v, w], (u, v, w) => [u, 1 - v, 1 - w],
+];
+function caixaGirada(d, a0, b0, c0, a1, b1, c1) {
+  const g = GIRO[d] || GIRO[4], p = g(a0, b0, c0), q = g(a1, b1, c1);
+  return [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.min(p[2], q[2]), Math.max(p[0], q[0]), Math.max(p[1], q[1]), Math.max(p[2], q[2])];
+}
+// tile de cada face de uma peça virada para f: frente, trás ou lado (no lado o alto do tile aponta para a frente)
+function facesPorFrente(f, frente, tras, lado) {
+  const outro = f[1] ? [0, 0, -1] : [0, 1, 0];
+  return (n) => {
+    const dot = n[0] * f[0] + n[1] * f[1] + n[2] * f[2];
+    if (dot > 0.5) return [frente, outro];
+    if (dot < -0.5) return [tras, outro];
+    return [lado, f];
+  };
+}
+
 // o fio liga visualmente com estas peças
 const ligaFio = (b) => ELETRICO(b);
 // esteira: quantos quartos de volta girar a seta do topo (a seta da arte aponta para -z)
 const GIRO_ESTEIRA = [1, 2, 3, 0];
 
-export function desenharForma(A, get, x, y, z, b) {
+// md: o jeito da peça (mundo.js metaDesenho): repetidor = meta + 16 se a saída está ligada; pistão = meta;
+// cabeça = a direção do pistão dela (-1 sem pistão)
+export function desenharForma(A, get, x, y, z, b, md = 0) {
   const def = BLOCOS[b];
   const luz = BRILHO[b];
   const f = def.forma;
@@ -256,6 +395,27 @@ export function desenharForma(A, get, x, y, z, b) {
     C(0.36, -0.25, 0.36, 0.64, 0.05, 0.64, 55); // balde
   } else if (f === 'movel') {
     desenharMovel((x0, y0, z0, x1, y1, z1, t, g, tt) => caixa(A, get, x, y, z, x0, y0, z0, x1, y1, z1, t, luz, g, tt), b);
+  } else if (f === 'repetidor') {
+    // laje de pedra fina com o topo virado para a saída e duas tochinhas: a de trás anda com o atraso
+    const dir = DIRS6[dirRep(md)], lig = md & 16, at = atrasoRep(md);
+    caixaVirada(A, get, x, y, z, 0, 0, 0, 1, 0.125, 1, (n) => (n[1] > 0.5 ? [def.tiles[0], dir] : [3, [0, 1, 0]]), 0);
+    for (const t of [0.8125, 0.25 + (at - 1) * 0.125]) {
+      const cx = 0.5 + (t - 0.5) * dir[0], cz = 0.5 + (t - 0.5) * dir[2];
+      caixa(A, get, x, y, z, cx - 0.0625, 0.125, cz - 0.0625, cx + 0.0625, 0.4, cz + 0.0625, 9, 0);
+      caixa(A, get, x, y, z, cx - 0.085, 0.4, cz - 0.085, cx + 0.085, 0.55, cz + 0.085, lig ? 49 : 48, lig ? 1 : 0);
+    }
+  } else if (f === 'pistao') {
+    // corpo de pedra com a cara de tábuas; estendido (cabeça na frente), o corpo encolhe e aparece a haste
+    const v = DIRS6[md] || DIRS6[4], d = DIRS6[md] ? md : 4;
+    const estendido = get(x + v[0], y + v[1], z + v[2]) === CABECA;
+    const info = facesPorFrente(v, estendido ? 3 : def.tiles[0], def.tiles[1], def.tiles[2]);
+    caixaVirada(A, get, x, y, z, ...caixaGirada(d, 0, 0, 0, 1, estendido ? 0.75 : 1, 1), info, 0);
+    if (estendido) caixaVirada(A, get, x, y, z, ...caixaGirada(d, 0.375, 0.75, 0.375, 0.625, 1, 0.625), facesPorFrente(v, 9, 9, 9), 0);
+  } else if (f === 'cabeca') {
+    // a placa de tábuas na ponta e a haste que volta até o pistão
+    const d = DIRS6[md] ? md : 4, v = DIRS6[d];
+    caixaVirada(A, get, x, y, z, ...caixaGirada(d, 0, 0.75, 0, 1, 1, 1), facesPorFrente(v, def.tiles[0], def.tiles[1], def.tiles[2]), 0);
+    caixaVirada(A, get, x, y, z, ...caixaGirada(d, 0.375, 0, 0.375, 0.625, 0.75, 0.625), facesPorFrente(v, 9, 9, 9), 0);
   } else if (f === 'esteira') {
     const d = b - E.ESTEIRA;
     caixa(A, get, x, y, z, 0, 0, 0, 1, 1, 1, def.tiles[2], 0, GIRO_ESTEIRA[d], def.tiles[0]);

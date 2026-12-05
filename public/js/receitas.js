@@ -20,6 +20,7 @@ export const IDS = {
   // engenharia
   FIO: 100, ALAVANCA: 102, BOTAO: 104, PLACA: 106, LAMPADA: 108, PORTAO: 110, VENTILADOR: 112, SINO: 114,
   CONFETE: 116, SENSOR: 118, PISCA: 120, TRAMPOLIM: 122, ESTEIRA: 123,
+  TOCHA: 221, REPETIDOR: 252, PISTAO: 253, CABECA_PISTAO: 254, // pistao-regras.js
   // mecanismos das construções (blocos-mecanismos.js)
   PORTA: 47, CATAVENTO: 49, MO: 51, CABO: 53, FORNO: 55, FARINHA: 57, PAO: 58, SARILHO: 59,
   // itens (não são blocos)
@@ -167,6 +168,7 @@ export function oQueCai(b, x = 0, y = 0, z = 0, natural = true, mao = 0, classic
   if (b === I.PORTAL_BRASA) return []; // o portal some (apaga) e não vira item
   if (b >= I.MOLDURA_CEU && b <= I.PORTAL_CEU) return []; // moldura e portal do céu não quebram (ceu-regras.js)
   if (b === I.CRISTAL_CEU) return []; // o cristal-do-céu estilhaça
+  if (b === I.CABECA_PISTAO) return []; // a cabeça é do pistão: quebrar o pistão devolve o pistão
   if (b === I.MINERIO_BRASA) return [[I.CRISTAL_BRASA, 1]]; // Mundo de Brasa (brasa-regras.js)
   if (b === I.LUZITA) return [[I.PO_LUZITA, 2 + (sorteio(x, y, z) % 3)]]; // 2 a 4 pós, como no clássico
   if (classico && (b === 76 || b === 77)) return [[I.SEMENTES, 1]]; // trigo verde: só a semente de volta
@@ -432,6 +434,9 @@ export const RECEITAS = [
   { id: 'catavento', faz: [I.CATAVENTO, 1], usa: [[I.TABUAS, 4], [I.LA_BRANCA, 4], [I.FIO, 1]], bancada: true, grupo: 'maquinas' },
   { id: 'cabo', faz: [I.CABO, 4], usa: [[I.TRONCO, 1], [I.FIO, 2]], bancada: true, grupo: 'maquinas' },
   { id: 'pedra-moinho', faz: [I.MO, 1], usa: [[I.PEDRA, 4], [I.GRAVETO, 1]], bancada: true, grupo: 'maquinas' },
+  // como no clássico: duas tochas com o fio no meio em cima de 3 pedras; o pistão com tábuas, pedrisco, ferro e fio
+  { id: 'repetidor', faz: [I.REPETIDOR, 1], usa: [[I.TOCHA, 2], [I.FIO, 1], [I.PEDRA, 3]], bancada: true, grupo: 'maquinas', forma: ['HSH', 'PPP'] },
+  { id: 'pistao', faz: [I.PISTAO, 1], usa: [[I.TABUAS, 3], [I.PEDRISCO, 4], [I.BARRA_FERRO, 1], [I.FIO, 1]], bancada: true, grupo: 'maquinas', forma: ['TTT', 'RFR', 'RSR'] },
 ];
 export function adicionarReceitas(lista) { for (const r of lista) if (!RECEITAS.some((x) => x.id === r.id)) RECEITAS.push(r); }
 export const regras = { liberada: () => true };
@@ -502,8 +507,8 @@ function cabeDepois(itens, r) {
 // receita com `forma`: o desenho tem de ser esse (em qualquer lugar da grade, e pode ser espelhado);
 // sem `forma`: as coisas podem estar em qualquer lugar (uma por espaço). Cada espaço gasta 1.
 // Letras: T tábuas, G graveto, P pedra, R pedrisco, W trigo, F barra de ferro, D diamante, O barra de ouro,
-// C carvão, A lã vermelha, L = o único ingrediente da receita.
-const LETRAS = { A: I.LA_VERMELHA, V: I.VIDRO, T: I.TABUAS, G: I.GRAVETO, P: I.PEDRA, R: I.PEDRISCO, W: I.TRIGO, F: I.BARRA_FERRO, D: I.DIAMANTE, O: I.BARRA_OURO, C: I.CARVAO, I: I.TEIA, K: I.CANA, B: I.LIVRO, X: I.OBSIDIANA };
+// C carvão, A lã vermelha, S fio (o sinal), H tocha, L = o único ingrediente da receita.
+const LETRAS = { A: I.LA_VERMELHA, V: I.VIDRO, T: I.TABUAS, G: I.GRAVETO, P: I.PEDRA, R: I.PEDRISCO, W: I.TRIGO, F: I.BARRA_FERRO, D: I.DIAMANTE, O: I.BARRA_OURO, C: I.CARVAO, I: I.TEIA, K: I.CANA, B: I.LIVRO, X: I.OBSIDIANA, S: I.FIO, H: I.TOCHA };
 const letra = (r, c) => (c === '.' ? 0 : c === 'L' ? r.usa[0][0] : LETRAS[c]);
 export function desenhoDe(r) {
   if (r.forma) return r.forma.map((l) => [...l].map((c) => letra(r, c)));
