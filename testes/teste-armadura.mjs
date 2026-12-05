@@ -120,8 +120,12 @@ if (PARTES.includes('pc')) {
   const desg = await J(p, () => [1121, 1122, 1123, 1124].map((id) => (window.__jogo.mercado.e.desg?.[id] || [])[0] | 0));
   ok(desg.every((d) => d >= 1), 'cada peça vestida gastou ' + JSON.stringify(desg));
   // peça na mão + usar (botão direito) veste: botas de diamante no lugar das de ferro
+  // a barra precisa de um espaço livre (com ela cheia, como no clássico, a peça nova vai para a mochila); o que a
+  // mordida deixou cair e foi juntado pode ter ocupado o último
+  const cheia = await J(p, () => window.__jogo.barra.map((x) => x));
+  await J(p, () => { const g = window.__jogo; if (!g.barra.includes(0)) g.barra[8] = 0; });
   await dar(p, [[1128, 1]]); await esperar(p, 200);
-  ok(await segurar(p, 1128) >= 0, 'botas de diamante na barra');
+  ok(await segurar(p, 1128) >= 0, 'botas de diamante na barra' + (cheia.includes(0) ? '' : ' (a barra estava cheia: ' + JSON.stringify(cheia) + ')') + ((await segurar(p, 1128)) >= 0 ? '' : ' ' + JSON.stringify(await J(p, () => [window.__jogo.barra, window.__jogo.mercado.qtd(1128), window.__jogo.inv.s.map((x) => x && x.id)]))));
   await J(p, () => { window.__jogo.jog.pitch = 1.2; }); // olhando para o céu (não mira bloco)
   await J(p, () => window.__jogo.usar(null)); await esperar(p, 300);
   ok((await vestido(p))[3] === 1128 && await J(p, () => window.__jogo.barra.includes(1124)), 'usar com as botas na mão vestiu (as de ferro foram para a mão)');
