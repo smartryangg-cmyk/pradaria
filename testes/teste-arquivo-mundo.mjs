@@ -27,8 +27,9 @@ async function criarConta(p, nome, aperta) {
 }
 const naSala = (p) => p.waitForFunction(() => window.__jogo && window.__jogo.jog && window.__jogo.sala && !document.querySelector('#hud').hidden, null, { timeout: 60000 });
 const noJogo = (p) => p.waitForFunction(() => window.__jogo && window.__jogo.jog && !document.querySelector('#hud').hidden, null, { timeout: 60000 });
-// uma torrezinha de blocos em lugar conhecido (bem no alto, longe do chão)
-const TORRE = [[3, 58, 4, 8], [3, 59, 4, 8], [3, 60, 4, 8], [4, 60, 4, 8], [5, 60, 4, 8]]; // tábuas: livres no mercado e nunca soltas no ar no terreno natural (tronco pode vir de árvore no alto do morro)
+// uma torrezinha de tábuas (livres no mercado e nunca soltas no ar no terreno natural) ao lado de onde o dono nasce,
+// 3 blocos acima do chão: a sala só aceita a mão perto de quem coloca e no vazio
+let TORRE = [];
 const blocosEm = (p) => p.evaluate((t) => t.map(([x, y, z]) => window.__jogo.mundo.bloco(x, y, z)), TORRE);
 async function baixar(p, aperta) {
   const [d] = await Promise.all([p.waitForEvent('download'), aperta(p, '#e-exportar')]);
@@ -50,6 +51,13 @@ await A.click('#m-novo [data-modo=criativo]');
 await A.click('#m-novo [data-dificuldade=normal]');
 await A.click('#m-novo button[type=submit]');
 await naSala(A);
+await A.waitForTimeout(1500);
+TORRE = await A.evaluate(() => {
+  const { mundo: m, jog: j } = window.__jogo, x0 = Math.floor(j.pos.x) + 3, z0 = Math.floor(j.pos.z);
+  let topo = 0; for (let x = x0; x <= x0 + 2; x++) { let y = 120; while (y > 1 && !m.bloco(x, y, z0)) y--; topo = Math.max(topo, y); }
+  const y0 = topo + 3;
+  return [[x0, y0, z0, 8], [x0, y0 + 1, z0, 8], [x0, y0 + 2, z0, 8], [x0 + 1, y0 + 2, z0, 8], [x0 + 2, y0 + 2, z0, 8]];
+});
 // como o jogador colocando com as mãos (a sala só guarda blocos novos assim)
 await A.evaluate((t) => window.__jogo.comoJogador(() => { for (const [x, y, z, b] of t) window.__jogo.mundo.definir(x, y, z, b); }), TORRE);
 await A.click('#bt-menu');

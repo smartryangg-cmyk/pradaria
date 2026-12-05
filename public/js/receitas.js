@@ -35,6 +35,8 @@ export const IDS = {
   TIJOLO_PEDRA: 246, MELANCIA: 247, FATIA_MELANCIA: 1013,
   // neve, gelo e arenito (blocos-eras.js; o mundo clássico também tem)
   GRAMA_NEVE: 137, GELO: 138, BLOCO_NEVE: 140, ARENITO: 146, ARENITO_ENTALHADO: 147, BOLA_NEVE: 1014, TESOURA: 1015,
+  // argila do clássico: o Barro (blocos-eras.js) nasce no fundo raso da água e dá bolas de argila
+  BARRO: 145, BOLA_ARGILA: 1024,
   // armadura (armadura-regras.js): capacete, peitoral, calça e botas de couro, ferro e diamante
   CAPACETE_COURO: 1117, PEITORAL_COURO: 1118, CALCA_COURO: 1119, BOTAS_COURO: 1120,
   CAPACETE_FERRO: 1121, PEITORAL_FERRO: 1122, CALCA_FERRO: 1123, BOTAS_FERRO: 1124,
@@ -45,6 +47,8 @@ export const IDS = {
   // monstros do Mundo de Brasa (monstros-regras.js): a vara de brasa cai do fagulhão
   VARA_BRASA: 1145,
   PEDRA_BRASA: 196, LUZITA: 197, MINERIO_BRASA: 198, AREIA_CINZA: 199, PORTAL_BRASA: 195,
+  // jogo clássico: sementes (caem do capim e do trigo; plantadas na Terra de plantar viram trigo crescendo)
+  SEMENTES: 1018,
   // poções (pocoes-regras.js): suporte de poções, fungo-de-brasa e o frasco vazio
   SUPORTE_POCOES: 200, FUNGO_BRASA: 201, FRASCO: 1134,
   // ruínas da Brasa (brasa-regras.js)
@@ -62,13 +66,13 @@ const VIDROS = new Set(VIDROS_CORES);
 export function geloViraAgua(de, z, abaixo) {
   return (de | 0) === I.GELO && !naBrasa(z) && abaixo !== 0;
 }
-export const ULTIMO_ITEM = 1015; // 1010 isqueiro (fogo-regras.js); 1011 açúcar, 1012 bolo (cana-regras.js); 1013 fatia de melancia; 1014 bola de neve; 1015 tesoura
+export const ULTIMO_ITEM = 1024; // 1010 isqueiro (fogo-regras.js); 1011 açúcar, 1012 bolo (cana-regras.js); 1013 fatia de melancia; 1014 bola de neve; 1015 tesoura; 1016-1023 (pederneira, maçã, sementes, ouro); 1024 bola de argila
 export const PRIMEIRO_CLASSICO = 1100, ULTIMO_CLASSICO = 1150; // itens do jogo clássico (minérios, fornalha, monstros, espadas, armadura, encantar, Brasa, poções 1134..1144, vara de brasa 1145, Céu Partido 1150)
 export const MAIOR_ITEM = ULTIMO_CLASSICO;
 export const MAX_BLOCO = 255;
 
 // pode ficar guardado na mochila: blocos (menos as águas correntes) e os itens conhecidos
-export const guardavel = (id) => Number.isInteger(id) && ((id > 0 && id <= MAX_BLOCO && !(id >= 23 && id <= 30)) || (id >= 1000 && id <= ULTIMO_ITEM) || (id >= PRIMEIRO_CLASSICO && id <= ULTIMO_CLASSICO));
+export const guardavel = (id) => Number.isInteger(id) && ((id > 0 && id <= MAX_BLOCO && !(id >= 23 && id <= 30)) || (id >= 1000 && id <= ULTIMO_ITEM) || id === I.SEMENTES || (id >= PRIMEIRO_CLASSICO && id <= ULTIMO_CLASSICO));
 
 // ---------- o que cai ao quebrar ----------
 // as peças ligadas (101, 103...) voltam a ser a peça desligada; esteiras viradas viram esteira
@@ -108,7 +112,15 @@ const EXTRA = {
   [I.FOLHAS]: [[35, I.GRAVETO], [10, 78]], [72]: [[10, 79]], [74]: [[10, 78]],
   [I.CAPIM]: [[30, I.TRIGO]], [I.TRIGO]: [[75, I.TRIGO]],
 };
-const sorteio = (x, y, z) => (((Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(z | 0, 83492791)) >>> 0) % 100);
+// jogo clássico: o capim às vezes solta sementes (1 em 8) em vez do trigo; o trigo maduro dá 1 trigo e 0 a 3
+// sementes; o trigo ainda crescendo dá só 1 semente (o trigo fica para o pão, o feno e os bichos)
+const sementesDe = (b, x, y, z) => {
+  if (b === I.CAPIM) return (misturar(x + 7, y, z - 5) & 7) === 0 ? 1 : 0;
+  if (b === I.TRIGO) return misturar(x + 31, y, z - 17) & 3;
+  return 0;
+};
+const misturar = (x, y, z) => (Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(z | 0, 83492791)) >>> 0;
+const sorteio = (x, y, z) => misturar(x, y, z) % 100;
 
 // natural = bloco do mundo original (o extra só vale nele; senão era só pôr e tirar folha no lugar da sorte); mao = ferramenta
 export function oQueCai(b, x = 0, y = 0, z = 0, natural = true, mao = 0, classico = false) {
@@ -123,6 +135,7 @@ export function oQueCai(b, x = 0, y = 0, z = 0, natural = true, mao = 0, classic
   if (folha && mao === I.TESOURA) return [[b, 1]]; // tesoura: a folha sai inteira
   if (b === I.GELO) return []; // gelo quebrado não dá nada (como no clássico)
   if (b === I.BLOCO_NEVE) return FERRAMENTAS[mao] && FERRAMENTAS[mao][0] === 'pa' ? [[I.BOLA_NEVE, 4]] : []; // só com pá: 4 bolas de neve
+  if (classico && b === I.BARRO) return [[I.BOLA_ARGILA, 4]]; // jogo clássico: o barro (argila) dá 4 bolas de argila, com ou sem pá
   if (b === I.MELANCIA) return [[I.FATIA_MELANCIA, 3 + (sorteio(x, y, z) % 5)]]; // melancia: 3 a 7 fatias (como no clássico)
   if (b >= 225 && b <= 231) return []; // bolo colocado: quebrar não dá nada (como no clássico)
   if (b === 220 && !(FERRAMENTAS[mao] && FERRAMENTAS[mao][0] === 'picareta')) return []; // obsidiana: só com picareta
@@ -132,8 +145,15 @@ export function oQueCai(b, x = 0, y = 0, z = 0, natural = true, mao = 0, classic
   if (b === I.CRISTAL_CEU) return []; // o cristal-do-céu estilhaça
   if (b === I.MINERIO_BRASA) return [[I.CRISTAL_BRASA, 1]]; // Mundo de Brasa (brasa-regras.js)
   if (b === I.LUZITA) return [[I.PO_LUZITA, 2 + (sorteio(x, y, z) % 3)]]; // 2 a 4 pós, como no clássico
+  if (classico && (b === 76 || b === 77)) return [[I.SEMENTES, 1]]; // trigo verde: só a semente de volta
   if (b === I.FUNGO_BRASA && natural) return [[I.FUNGO_BRASA, 2 + (sorteio(x, y, z) % 3)]]; // o do mundo dá 2 a 4 (plantado dá 1)
   const r = [[VIRA[b] ?? baseDe(b), 1]];
+  if (classico && (b === I.CAPIM || b === I.TRIGO)) {
+    // o capim só dá sementes com o bloco do mundo (colocar e quebrar não multiplica); o trigo maduro sempre
+    const n = b === I.TRIGO || natural ? sementesDe(b, x, y, z) : 0;
+    if (n) r.push([I.SEMENTES, n]);
+    return r;
+  }
   // o extra só vem de bloco do mundo (colocar e quebrar não multiplica nada), menos o trigo maduro e as folhas:
   // eles também nascem crescendo (trigo plantado, muda que virou árvore; a sala confere), e render é o motivo de plantar
   const cresce = b === I.TRIGO || b === I.FOLHAS || b === 72 || b === 74;
@@ -145,7 +165,8 @@ export function oQueCai(b, x = 0, y = 0, z = 0, natural = true, mao = 0, classic
 // colocar só gasta quando o lugar estava vazio (ar, água ou plantinha); ligar uma alavanca não gasta
 const PLANTAS = new Set([11, 12, 13, 22, 32, 75, 76, 77, 129, 130, 135]); // 75 = arbusto seco; 76, 77 = trigo crescendo
 export const lugarVazio = (de) => !de || de === 5 || (de >= 23 && de <= 30) || (de >= 216 && de <= 219) || PLANTAS.has(de); // 216..219 lava corrente
-export const gastoDe = (b) => baseDe(b);
+// jogo clássico: o trigo crescendo (76, 77) se planta com sementes; fora dele, com o próprio trigo
+export const gastoDe = (b, classico = false) => (classico && (b === 76 || b === 77) ? I.SEMENTES : baseDe(b));
 
 // ---------- ferramentas ----------
 // [tipo, força (divide os toques), nível (1 madeira, 2 pedra, 3 ferro, 4 diamante)]
@@ -177,7 +198,7 @@ for (const b of [83, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94]) TIPO_DO_BLOCO[b] =
 for (const b of [71, 72, 73, 74, 131, 132]) TIPO_DO_BLOCO[b] = 'machado';
 for (const b of [66, 67, 68, 69, 220, 188, 189, 190, 191, 192, 193, 194]) TIPO_DO_BLOCO[b] = 'picareta'; // 220 obsidiana, 188 fornalha
 TIPO_DO_BLOCO[65] = 'pa';
-for (const b of [I.GRAMA_NEVE, I.BLOCO_NEVE]) TIPO_DO_BLOCO[b] = 'pa';
+for (const b of [I.GRAMA_NEVE, I.BLOCO_NEVE, I.BARRO]) TIPO_DO_BLOCO[b] = 'pa'; // barro: a pá tira mais rápido
 for (const b of [I.GELO, I.ARENITO, I.ARENITO_ENTALHADO, ...VIDROS_CORES]) TIPO_DO_BLOCO[b] = 'picareta';
 
 // quantos toques o bloco b precisa com `naMao` na mão (base = toques sem ferramenta)
@@ -249,6 +270,7 @@ export const RECEITAS = [
   { id: 'tijolo-pedra', faz: [I.TIJOLO_PEDRA, 4], usa: [[I.PEDRA, 4]], grupo: 'construir', forma: ['LL', 'LL'] }, // como no clássico: 4 pedras = 4 tijolos
   { id: 'melancia', faz: [I.MELANCIA, 1], usa: [[I.FATIA_MELANCIA, 9]], bancada: true, grupo: 'construir', forma: ['LLL', 'LLL', 'LLL'] }, // 9 fatias = 1 melancia
   { id: 'arenito', faz: [I.ARENITO, 1], usa: [[I.AREIA, 4]], grupo: 'construir', forma: ['LL', 'LL'] }, // como no clássico: 4 areias = 1 arenito
+  { id: 'bloco-argila', faz: [I.BARRO, 1], usa: [[I.BOLA_ARGILA, 4]], grupo: 'construir', soClassico: true, forma: ['LL', 'LL'] }, // como no clássico: 4 bolas de argila = 1 barro
   { id: 'bloco-neve', faz: [I.BLOCO_NEVE, 1], usa: [[I.BOLA_NEVE, 4]], grupo: 'construir', forma: ['LL', 'LL'] }, // 4 bolas de neve = 1 bloco
   // ruínas da Brasa: o tijolo de brasa sai da fornalha (pedra-de-brasa assada); com ele, na bancada, a grade e o entalhado
   { id: 'grade-brasa', faz: [I.GRADE_BRASA, 6], usa: [[I.TIJOLO_BRASA, 6]], bancada: true, grupo: 'construir', soClassico: true, forma: ['LLL', 'LLL'] },

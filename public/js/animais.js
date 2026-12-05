@@ -30,6 +30,9 @@ const TAU = Math.PI * 2;
 // da mesma espécie apaixonados se encontram e nasce um filhote. Depois os pais descansam 5 min. O filhote
 // cresce sozinho. Quem segura trigo é seguido pelos bichos que comem trigo.
 export const COMEM_TRIGO = new Set(['vaca', 'ovelha', 'porquinho', 'galinha', 'capivara', 'coelho']);
+// jogo clássico: a galinha come sementes (e não trigo); os outros continuam no trigo
+export const SEMENTES = 1018;
+export const comeEsse = (especie, item, cl) => COMEM_TRIGO.has(especie) && (cl && especie === 'galinha' ? item === SEMENTES : item === B.TRIGO);
 export const AMOR = 30;          // segundos apaixonado
 const PEQUENOS = { cobra: 1, coelho: 1, galinha: 1 }; // somem no capim alto (o capim deita em volta)
 export const ESPERA_CRIA = 300;  // pais descansam 5 min antes de ter outro filhote
@@ -571,7 +574,7 @@ export class Bichos {
       }
     }
     // ---- 3c. jogador segurando trigo: os que comem trigo vão atrás (e não fogem dele) ----
-    if (this.trigoNaMao && COMEM_TRIGO.has(b.especie) && dist < 10 && !pred && !voando && b.estado !== 'fugir') {
+    if (((this.trigoNaMao && comeEsse(b.especie, B.TRIGO, this.comidaClassica)) || (this.sementesNaMao && comeEsse(b.especie, SEMENTES, this.comidaClassica))) && dist < 10 && !pred && !voando && b.estado !== 'fugir') {
       this.mudar(b, 'seguir', 1); return;
     }
     // ---- 4. presa com predador por perto: foge e avisa o bando ----
@@ -969,10 +972,10 @@ export class Bichos {
     if (corpo) corpo.scale.set(1, 1, 1);
   }
 
-  // trigo da mão: o adulto descansado fica apaixonado; o filhote cresce um pouco mais rápido (10%).
+  // trigo da mão (no clássico, sementes para a galinha): o adulto descansado fica apaixonado; o filhote cresce um pouco mais rápido (10%).
   // Devolve true quando comeu (aí gasta 1 trigo).
-  alimentar(b) {
-    if (!COMEM_TRIGO.has(b.especie) || b.caindo) return false;
+  alimentar(b, item = B.TRIGO) {
+    if (!comeEsse(b.especie, item, this.comidaClassica) || b.caindo) return false;
     if (b.filhote) {
       b.crescer -= CRESCER * 0.1;
     } else {

@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { criarRuido, hash3 } from './ruido.js';
 import { AR, B, E, M, SOLIDO, OPACO, PLANTA, BLOCOS, AGUA, NIVEL, AGUA_CORRENTE, AGUA_CAINDO, BRILHO, PRECISA_CHAO, FOLHAGEM, uvTile } from './blocos.js';
 import { criarGerador } from './gerador.js';
+import { mundoClassico } from './receitas.js';
 import { Vilas } from './vilas.js';
 import { IlhaAventura } from './ilha-aventura.js';
 import { IlhaGuerra } from './guerra-mapa.js';
@@ -228,7 +229,9 @@ export class Mundo {
     else t = this.gen.terreno(cx, cz); // não chegou do worker: gera aqui mesmo
     const d = t.dados;
     this.ultAlturas = t.alturas;
-    this.gen.decorar(d, cx, cz, t.alturas, t.biomas, (x, z) => this.vilas.semArvore(x, z), opcoesMundo.natureza === true);
+    // argila só no jogo clássico de verdade e nos mundos com a natureza do clássico (nos antigos o terreno fica como era)
+    const argila = opcoesMundo.natureza === true && mundoClassico(opcoesMundo);
+    this.gen.decorar(d, cx, cz, t.alturas, t.biomas, (x, z) => this.vilas.semArvore(x, z), opcoesMundo.natureza === true, argila);
     this.vilas.carimbar(d, cx, cz, CX, CZ);
     const ed = this.edicoes.get(k);
     if (ed) for (const [i, b] of ed) d[i] = b;

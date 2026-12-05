@@ -1,4 +1,5 @@
 // Plantação de trigo (coletar e criar), jogando pela tela do tablet:
+// (mundo novo = jogo clássico: quem planta são as sementes; o trigo não se planta; teste-sementes.mjs testa mais)
 // planta na Terra de plantar (nasce broto), não planta na grama, cresce sozinho (broto -> verde -> maduro),
 // perto da água cresce mais rápido, colher o maduro rende trigo, e no online o amigo vê crescer.
 //   python3 -m http.server 8765 -d public   ·   SAIDA=/tmp node testes/teste-plantacao.mjs
@@ -9,7 +10,7 @@ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftsha
 let falhas = 0;
 const ok = (c, t) => { console.log((c ? 'OK   ' : 'FALHA') + ' ' + t); if (!c) falhas++; };
 const erros = [];
-const BROTO = 76, VERDE = 77, TRIGO = 32, ARADA = 31;
+const BROTO = 76, VERDE = 77, TRIGO = 32, ARADA = 31, SEMENTES = 1018;
 
 // ---------- tablet, sem internet ----------
 const ctx = await b.newContext({ ...devices['iPad (gen 7) landscape'] });
@@ -25,7 +26,7 @@ const base = await p.evaluate(() => {
   const J = window.__jogo, m = J.mundo, j = J.jog, x0 = Math.floor(j.pos.x), z0 = Math.floor(j.pos.z), y0 = m.chao(x0, z0) + 1;
   for (let x = -6; x <= 6; x++) for (let z = -8; z <= 3; z++) { m.definir(x0 + x, y0 - 1, z0 + z, 1); for (let y = 0; y < 6; y++) m.definir(x0 + x, y0 + y, z0 + z, 0); }
   j.pos.x = x0 + 0.5; j.pos.z = z0 + 0.5; j.pos.y = y0; j.vel.x = j.vel.z = 0; j.yaw = 0; j.pitch = -0.75;
-  const me = J.mercado; me.e.itens[32] = 3; me.e.itens[31] = 2; me.recebeu(me.e);
+  const me = J.mercado; me.e.itens[32] = 3; me.e.itens[1018] = 3; me.e.itens[31] = 2; me.recebeu(me.e);
   return [x0, y0, z0];
 });
 await p.waitForTimeout(700);
@@ -34,19 +35,25 @@ const alvo = await p.evaluate(() => { const J = window.__jogo, c = J.camera, d =
 ok(alvo && alvo.b === 1 && alvo.y === y0 - 1, 'mira na grama à frente ' + JSON.stringify(alvo && [alvo.x - x0, alvo.y - y0, alvo.z - z0, alvo.b]));
 const meio = await p.evaluate(() => ({ x: innerWidth / 2, y: innerHeight / 2 }));
 const tocar = async () => { await p.touchscreen.tap(meio.x, meio.y); await p.waitForTimeout(300); };
-// trigo direto na grama: não planta
-await p.evaluate(() => { const J = window.__jogo; J.barra[0] = 32; J.slot = 0; }); // trigo na mão
+// sementes direto na grama: não planta
+await p.evaluate((s) => { const J = window.__jogo; J.barra[0] = s; J.slot = 0; }, SEMENTES); // sementes na mão
 await tocar();
 const naGrama = await p.evaluate(([x, y, z]) => window.__jogo.mundo.bloco(x, y, z), [alvo.x, alvo.y + 1, alvo.z]);
-const aviso = await p.evaluate(() => document.body.innerText.includes('Plante o trigo na Terra de plantar'));
-ok(naGrama === 0 && aviso, `trigo na grama não planta e explica (bloco ${naGrama}, aviso ${aviso})`);
-// troca a grama por Terra de plantar e planta
+const aviso = await p.evaluate(() => document.body.innerText.includes('Plante as sementes na Terra de plantar'));
+ok(naGrama === 0 && aviso, `sementes na grama não plantam e explica (bloco ${naGrama}, aviso ${aviso})`);
+// troca a grama por Terra de plantar; o trigo não se planta (clássico); as sementes sim
 await p.evaluate(([x, y, z]) => { window.__jogo.mundo.definir(x, y, z, 31); }, [alvo.x, alvo.y, alvo.z]);
 await p.waitForTimeout(300);
+await p.evaluate(() => { const J = window.__jogo; J.barra[0] = 32; J.slot = 0; }); // trigo na mão
+await tocar();
+const comTrigo = await p.evaluate(([x, y, z]) => window.__jogo.mundo.bloco(x, y, z), [alvo.x, alvo.y + 1, alvo.z]);
+ok(comTrigo === 0, `o trigo não se planta no jogo clássico (bloco ${comTrigo})`);
+await p.evaluate((s) => { const J = window.__jogo; J.barra[0] = s; J.slot = 0; }, SEMENTES);
+await p.waitForTimeout(1600);
 await tocar();
 const plantou = await p.evaluate(([x, y, z]) => window.__jogo.mundo.bloco(x, y, z), [alvo.x, alvo.y + 1, alvo.z]);
-const sobrou = await p.evaluate(() => window.__jogo.mercado.e.itens[32] || 0);
-ok(plantou === BROTO && sobrou === 2, `na Terra de plantar nasce broto e gasta 1 trigo (bloco ${plantou}, sobram ${sobrou})`);
+const sobrou = await p.evaluate((s) => window.__jogo.mercado.e.itens[s] || 0, SEMENTES);
+ok(plantou === BROTO && sobrou === 2, `na Terra de plantar nasce broto e gasta 1 semente (bloco ${plantou}, sobram ${sobrou})`);
 await p.screenshot({ path: SAIDA + '/plantacao-1-broto.png' });
 // cresce sozinho: tiques de crescimento (cada um vale 5 s de jogo)
 const crescer = await p.evaluate(([x, y, z]) => {

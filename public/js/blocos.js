@@ -161,6 +161,8 @@ export const ITEM = {
   FATIA_MELANCIA: 1013, // cai da melancia (receitas.js); 9 fatias fazem a melancia de volta
   BOLA_NEVE: 1014, // cai do bloco de neve quebrado com pá; 4 bolas fazem o bloco de volta
   TESOURA: 1015, // tosa a ovelha (1 a 3 lãs) e corta folhas, lã e teia rápido (receitas.js, quebra-regras.js)
+  SEMENTES: 1018, // jogo clássico: caem do capim e do trigo; plantadas na Terra de plantar viram trigo crescendo
+  BOLA_ARGILA: 1024, // jogo clássico: cai do barro (argila do fundo da água); 4 bolas fazem o barro de volta
   BALDE: 1009, // balde vazio: pega a água parada (fonte). Cheio, é a Água na mão; colocar a água devolve o balde
   // jogo clássico (receitas.js IDS): minérios, fornalha, ferramentas de ferro e diamante
   CARVAO: 1100, BARRA_FERRO: 1101, BARRA_OURO: 1102, DIAMANTE: 1103, CARNE_ASSADA: 1104,
@@ -197,6 +199,10 @@ export const ITENS = {
   [1013]: { nome: 'Fatia de melancia', tile: 232 },
   [1014]: { nome: 'Bola de neve', tile: 233 },
   [1015]: { nome: 'Tesoura', tile: 146 },
+  [1018]: { nome: 'Sementes', tile: 147 },
+  // sem tile livre no atlas: no chão aparece com a textura do barro (material 145, tile 84); na mochila, a bolinha da bola de neve
+  // pintada da cor do barro (iconeBloco)
+  [1024]: { nome: 'Bola de argila', tile: 84, material: 145, bola: { tile: 233, cor: '#b07850' } },
   [ITEM.CARVAO]: { nome: 'Carvão', tile: 173 },
   [ITEM.BARRA_FERRO]: { nome: 'Barra de ferro', tile: 174 },
   [ITEM.BARRA_OURO]: { nome: 'Barra de ouro', tile: 175 },
@@ -606,6 +612,17 @@ function pintarCriacao(img) {
     if (d > 4.4) return var_(hex(0xa9bccd), r, 0.04);
     return var_(x - y > 2 ? hex(0xd5e1ec) : x + y < 11 ? hex(0xffffff) : hex(0xf0f5fa), r, 0.03);
   });
+  // 147 sementes (o 254 ficou com o olho-do-céu): punhado de grãos ovais, verde-amarelados, com ponta mais escura
+  pintarTile(img, 147, (x, y, r) => {
+    for (const [cx, cy, inc] of [[5, 6, 1], [10, 5, -1], [7.5, 10, 1], [3.5, 11.5, -1], [12, 10.5, 1], [9.5, 13.5, -1]]) {
+      const dx = x - cx, dy = y - cy, u = (dx + inc * dy * 0.6) / 1.4, v = (dy - inc * dx * 0.3) / 2.1;
+      const d = u * u + v * v;
+      if (d > 1) continue;
+      if (v > 0.55) return var_(hex(0x6e6a2a), r, 0.06); // pontinha
+      return var_(d < 0.3 && u < 0 ? hex(0xd8d88a) : hex(0x9fa64a), r, 0.06);
+    }
+    return [0, 0, 0, 0];
+  });
   // 158 bolo: massa com cobertura branca e pontinhos vermelhos
   pintarTile(img, 158, (x, y, r) => {
     if (x < 2 || x > 13 || y < 5 || y > 13) return [0, 0, 0, 0];
@@ -923,8 +940,15 @@ export function iconeBloco(atlasCanvas, id, tam = 40) {
     if (it) {
       // copia o tile 1:1 antes de aumentar (senão o navegador puxa pixels do tile vizinho do atlas)
       const t = document.createElement('canvas'); t.width = t.height = TILE;
-      const [sx, sy] = src(it.tile);
-      t.getContext('2d').drawImage(atlasCanvas, sx, sy, TILE, TILE, 0, 0, TILE, TILE);
+      const [sx, sy] = src(it.bola ? it.bola.tile : it.tile);
+      const tc = t.getContext('2d');
+      tc.drawImage(atlasCanvas, sx, sy, TILE, TILE, 0, 0, TILE, TILE);
+      if (it.bola) {
+        // tinge a bolinha (multiplica pela cor) e recorta de novo pelo desenho original (o fundo fica transparente)
+        tc.globalCompositeOperation = 'multiply'; tc.fillStyle = it.bola.cor; tc.fillRect(0, 0, TILE, TILE);
+        tc.globalCompositeOperation = 'destination-in'; tc.drawImage(atlasCanvas, sx, sy, TILE, TILE, 0, 0, TILE, TILE);
+        tc.globalCompositeOperation = 'source-over';
+      }
       ctx.drawImage(t, 0, 0, TILE, TILE, Math.round(tam * 0.08), Math.round(tam * 0.08), Math.round(tam * 0.84), Math.round(tam * 0.84));
     }
     return cv;

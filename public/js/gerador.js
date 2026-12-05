@@ -19,6 +19,7 @@ export const G = {
   // troncos redondos das árvores (formas-defs.js)
   TRONCO_R: 80, TRONCO_R_PINHEIRO: 81, TRONCO_R_BETULA: 82,
   LAVA: 215, // lava-regras.js: lagos de lava no fundo das cavernas
+  BARRO: 145, // blocos-eras.js: no jogo clássico nasce em manchas no fundo raso da água (a argila)
 };
 export const NIVEL_LAVA_CAVERNA = 7; // cavernas até esta altura ficam com lava no fundo (como no clássico)
 
@@ -88,6 +89,23 @@ export function minerioPossivel(semente, alt, x, y, z, bloco, cache = null) {
   const s = m.get(idx(x - cx * CX, y, z - cz * CZ));
   return !!s && s.has(bloco);
 }
+
+// argila (o Barro) do jogo clássico: manchinhas no fundo raso de rio e mar, perto da margem (como no clássico).
+// Onde ficam as manchas só depende da semente e de x,z (centros sorteados por hash, raio 1 ou 2), então a sala
+// confere o "estava ali" sem gerar o pedaço, e o aparelho e a sala sempre dão o mesmo mundo.
+export const ARGILA_FUNDO = 6; // só até 6 blocos de água em cima (fundo raso)
+const ARGILA_CHANCE = 0.005;
+export function argilaPerto(semente, wx, wz) {
+  for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
+    const cx = wx + dx, cz = wz + dz;
+    if (hash3(cx, 59, cz, semente) >= ARGILA_CHANCE) continue;
+    const r = 1 + Math.floor(hash3(cx, 61, cz, semente) * 2);
+    if (dx * dx + dz * dz <= r * r + 1) return true;
+  }
+  return false;
+}
+// a argila ocupa o chão do fundo e o bloco de baixo: de NIVEL_MAR - ARGILA_FUNDO - 1 até NIVEL_MAR - 1
+export const argilaPossivel = (semente, x, y, z) => [x, y, z].every(Number.isInteger) && y < NIVEL_MAR && y >= NIVEL_MAR - ARGILA_FUNDO - 1 && argilaPerto(semente, x, z);
 
 // limite: meia-largura do mundo-ilha (pequeno/médio) ou null (sem fim)
 export function criarGerador(semente, alt, limite = null) {
@@ -254,9 +272,11 @@ export function criarGerador(semente, alt, limite = null) {
 
   // ---------- decoração (árvores, plantas, cactos): leve, roda na página ----------
   // natureza = abóboras e cogumelos do clássico (só nos mundos novos: nos antigos o terreno fica como era)
-  function decorar(d, cx, cz, alturas, biomas, semArvore, natureza = false) {
+  // argila = manchas de barro no fundo raso da água (só no jogo clássico; mundo.js decide)
+  function decorar(d, cx, cz, alturas, biomas, semArvore, natureza = false, argila = false) {
     const ox = cx * CX, oz = cz * CZ;
     if (ehBrasa(oz) || naCeu(oz)) return; // a Brasa e o Céu Partido não têm árvore, flor nem bicho de cima
+    if (argila) manchasDeArgila(d, ox, oz, alturas, biomas);
     if (natureza) cogumelosDaCaverna(d, ox, oz, alturas);
     for (let z = 0; z < CZ; z++) for (let x = 0; x < CX; x++) {
       const h = alturas[x + z * CX];
@@ -330,6 +350,21 @@ export function criarGerador(semente, alt, limite = null) {
       }
     }
     return n > 0;
+  }
+  // argila: troca areia, cascalho ou terra do fundo raso (e o bloco de baixo) por barro, nas manchas de argilaPerto
+  function manchasDeArgila(d, ox, oz, alturas, biomas) {
+    for (let z = 0; z < CZ; z++) for (let x = 0; x < CX; x++) {
+      const h = alturas[x + z * CX], bio = biomas[x + z * CX];
+      if (h >= S || S - h > ARGILA_FUNDO) continue;
+      if (bio !== BIOMA.RIO && bio !== BIOMA.OCEANO && bio !== BIOMA.RIO_GELADO && bio !== BIOMA.OCEANO_GELADO) continue;
+      const cima = d[idx(x, h + 1, z)];
+      if (cima !== G.AGUA && cima !== G.GELO) continue;
+      if (!argilaPerto(semente, ox + x, oz + z)) continue;
+      for (let y = h; y >= h - 1; y--) {
+        const q = d[idx(x, y, z)];
+        if (q === G.AREIA || q === G.CASCALHO || q === G.TERRA) d[idx(x, y, z)] = G.BARRO;
+      }
+    }
   }
   // cogumelos no chão das cavernas (escuro): em cima de pedra, com ar em cima
   function cogumelosDaCaverna(d, ox, oz, alturas) {

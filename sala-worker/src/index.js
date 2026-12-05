@@ -8,8 +8,8 @@ import { opcoesEcon, econLigada, normalizar, aplicar, dar, liberado, temMochila,
 import { lugarVazio, gastoDe, oQueCai, MAIOR_ITEM, geloViraAgua } from '../../public/js/receitas.js';
 import { normalizarForno, avancar, conteudo, fornoPublico } from '../../public/js/fornalha-regras.js';
 import { BAU, normalizarBau, conteudoBau, vazioBau } from '../../public/js/bau-regras.js';
+import { MINERIOS, minerioPossivel, argilaPossivel, NIVEL_MAR, NIVEL_LAVA_CAVERNA, G as BLOCOS_GERADOR } from '../../public/js/gerador.js';
 import { SUPORTE, normalizarSuporte, avancar as avancarSuporte, conteudoSuporte, suportePublico, LUGARES as LUGARES_SUPORTE } from '../../public/js/pocoes-regras.js';
-import { MINERIOS, minerioPossivel, NIVEL_MAR, NIVEL_LAVA_CAVERNA, G as BLOCOS_GERADOR } from '../../public/js/gerador.js';
 import { contarEstantes } from '../../public/js/encantos-regras.js';
 import {
   PORTAL, PEDRA_BRASA, LUZITA, MINERIO_BRASA, AREIA_CINZA, FUNGO_BRASA, fungoPossivel, acharVao, molduraNova, paraBrasa, paraCima, naBrasa, minerioBrasaPossivel,
@@ -620,7 +620,7 @@ export class Sala extends DurableObject {
       const op = this.op();
       const econ = econLigada(op) ? await this.econDe(eu.uid) : null;
       // com o mercado, só dá para colocar os blocos que a pessoa já tem
-      if (econ && b > 0 && (!liberado(econ, b, op) || !liberado(econ, gastoDe(b), op))) return;
+      if (econ && b > 0 && (!liberado(econ, b, op) || !liberado(econ, gastoDe(b, !!op.fome), op))) return;
       // coletar e criar: trigo se planta na Terra de plantar e nasce broto (76); maduro só cresce sozinho
       if (econ && op.sobrevivencia && m.j && b === 32) return;
       const ed = await this.carregarEdicoes();
@@ -701,7 +701,7 @@ export class Sala extends DurableObject {
         if (de0 === 5 || (de0 >= 23 && de0 <= 30) || (de0 >= 215 && de0 <= 219)) { ws.send(JSON.stringify({ t: 'econ', s: econ })); return; } // lava também
       }
       // coletar e criar: só coloca o que tem na mochila
-      if (econ && op.sobrevivencia && m.j && b > 0 && lugarVazio(ed.has(k) ? ed.get(k) | 0 : m.de | 0) && !((econ.itens[gastoDe(b)] || 0) > 0)) {
+      if (econ && op.sobrevivencia && m.j && b > 0 && lugarVazio(ed.has(k) ? ed.get(k) | 0 : m.de | 0) && !((econ.itens[gastoDe(b, !!op.fome)] || 0) > 0)) {
         ws.send(JSON.stringify({ t: 'econ', s: econ })); // devolve a mochila certa para o aparelho
         return;
       }
@@ -1536,6 +1536,9 @@ export class Sala extends DurableObject {
     // gelo do mundo original só existe na superfície do rio e do oceano gelados (gerador.js): sem isso, um aparelho
     // modificado dizia "quebrei gelo" no ar e ganhava água parada de graça (gelo quebrado vira água)
     if (de === BLOCOS_GERADOR.GELO) return y === NIVEL_MAR;
+    // barro (argila) do mundo original: só nas manchas do fundo raso da água do terreno clássico (gerador.js); sem isso
+    // um aparelho modificado tirava 4 bolas de argila de qualquer lugar
+    if (de === BLOCOS_GERADOR.BARRO) return !!(this.info && this.info.classico) && argilaPossivel(this.info.semente, x, y, z);
     // lava do mundo original: só no fundo das cavernas (ou no mar de lava da Brasa); sem isso, dizer "a lava virou obsidiana" dava obsidiana do nada
     if (de >= 215 && de <= 219) return y <= (this.info && this.info.classico && naBrasa(z) ? NIVEL_LAVA_BRASA : NIVEL_LAVA_CAVERNA);
     if (!MINERIOS.has(de)) return true;
