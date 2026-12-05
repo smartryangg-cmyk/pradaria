@@ -253,8 +253,13 @@ if (PARTES.includes('online')) {
   ok(cinza >= 1 && cinza <= 3, `online: a sala deu ${cinza} lã(s) cinza para a Ana`);
   ok(await J(a, () => { const d = window.__jogo.mercado.e.desg; return !!(d && d[1015] && d[1015][0] === 1); }), 'online: a sala gastou 1 uso da tesoura');
   // folha com tesoura online: a sala dá a folha
+  // a Ana coloca uma folha de verdade com a mão (um bloco que ninguém tem a sala desfaz, às vezes antes do corte)
+  await J(a, () => window.__jogo.sala.enviar({ t: 'teste-dar', itens: { 7: 1 } }));
+  await ate(a, () => window.__jogo.mercado.qtd(7) === 1, null, 5000);
+  await J(a, (c) => { const g = window.__jogo; g.comoJogador(() => g.mundo.definir(c.x + 2, c.y + 1, c.z, 7)); }, c);
+  await ate(a, () => window.__jogo.mercado.qtd(7) === 0, null, 5000);
+  await ate(bt, (c) => window.__jogo.mundo.bloco(c.x + 2, c.y + 1, c.z) === 7, c, 5000);
   const f0 = await qtd(a, FOLHAS);
-  await J(bt, (c) => window.__jogo.mundo.definir(c.x + 2, c.y + 1, c.z, 7), c);
   const s = await quebrarCom(a, FOLHAS, TESOURA);
   await esperar(a, 1500);
   if (await qtd(a, FOLHAS) !== f0 + 1) await recolher(a);
