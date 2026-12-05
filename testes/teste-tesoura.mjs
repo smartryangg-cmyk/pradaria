@@ -257,6 +257,17 @@ if (PARTES.includes('online')) {
   // a Ana coloca uma folha de verdade com a mão (um bloco que ninguém tem a sala desfaz, às vezes antes do corte)
   await J(a, () => window.__jogo.sala.enviar({ t: 'teste-dar', itens: { 7: 1 } }));
   await ate(a, () => window.__jogo.mercado.qtd(7) === 1, null, 5000);
+  // lugar onde a frente já é ar no mundo de verdade (a sala só aceita a mão no vazio; o palco limpa só no aparelho)
+  await J(a, () => {
+    const g = window.__jogo, j = g.jog, m = g.mundo;
+    for (let k = 0; k < 40; k++) {
+      const x = Math.floor(j.pos.x), z = Math.floor(j.pos.z); let y = 120; while (y > 1 && !m.bloco(x, y, z)) y--;
+      let livre = true; for (let dx = -1; dx <= 3; dx++) for (let dy = 1; dy <= 3; dy++) if (m.bloco(x + dx, y + dy, z)) livre = false;
+      if (livre && m.bloco(x + 2, y, z)) return;
+      j.pos.x += 3; j.pos.y = 110;
+    }
+  });
+  await esperar(a, 1500);
   const cf = await palco(a);
   await esperar(a, 800);
   await J(a, (c) => { const g = window.__jogo; g.comoJogador(() => g.mundo.definir(c.x + 2, c.y + 1, c.z, 7)); }, cf);
