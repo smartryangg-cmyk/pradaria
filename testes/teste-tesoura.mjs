@@ -126,9 +126,10 @@ async function receita(p, toque, id) {
   await esperar(p, 300);
 }
 // bloco b na frente (x+2, y+1, z) e segura "quebrar" com `mao` até sumir; devolve os segundos
-async function quebrarCom(p, b, mao) {
-  const c = await palco(p);
-  await J(p, ([c, b, mao]) => { const g = window.__jogo; g.mundo.definir(c.x + 2, c.y + 1, c.z, b); g.barra[0] = mao; g.slot = 0; }, [c, b, mao]); await esperar(p, 600);
+// pronto = palco já montado com o bloco no lugar (online: posto de verdade pela mão)
+async function quebrarCom(p, b, mao, pronto = null) {
+  const c = pronto || await palco(p);
+  await J(p, ([c, b, mao, pronto]) => { const g = window.__jogo; if (!pronto) g.mundo.definir(c.x + 2, c.y + 1, c.z, b); g.barra[0] = mao; g.slot = 0; }, [c, b, mao, !!pronto]); await esperar(p, 600);
   const s = await J(p, async (c) => {
     const g = window.__jogo, t0 = performance.now();
     while (performance.now() - t0 < 30000) {
@@ -256,11 +257,13 @@ if (PARTES.includes('online')) {
   // a Ana coloca uma folha de verdade com a mão (um bloco que ninguém tem a sala desfaz, às vezes antes do corte)
   await J(a, () => window.__jogo.sala.enviar({ t: 'teste-dar', itens: { 7: 1 } }));
   await ate(a, () => window.__jogo.mercado.qtd(7) === 1, null, 5000);
-  await J(a, (c) => { const g = window.__jogo; g.comoJogador(() => g.mundo.definir(c.x + 2, c.y + 1, c.z, 7)); }, c);
+  const cf = await palco(a);
+  await esperar(a, 800);
+  await J(a, (c) => { const g = window.__jogo; g.comoJogador(() => g.mundo.definir(c.x + 2, c.y + 1, c.z, 7)); }, cf);
   await ate(a, () => window.__jogo.mercado.qtd(7) === 0, null, 5000);
-  await ate(bt, (c) => window.__jogo.mundo.bloco(c.x + 2, c.y + 1, c.z) === 7, c, 5000);
+  ok(await ate(bt, (c) => window.__jogo.mundo.bloco(c.x + 2, c.y + 1, c.z) === 7, cf, 5000), 'online: a folha que a Ana pôs aparece para o Beto');
   const f0 = await qtd(a, FOLHAS);
-  const s = await quebrarCom(a, FOLHAS, TESOURA);
+  const s = await quebrarCom(a, FOLHAS, TESOURA, cf);
   await esperar(a, 1500);
   if (await qtd(a, FOLHAS) !== f0 + 1) await recolher(a);
   const fq = await qtd(a, FOLHAS);
