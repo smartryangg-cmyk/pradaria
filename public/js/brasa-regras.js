@@ -243,7 +243,10 @@ function montarRuina(semente, cx, cz) {
   if (!garantida && hash3(cx, 0, cz, s) >= CHANCE_RUINA) return null;
   // centro do salão: longe da borda do quadrado (o braço mais comprido vai até 38 do centro)
   const faixa = garantida ? 40 : 70;
-  const X = cx * CEL_RUINA + 45 + Math.floor(hash3(cx, 1, cz, s) * faixa);
+  let X = cx * CEL_RUINA + 45 + Math.floor(hash3(cx, 1, cz, s) * faixa);
+  // longe da faixa do meio (x perto de 0): é onde chega o portal de quem entra perto do começo do mundo,
+  // e a ruína (os braços vão até 38 do centro) não pode ser escavada em cima dele
+  if (Math.abs(X) < 58) X = X < 0 ? -58 : 58;
   const Z = cz * CEL_RUINA + 45 + Math.floor(hash3(cx, 2, cz, s) * faixa);
   const Y = NIVEL_LAVA_BRASA + 3 + Math.floor(hash3(cx, 3, cz, s) * 12); // o chão (acima do mar de lava)
   // partes: e = caixa de fora (parede, chão e teto), i = o vão de dentro (ar); jan = corredor com janelas
