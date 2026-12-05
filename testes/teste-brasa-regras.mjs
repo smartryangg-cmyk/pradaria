@@ -27,7 +27,9 @@ ok(!INVENTARIO.includes(PORTAL_BRASA) && INVENTARIO.includes(PEDRA_BRASA), 'cria
   for (const b of BLOCOS) if (b) for (const t of [...(b.tiles || []), b.icone]) if (t != null && !deBloco.get(t)) deBloco.set(t, b.nome);
   const donos = {};
   for (const k in ITENS) (donos[ITENS[k].tile] ||= []).push(ITENS[k].nome);
-  const choques = Object.entries(donos).filter(([t, n]) => n.length > 1 || (deBloco.has(+t) && deBloco.get(+t) !== n[0]));
+  // de propósito: o olho-do-céu encaixado na moldura é o próprio item (ceu-regras.js; faltam quadradinhos livres)
+  const MESMO = { 'Olho-do-céu': 'Moldura do céu com olho' };
+  const choques = Object.entries(donos).filter(([t, n]) => n.length > 1 || (deBloco.has(+t) && deBloco.get(+t) !== n[0] && MESMO[n[0]] !== deBloco.get(+t)));
   ok(!choques.length, 'nenhum item divide o desenho com outro item ou bloco' + (choques.length ? ': ' + JSON.stringify(choques) : ''));
 }
 

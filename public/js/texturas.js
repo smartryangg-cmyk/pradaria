@@ -961,6 +961,128 @@ PINT[213] = (t) => {
   });
   t.relevo(0.5, 0.6, 1); t.grao(0.05);
 };
+// Céu Partido (ceu-regras.js), tiles 166, 167, 254, 255
+// pedra-clara: pedra quase branca, puxando para o lilás, cheia de furinhos (a das ilhas que flutuam)
+function pedraClara(t, sem = 16601) {
+  const pc = voronoi(sem, 5, 5, 0.9), n = fbm(sem + 1, 4, 4, 4), nf = voronoi(sem + 2, 11, 11, 0.95);
+  const cor = rampa(0xa69fb4, 0xc6bfd2, 0xdcd6e4, 0xeeeaf2);
+  t.cada((u, v, i) => {
+    const q = pc(u + (n(u, v) - 0.5) * 2.5, v + (n(v, u) - 0.5) * 2.5);
+    const e = sst(0, 0.55, q.borda), f = nf(u, v), furo = f.d1 < 0.32 && f.val < 0.45;
+    t.H[i] = e * 0.5 + n(u, v) * 0.4 - (furo ? 0.35 : 0);
+    return furo ? hex(0xa49cb2) : cor(cl(0.35 + e * 0.3 + q.val * 0.25 + n(u, v) * 0.2));
+  });
+  t.relevo(0.45, 0.6, 1); t.grao(0.025);
+}
+PINT[166] = (t) => pedraClara(t);
+// encaixe da moldura do céu (de cima): beirada de pedra-clara, um aro escuro e o buraco redondo no meio
+function encaixe(t, olho) {
+  pedraClara(t, 16701);
+  const n = fbm(16702, 6, 6, 3);
+  t.cada((u, v, i) => {
+    const dx = u - 8, dy = v - 8, d = Math.hypot(dx, dy);
+    if (Math.max(Math.abs(dx), Math.abs(dy)) > 7.2) { t.H[i] = 1; return esc(hex(0x6e6584), 0.9 + n(u, v) * 0.2); } // borda escura
+    if (d > 5.6) return null;
+    if (d > 4.4) { t.H[i] = 0.9; return mix(hex(0x3c3150), hex(0x5a4c74), n(u, v)); } // aro
+    if (!olho) { t.H[i] = -0.6; return mix(hex(0x0e0a18), hex(0x241a36), cl(d / 4.4 + n(u, v) * 0.2)); } // buraco
+    // olho-do-céu: branco azulado, a íris violeta que brilha e a pupila em fenda
+    t.H[i] = 0.4 - d * 0.05;
+    const iris = Math.hypot(dx * 1.1, dy * 0.95);
+    if (iris > 3.4) return mix(hex(0xc8e4ec), hex(0x8ab0c4), cl((d - 3.4) / 1.1));
+    if (Math.abs(dx) < 0.55 && Math.abs(dy) < 2.6) return hex(0x0c0614); // pupila
+    if (dx > 0.6 && dx < 1.6 && dy > -2.2 && dy < -1.2) return hex(0xf4ecff); // brilho
+    return mix(hex(0xc890ff), hex(0x5a1ca8), cl(iris / 3.4 + n(u, v) * 0.25));
+  });
+}
+PINT[167] = (t) => encaixe(t, false);
+PINT[254] = (t) => encaixe(t, true); // também é o desenho do item olho-do-céu
+// portal do céu (e o cristal-do-céu): céu da noite bem escuro, estrelas e uma névoa violeta
+PINT[255] = (t) => {
+  const n = fbm(25501, 3, 3, 4), est = voronoi(25502, 7, 7, 0.95);
+  t.cada((u, v, i) => {
+    t.H[i] = 0;
+    const q = est(u, v);
+    if (q.d1 < 0.42 && q.val < 0.5) return q.val < 0.12 ? hex(0xbfe8ff) : hex(0xffffff);
+    const neb = sst(0.45, 0.85, n(u, v));
+    return mix(hex(0x080614), hex(0x4a2486), neb * 0.8 + q.val2 * 0.08);
+  });
+};
+// ruínas de brasa (brasa-regras.js), tiles 250, 251, 252 e 161
+// tijolo de brasa: tijolinhos estreitos quase pretos com um vermelho de fundo, argamassa escura e funda
+function tijoloBrasa(t, sem = 25001, racha = false) {
+  const r = rngSemente(sem);
+  const tons = Array.from({ length: 32 }, () => r());
+  const n = fbm(sem + 1, 4, 4, 4), nf = fbm(sem + 2, 16, 16, 2);
+  const cor = rampa(0x1c0c0e, 0x2e1216, 0x401a1c, 0x562424);
+  // rachaduras: duas linhas tortas que atravessam os tijolos
+  const rach = racha ? [[2.5, 1.5, 9.5, 8.5], [9.5, 8.5, 7, 15.5], [12.5, 2, 15.5, 6.5]] : [];
+  const distRacha = (u, v) => {
+    let m = 9;
+    for (const [a, b, c, d] of rach) {
+      const L = Math.hypot(c - a, d - b), ax = (c - a) / L, ay = (d - b) / L;
+      const s = Math.max(0, Math.min(L, (u - a) * ax + (v - b) * ay));
+      m = Math.min(m, Math.hypot(u - a - ax * s, v - b - ay * s) + (n(u, v) - 0.5) * 0.6);
+    }
+    return m;
+  };
+  t.cada((u, v, i) => {
+    const lin = Math.floor(v / 4), desl = lin % 2 ? 4 : 0;
+    const uu = (u + desl) % 16, col = Math.floor(uu / 8), lu = uu - col * 8, lv = v - lin * 4;
+    const e = Math.min(lu - 0.5, 7.5 - lu, lv - 0.5, 3.5 - lv) + (n(u, v) - 0.5) * 0.35;
+    if (e < 0) { t.H[i] = 0; return mix(hex(0x0c0606), hex(0x1a0e0c), nf(u, v)); }
+    const tm = tons[lin * 2 + col];
+    t.H[i] = 0.6 + sst(0, 0.4, e) * 0.3 + nf(u, v) * 0.1;
+    let c = cor(cl(tm * 0.7 + n(u, v) * 0.35));
+    if (lv < 1.2) c = esc(c, 1.18); // borda de cima mais clara (a luz bate)
+    if (racha) {
+      const d = distRacha(u, v);
+      if (d < 0.45) { t.H[i] = 0.05; return hex(0x080404); }
+      if (d < 0.9) { t.H[i] -= 0.2; c = esc(c, 0.7); }
+      if (tm > 0.7) c = esc(c, 0.85); // tijolo gasto
+    }
+    return c;
+  });
+  t.relevo(0.9, 1.2, 0.6); t.grao(0.06);
+}
+PINT[250] = (t) => tijoloBrasa(t, 25001);
+PINT[251] = (t) => tijoloBrasa(t, 25101, true);
+// grade de brasa: barras grossas de tijolo escuro em cruz, o resto vazado (deixa ver através)
+PINT[252] = (t) => {
+  const n = fbm(25201, 4, 4, 3);
+  const cor = rampa(0x1e0c0e, 0x341416, 0x4a1e1e);
+  t.cada((u, v, i) => {
+    const bu = Math.abs(((u + 8) % 8) - 4), bv = Math.abs(((v + 8) % 8) - 4); // barras em 4 e 12
+    const borda = Math.min(u, v, 16 - u, 16 - v);
+    const barra = bu < 1.3 || bv < 1.3 || (borda < 1.1);
+    if (!barra) { t.H[i] = 0; return [0, 0, 0, 0]; }
+    const d = Math.min(bu < 1.3 ? bu : 9, bv < 1.3 ? bv : 9, borda < 1.1 ? borda : 9);
+    t.H[i] = 0.6 + (1.3 - Math.min(d, 1.3)) * 0.4;
+    return [...cor(cl(n(u, v) * 0.8 + 0.1)), 1];
+  });
+  t.relevo(0.8, 0.6, 0.6, (i) => t.A[i] > 0.5);
+};
+// tijolo entalhado de brasa: placa de tijolo com um desenho de chama em sulco, aceso por dentro (luz laranja)
+PINT[161] = (t) => {
+  const n = fbm(16101, 4, 4, 3), nf = fbm(16102, 12, 12, 2);
+  const cor = rampa(0x200c0e, 0x341416, 0x4a1c1c);
+  // a chama: uma gota de pé com um miolo; o resto é a moldura
+  const chama = (u, v) => {
+    const dx = (u - 8) / 3.2, dy = (v - 9.5) / 4.6;
+    const gota = Math.hypot(dx * (1 + Math.max(0, -dy) * 0.9), dy);
+    return gota;
+  };
+  t.cada((u, v, i) => {
+    const borda = Math.min(u, v, 16 - u, 16 - v);
+    if (borda < 0.6) { t.H[i] = 0; return hex(0x0c0606); } // junta
+    const g = chama(u, v);
+    if (Math.abs(g - 1) < 0.18) { t.H[i] = 0.1; return mix(hex(0xff7a1e), hex(0xffd060), cl(n(u, v))); } // sulco aceso
+    if (g < 0.45) { t.H[i] = 0.2; return mix(hex(0xffb030), hex(0xfff0a0), cl(1 - g * 2)); } // miolo
+    if (borda < 2.2 && borda > 1.6) { t.H[i] = 0.3; return esc(cor(0.3), 0.8); } // moldura entalhada
+    t.H[i] = 0.7 + nf(u, v) * 0.2;
+    return cor(cl(n(u, v) * 0.8 + 0.1));
+  });
+  t.relevo(0.8, 1.0, 0.6); t.grao(0.05);
+};
 // rocha-mãe: escura, caótica e bem funda
 PINT[35] = (t) => {
   const pc = voronoi(3501, 5, 5, 1), n = fbm(3502, 4, 4, 4), nf = fbm(3503, 12, 12, 2);

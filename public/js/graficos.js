@@ -2,6 +2,7 @@
 // lampiões que acendem de noite. Tudo em três níveis de qualidade para rodar até em tablet fraco.
 import * as THREE from '../vendor/three.module.min.js';
 import { naBrasa } from './brasa-regras.js';
+import { naCeu } from './ceu-regras.js';
 
 // sombra: tamanho do mapa de sombra · area: metros cobertos · luzes: lampiões acesos · pular: quadros entre atualizações da sombra
 // vento: folhas balançando · ondas: água com ondinhas e reflexo · nuvens · vinheta · fov: campo de visão
@@ -642,6 +643,14 @@ float ruidoLiso(vec2 p) {
       hemi.color.setRGB(1, 0.62, 0.45); hemi.groundColor.setRGB(0.7, 0.28, 0.16); hemi.intensity = 1.05;
       renderer.toneMappingExposure = 0.95 * brilhoUsuario;
       for (const l of lampioes) l.intensity = l.userData.ligada ? 2.4 : 0;
+    }
+    // Céu Partido (ceu-regras.js): céu escuro, roxo e sem sol; a luz é fria e fraca, como de noite estrelada
+    if (foco && naCeu(foco.z)) {
+      U.uZenite.value.setRGB(0.02, 0.01, 0.06); U.uHorizonte.value.setRGB(0.14, 0.07, 0.24);
+      nev.h.copy(U.uHorizonte.value); nev.sol.setRGB(0, 0, 0); UF.uFogPor.value = 0; nev.gmax = 0.15;
+      sol.intensity = 0.55; sol.color.setRGB(0.75, 0.7, 1);
+      hemi.color.setRGB(0.72, 0.66, 0.95); hemi.groundColor.setRGB(0.3, 0.22, 0.42); hemi.intensity = 1.0;
+      renderer.toneMappingExposure = 0.95 * brilhoUsuario;
     }
     return U.uHorizonte.value;
   }

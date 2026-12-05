@@ -10,6 +10,7 @@ import {
   RAIO_BUSCA_BRASA, RAIO_BUSCA_CIMA, LARG_MAX, ALTURA_MAX_VAO,
 } from './brasa-regras.js';
 import { ALT, CX, CZ } from './mundo.js';
+import { naCeu } from './ceu-regras.js';
 
 const FOGO = 222;
 
@@ -23,6 +24,7 @@ export function criarPortal(j) {
   // isqueiro em (x,y,z): se for o vão de uma moldura, acende o portal. true = virou portal (não acende fogo)
   function acender(x, y, z) {
     if (!j.classico()) return false;
+    if (naCeu(z)) return false; // o portal da Brasa não acende no Céu Partido (como no clássico)
     const v = acharVao(bloco, x, y, z, vazio);
     if (!v) return false;
     const m = j.mundo(), sala = j.sala();

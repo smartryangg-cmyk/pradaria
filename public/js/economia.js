@@ -3,8 +3,9 @@
 // Não importe nada daqui que dependa do navegador (o servidor também usa este arquivo).
 
 import { caberNoBau, porNoBau, tirarDoBau, ESPACOS_BAU } from './bau-regras.js';
-import { ganharXp, normalizarXp, xpDoMinerio, XP_FORNO, XP_CACA, XP_MONSTRO } from './xp-regras.js';
-import { CAI_MONSTRO, ehMonstro } from './monstros-regras.js';
+import { ganharXp, normalizarXp, xpDoMinerio, XP_FORNO, XP_CACA, XP_MONSTRO, XP_CHEFE } from './xp-regras.js';
+import { CAI_MONSTRO, CAI_ACASO, ehMonstro, ehMonstroBrasa } from './monstros-regras.js';
+import { naBrasa } from './brasa-regras.js';
 import { avancar, caberNoForno, porNoForno, tirarDoForno, PILHA_FORNO } from './fornalha-regras.js';
 import { aplicarTrabalho, normalizarTrabalho, negocioNovo, livreDe, marcarCompra, ajustarCompra, converter } from './trabalho.js';
 import { parteDe } from './armadura-regras.js';
@@ -19,6 +20,7 @@ const BALDE = 1009; // receitas.js I.BALDE
 const LAVA = 215; // lava-regras.js: a fonte de lava na mochila é o balde de lava
 const G = 1, TE = 2, PE = 3, AR_ = 4, AG = 5, TR = 6, FO = 7, TA = 8, VI = 9, TJ = 10, FV = 11, FA = 12, CA = 13,
   LB = 14, LV = 15, LZ = 16, LM = 17, LG = 18, LR = 19, PD = 20, LP = 21, FZ = 22, TAR = 31, TRI = 32, FE = 33;
+const OLHO_CEU = 1150; // olho-do-céu (ceu-regras.js ITEM_OLHO)
 // farinha e pão (blocos-mecanismos.js): saem do moinho de vento e do forno
 const FAR = 57, PAO = 58;
 // itens que caem dos bichos (blocos.js ITEM)
@@ -279,8 +281,13 @@ export function aplicar(e, op, a, ctx = {}) {
       else {
         if (!op.sobrevivencia && !op.mercado) return falha('?');
         if (ehMonstro(String(a.b)) && !op.fome) return falha('?'); // monstro só existe no jogo clássico
+        // monstro do Mundo de Brasa só cai lá embaixo (online a sala põe o lugar perto de onde o jogador está)
+        if (ehMonstroBrasa(String(a.b)) && !(noChao && naBrasa(a.z))) return falha('?');
         cai = caiDoBicho(String(a.b), !!a.f);
         if (!cai.length) return falha('?');
+        // às vezes cai mais alguma coisa (o cascudo, um cristal de brasa); quem sorteia é quem aplica (a sala, online)
+        const acaso = Object.prototype.hasOwnProperty.call(CAI_ACASO, a.b) && !a.f ? CAI_ACASO[a.b] : [];
+        if (acaso.length) { const sorte = ctx.acaso || Math.random; cai = [...cai, ...acaso.filter(([, , ch]) => sorte() < ch).map(([id, q]) => [id, q])]; }
         if (op.fome) r.xp = ganharXp(e, XP_MONSTRO[a.b] || XP_CACA); // caçar dá experiência (jogo clássico); monstro dá mais
       }
       if (noChao) r.cai = cai.map(([id, q]) => [id, q, 0]);
@@ -477,6 +484,12 @@ export function aplicar(e, op, a, ctx = {}) {
     e.semEnc = (Math.imul((e.semEnc | 0) ^ 0x9e3779b9, 2654435761) + id * 31 + o) >>> 0; // novas ofertas na próxima vez
     r.encs = of.encs;
     r.mudou = true;
+  } else if (a.t === 'chefe') {
+    // venceu a Mariposa-Rainha (mariposa-regras.js): muita experiência. Online só a sala manda isto
+    // (quando ela cai, para quem estava na luta); o aparelho não consegue pedir sozinho
+    if (!op.fome) return falha('?');
+    r.xp = ganharXp(e, XP_CHEFE);
+    r.mudou = true;
   } else if (a.t === 'morrer') {
     // morreu (sem corações): tudo o que dá para pôr no chão cai, em pilhas, onde a pessoa estava
     if (!op.fome) return falha('?');
@@ -503,6 +516,11 @@ export function aplicar(e, op, a, ctx = {}) {
     if (!op.sobrevivencia) return falha('?');
     r.ferramenta = desgastar(e, 1010);
     if (!r.ferramenta) return falha('Você não tem isqueiro.');
+    r.mudou = true;
+  } else if (a.t === 'olho') {
+    // encaixou um olho-do-céu na moldura do santuário (ceu-regras.js): gasta 1. A sala confere a moldura antes
+    if (!op.sobrevivencia) return falha('?');
+    if (!tirar(e.itens, OLHO_CEU, 1)) return falha('Você não tem olho-do-céu.');
     r.mudou = true;
   } else if (a.t === 'alimentar') {
     // deu trigo na mão para um bicho de fazenda (animais.js: cruzar)

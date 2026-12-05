@@ -13,7 +13,7 @@
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-apple.png">
 <meta name="apple-mobile-web-app-title" content="Pradaria">
-<link rel="stylesheet" href="estilo.css?v=26">
+<link rel="stylesheet" href="estilo.css?v=27">
 <link rel="stylesheet" href="tv.css?v=4">
 <script src="js/tela-dividida.js"></script>
 </head>
@@ -66,6 +66,7 @@
   </div>
   <div id="armadura" role="img" hidden></div>
   <div id="vida" role="img" hidden></div>
+  <div id="chefe" role="img" aria-label="Vida da Mariposa-Rainha" hidden><b>Mariposa-Rainha</b><div class="chefe-barra"><i></i></div></div>
   <div id="fome" role="img" hidden></div>
   <div id="efeitos" aria-live="polite" hidden></div>
   <div id="xp" role="img" hidden><i></i><b>0</b></div>
@@ -192,6 +193,13 @@
   </div>
 </div>
 
+<!-- créditos do jogo clássico (js/creditos.js): o texto final sobe, depois quem fez o jogo -->
+<div id="creditos" role="dialog" aria-label="Créditos" hidden>
+  <div class="cred-rolo"></div>
+  <p class="cred-dica"></p>
+  <button class="bt cred-pular" type="button">Pular</button>
+</div>
+
 <!-- pausa / ajustes -->
 <div id="pausa" class="janela" hidden>
   <div class="caixa">
@@ -293,6 +301,7 @@
     <button class="bt" id="bt-personagem3"><span data-icone="camiseta"></span>Meu personagem</button>
     <button class="bt verde" data-fechar>Voltar a jogar</button>
     <button class="bt" id="bt-sair-mundo">Sair do mundo</button>
+    <button class="bt" type="button" id="bt-creditos" hidden><span data-icone="estrela"></span>Créditos</button>
     <p class="versao" id="versao-pausa"></p>
   </div>
 </div>
