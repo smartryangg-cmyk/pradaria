@@ -294,19 +294,17 @@ async function local(nome, toque, ctx) {
   // liga a alavanca e conta os tiques até a lâmpada acender
   async function medir(ligar) {
     await J(p, ([x, y, z, alvo]) => {
-      const J_ = window.__jogo, m = J_.mundo; window.__med = { alav: null, lamp: null };
-      clearInterval(window.__medT);
-      window.__medT = setInterval(() => {
-        const t = m.energia.tique;
-        if (window.__med.alav === null && m.bloco(x, y, z) === (alvo ? 103 : 102)) window.__med.alav = t;
-        if (window.__med.alav !== null && window.__med.lamp === null && m.bloco(x + 3, y, z) === (alvo ? 109 : 108)) window.__med.lamp = t;
-      }, 4);
+      // anota o tique na hora em que cada bloco muda (olhar de tempos em tempos perdia tiques com o aparelho lento)
+      const J_ = window.__jogo, m = J_.mundo, en = m.energia; window.__med = { alav: null, lamp: null };
+      if (!m.__definir0) { m.__definir0 = m.definir; en.__deriv0 = en.definirDerivado; }
+      m.definir = function (a, b, c, d, ...r) { if (window.__med && window.__med.alav === null && a === x && b === y && c === z && d === (alvo ? 103 : 102)) window.__med.alav = en.tique; return m.__definir0.call(this, a, b, c, d, ...r); };
+      en.definirDerivado = function (a, b, c, d, ...r) { if (window.__med && window.__med.alav !== null && window.__med.lamp === null && a === x + 3 && b === y && c === z && d === (alvo ? 109 : 108)) window.__med.lamp = en.tique; return en.__deriv0.call(this, a, b, c, d, ...r); };
     }, [X, Y + 1, RZ, ligar]);
     await olhar(p, [X + 0.5, Y + 4, RZ - 2.5], [X + 0.5, Y + 1.15, RZ + 0.5]);
     await usarAqui(p, toque);
     await ate(p, () => window.__med.lamp !== null, null, 10000);
     const r = await J(p, () => window.__med);
-    await J(p, () => clearInterval(window.__medT));
+    await J(p, () => { const m = window.__jogo.mundo; m.definir = m.__definir0; m.energia.definirDerivado = m.energia.__deriv0; });
     return r.lamp !== null && r.alav !== null ? r.lamp - r.alav : null;
   }
   const t1 = await medir(true);
