@@ -1072,6 +1072,9 @@ export class Sala extends DurableObject {
       ws.send(JSON.stringify({ t: 'econ', s: econ }));
       const [x, y, z] = eu.p;
       await this.soltarNoChao(r.cai.map(([id, n, c, dg]) => [id, n, x, y + 0.6, z, [(Math.random() - 0.5) * 4, 3 + Math.random() * 2, (Math.random() - 0.5) * 4], c, dg, String(eu.uid)]), '', eu.uid);
+    } else if (m.t === 'teste-sorte' && this.env.TESTE) {
+      // só no servidor de teste: força o sorteio do que cai (v de 0 a 1) ou volta ao sorteio de verdade (sem v)
+      this.sorteTeste = typeof m.v === 'number' && m.v >= 0 && m.v < 1 ? () => m.v : null;
     } else if (m.t === 'teste-dar' && this.env.TESTE) {
       // só no servidor de teste (npm run dev:sala liga TESTE): começa a pessoa com coisas e experiência, como um jogo
       // salvo, para o teste chegar logo na parte que interessa. No site de verdade isto não existe.
@@ -1650,7 +1653,7 @@ export class Sala extends DurableObject {
   }
 
   async econAplicar(ws, eu, econ, acao, quieto, ctx) {
-    const r = aplicar(econ, this.op(), acao, ctx);
+    const r = aplicar(econ, this.op(), acao, this.sorteTeste ? { ...ctx, sorte: this.sorteTeste } : ctx);
     if (!r.ok) {
       ws.send(JSON.stringify({ t: 'econ', s: econ })); // o aparelho já tinha mexido na mochila: devolve a certa
       if (!quieto) ws.send(JSON.stringify({ t: 'econ-erro', msg: r.erro, falta: r.falta, custo: r.custo }));

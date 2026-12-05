@@ -139,7 +139,9 @@ const EXTRA_CLASSICO = {
 const sorteioMil = (x, y, z) => misturar(x, y, z) % 1000;
 
 // natural = bloco do mundo original (o extra só vale nele; senão era só pôr e tirar folha no lugar da sorte); mao = ferramenta
-export function oQueCai(b, x = 0, y = 0, z = 0, natural = true, mao = 0, classico = false) {
+// sorte = () => [0, 1) para o extra das folhas no clássico (sorteado a cada quebra, como no original; sem ela fica o
+// sorteio fixo da posição). Quem dá o item de verdade (a sala online, o próprio jogo sem internet) passa Math.random.
+export function oQueCai(b, x = 0, y = 0, z = 0, natural = true, mao = 0, classico = false, sorte = null) {
   if (!Number.isInteger(b) || b <= 0 || (b >= 23 && b <= 30) || b > MAX_BLOCO) return [];
   if (classico && nivelFalta(b, mao)) return [];
   if (classico) {
@@ -183,7 +185,7 @@ export function oQueCai(b, x = 0, y = 0, z = 0, natural = true, mao = 0, classic
   // o extra só vem de bloco do mundo (colocar e quebrar não multiplica nada), menos o trigo maduro e as folhas:
   // eles também nascem crescendo (trigo plantado, muda que virou árvore; a sala confere), e render é o motivo de plantar
   const cresce = b === I.TRIGO || b === I.FOLHAS || b === 72 || b === 74;
-  if (classico && EXTRA_CLASSICO[b]) EXTRA_CLASSICO[b].forEach(([mil, item], i) => { if (sorteioMil(x + i * 31, y, z - i * 17) < mil) r.push([item, 1]); });
+  if (classico && EXTRA_CLASSICO[b]) EXTRA_CLASSICO[b].forEach(([mil, item], i) => { if ((sorte ? Math.floor(sorte() * 1000) : sorteioMil(x + i * 31, y, z - i * 17)) < mil) r.push([item, 1]); });
   else if (natural || cresce) (EXTRA[b] || []).forEach(([chance, item], i) => { if (sorteio(x + i * 31, y, z - i * 17) < chance) r.push([item, 1]); });
   if (classico && folha) r.shift(); // clássico: sem tesoura a folha não vem, só o graveto ou a muda de vez em quando
   return r;
