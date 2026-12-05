@@ -49,10 +49,11 @@ export const metaAoColocar = (b, yaw, pitch) => (b === REPETIDOR ? metaRep(dirDe
 export const VAZIO = 0, MOVE = 1, TRAVA = 2;
 // não sólidos de blocos.js (teste-pistao.mjs confere com SOLIDO)
 const NAO_SOLIDO = [0, 5, 11, 12, 13, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 48, 59, 75, 76, 77, 78, 79, 100, 101, 102, 103, 104, 105, 106, 107, 111,
-  129, 130, 135, 195, 211, 212, 213, 214, 215, 216, 217, 218, 219, 221, 222, 224, 243, 244, 245, REPETIDOR];
+  129, 130, 135, 195, 211, 212, 213, 214, 215, 216, 217, 218, 219, 201, 208, 221, 222, 224, 243, 244, 245, REPETIDOR];
 // precisam de chão (blocos.js PRECISA_CHAO; teste-pistao.mjs confere)
-const PRECISA_CHAO = [11, 12, 13, 22, 32, 75, 76, 77, 78, 79, 100, 101, 102, 103, 104, 105, 106, 107, 129, 130, 135, 221, 222, 224, 225, 226, 227, 228, 229, 230, 231, 243, 244, REPETIDOR];
-export const IMOVEL = new Set([70, 220, 195, 223, 188, 189, 194, 47, 48, 176, 177, 178, 179, REPETIDOR, PISTAO, CABECA]);
+const PRECISA_CHAO = [11, 12, 13, 22, 32, 75, 76, 77, 78, 79, 100, 101, 102, 103, 104, 105, 106, 107, 129, 130, 135, 201, 221, 222, 224, 225, 226, 227, 228, 229, 230, 231, 243, 244, REPETIDOR];
+// 200 suporte de poções (guarda o que tem dentro, como fornalha e baú); 206..208 moldura e portal do Céu Partido (não quebram)
+export const IMOVEL = new Set([70, 220, 195, 223, 188, 189, 194, 47, 48, 176, 177, 178, 179, 200, 206, 207, 208, REPETIDOR, PISTAO, CABECA]);
 const SOME = new Set([0, 5, 23, 24, 25, 26, 27, 28, 29, 30, 215, 216, 217, 218, 219, 222, 13, 75]);
 const CLASSE = new Uint8Array(256).fill(MOVE);
 for (const b of NAO_SOLIDO) CLASSE[b] = TRAVA;
