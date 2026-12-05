@@ -124,7 +124,9 @@ if (PARTES.includes('pc')) {
   // mordida deixou cair e foi juntado pode ter ocupado o último
   const cheia = await J(p, () => window.__jogo.barra.map((x) => x));
   await J(p, () => { const g = window.__jogo; if (!g.barra.includes(0)) g.barra[8] = 0; });
-  await dar(p, [[1128, 1]]); await esperar(p, 200);
+  await dar(p, [[1128, 1]]);
+  // a mochila e a barra se arrumam no quadro seguinte (aparelho lento: espera aparecer, não um tempo fixo)
+  await ate(p, () => window.__jogo.barra.includes(1128), null, 5000);
   ok(await segurar(p, 1128) >= 0, 'botas de diamante na barra' + (cheia.includes(0) ? '' : ' (a barra estava cheia: ' + JSON.stringify(cheia) + ')') + ((await segurar(p, 1128)) >= 0 ? '' : ' ' + JSON.stringify(await J(p, () => [window.__jogo.barra, window.__jogo.mercado.qtd(1128), window.__jogo.inv.s.map((x) => x && x.id)]))));
   await J(p, () => { window.__jogo.jog.pitch = 1.2; }); // olhando para o céu (não mira bloco)
   await J(p, () => window.__jogo.usar(null)); await esperar(p, 300);
