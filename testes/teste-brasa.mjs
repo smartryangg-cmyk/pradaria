@@ -89,6 +89,9 @@ async function sozinho(nome, ctx, toque) {
   ok(await J(p, () => window.__jogo.mercado.qtd(1010)) === 1, nome + ': o isqueiro continua na mochila (só gastou 1 uso)');
   await olharAlvo(p, [c[0], c[1], c[2]]); await J(p, () => { window.__jogo.jog.pitch = 0.05; });
   await esperar(p, 800); await p.screenshot({ path: SAIDA + `/brasa-${nome}-portal.png` });
+  // (os monstros da Brasa têm teste próprio, teste-monstros-brasa.mjs: aqui não nascem, senão a bola de fogo de um
+  // fagulhão empurra o jogador para fora do portal no meio da espera e o teste mede a sorte, não o portal)
+  await J(p, () => { const B = window.__jogo.bichos; B.tentarMonstroBrasa = () => 0; for (let i = B.lista.length - 1; i >= 0; i--) if (B.lista[i].I.monstro) B.remover(i); });
   await entrar(p, F);
   ok(await ate(p, () => !document.querySelector('#portal-vinheta').hidden, null, 3000), nome + ': dentro do portal a tela fica roxa');
   ok(await ate(p, (Z) => window.__jogo.jog.pos.z >= Z, BRASA_Z, 9000), nome + ': atravessou para o Mundo de Brasa');
@@ -110,7 +113,8 @@ async function sozinho(nome, ctx, toque) {
   const cel = await J(p, () => { const j = window.__jogo.jog.pos; return [Math.floor(j.x), Math.floor(j.y), Math.floor(j.z)]; });
   await J(p, (c) => { const j = window.__jogo.jog; j.pos.z = c[2] + 1.6; }, cel); await esperar(p, 600);
   await J(p, (c) => { const j = window.__jogo.jog; j.pos.x = c[0] + 0.5; j.pos.y = c[1]; j.pos.z = c[2] + 0.5; j.vel.x = j.vel.y = j.vel.z = 0; }, cel);
-  ok(await ate(p, (Z) => window.__jogo.jog.pos.z < Z, BRASA_Z, 9000), nome + ': voltou lá para cima');
+  // (os 4 s do portal são do relógio do jogo, que anda no máximo 0,1 s por quadro: aparelho lento demora mais)
+  ok(await ate(p, (Z) => window.__jogo.jog.pos.z < Z, BRASA_Z, 30000), nome + ': voltou lá para cima');
   const volta = await J(p, () => { const j = window.__jogo.jog.pos; return [j.x, j.y, j.z]; });
   ok(Math.hypot(volta[0] - F[0], volta[2] - F[2]) < 4, nome + `: voltou pelo mesmo portal (${volta.map(Math.round)} ~ ${F})`);
   // quebrar a moldura apaga o portal
