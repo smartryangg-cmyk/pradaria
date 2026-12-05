@@ -42,18 +42,29 @@ if (PARTES.includes('regras')) {
   const n7 = taxas(FOLHAS, false), n72 = taxas(FOLHAS_PINHEIRO, false);
   ok(perto(n7[GRAVETO], 35, 1) && perto(n7[MUDA], 10, 0.6) && !n7[MACA], `mundos com extras: folhas continuam com graveto 35%, muda 10%, sem maçã (${fmt(n7)})`);
   ok(perto(n72[MUDA_PINHEIRO], 10, 0.6) && !n72[GRAVETO], `mundos com extras: folhas de pinheiro continuam com muda 10% (${fmt(n72)})`);
-  // servidor (economia.js aplicar, igual na sala): quebrar uma folha da sorte dá a maçã; comer tira 1 da mochila
-  let sorte = null;
-  for (let x = 0; x < 3000 && !sorte; x++) if (oQueCai(FOLHAS, x, 60, 7, true, 0, true).some(([id]) => id === MACA)) sorte = [x, 60, 7];
+  // servidor (economia.js aplicar, igual na sala): o extra é sorteado a cada quebra (como no clássico), não pela casa.
+  // Antes era sorteio fixo pela posição: achava a casa da sorte e, com a tesoura, pondo e quebrando ali tinha maçã sempre.
+  const sorte = [5, 60, 7];
   const op = opcoesEcon(normalizarOpcoes({ ...PADRAO_NOVO, sobrevivencia: true }));
   ok(!!op.fome, 'mundo novo é clássico (fome ligada)');
   const e = normalizar({ ...estadoNovo(op), itens: {} }, op);
+  const rnd = Math.random;
+  Math.random = () => 0.001; // a sorte grande
   const r = aplicar(e, op, { t: 'bloco', b: 0, de: FOLHAS, x: sorte[0], y: sorte[1], z: sorte[2], natural: true, mao: 0 });
-  ok(r.ok && r.cai.some(([id]) => id === MACA), `servidor: a folha em ${sorte.join(',')} soltou a maçã (${JSON.stringify(r.cai)})`);
+  Math.random = rnd;
+  ok(r.ok && r.cai.some(([id]) => id === MACA), `servidor: com sorte, a folha soltou a maçã (${JSON.stringify(r.cai)})`);
+  let macas = 0, mudas = 0;
+  for (let i = 0; i < 20000; i++) {
+    const ri = aplicar(normalizar({ ...estadoNovo(op), itens: {} }, op), op, { t: 'bloco', b: 0, de: FOLHAS, x: sorte[0], y: sorte[1], z: sorte[2], natural: false, mao: 0 });
+    for (const [id] of ri.cai) { if (id === MACA) macas++; if (id === MUDA) mudas++; }
+  }
+  ok(perto(macas / 200, 0.5, 0.15) && perto(mudas / 200, 5, 0.5), `servidor: a MESMA casa quebrada 20 mil vezes dá maçã ${(macas / 200).toFixed(2)}% e muda ${(mudas / 200).toFixed(2)}% (sorte a cada quebra, não casa da sorte)`);
   e.itens[MACA] = 2;
   ok(aplicar(e, op, { t: 'comer', id: MACA }).ok && e.itens[MACA] === 1, 'servidor: comer a maçã tira 1 da mochila');
   const opEx = opcoesEcon(normalizarOpcoes({ ...PADRAO_NOVO, sobrevivencia: true, dificuldade: 'pacifico' }));
+  Math.random = () => 0.001;
   const r2 = aplicar(normalizar({ ...estadoNovo(opEx), itens: {} }, opEx), opEx, { t: 'bloco', b: 0, de: FOLHAS, x: sorte[0], y: sorte[1], z: sorte[2], natural: true, mao: 0 });
+  Math.random = rnd;
   ok(!opEx.fome && r2.ok && !r2.cai.some(([id]) => id === MACA), `servidor: fora do jogo clássico (pacífico) a mesma folha não dá maçã (${JSON.stringify(r2.cai)})`);
 }
 
@@ -168,23 +179,17 @@ async function local(nome, toque, ctx) {
   ok(c2 === '7,7,7,7,7,7,7,7', `${nome}: sem tronco as folhas colocadas continuam (${c2})`);
   await p.screenshot({ path: SAIDA + `/folhas-${nome}-sem-tronco.png` });
   // ---- folha da sorte: quebrada com a mão, solta a maçã ----
-  const sorte = await J(p, async ([X0, Y, Z0]) => {
-    const { oQueCai } = await import('/js/receitas.js');
-    for (let r = 0; r < 60; r++) for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
-      if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
-      const x = X0 + 30 + dx, z = Z0 + dz;
-      if (oQueCai(7, x, Y, z, true, 0, true).some(([id]) => id === 1017)) return [x, Y, z];
-    }
-    return null;
-  }, [X0, Y, Z0]);
-  ok(!!sorte, `${nome}: achou uma folha que solta maçã perto (${sorte})`);
+  // a sorte é sorteada a cada quebra (1 em 200): o teste força a sorte só durante a quebra
+  const sorte = [X0 + 30, Y, Z0];
   if (sorte) {
     const c = await palco(p, sorte[0], sorte[1], sorte[2]);
     await J(p, ([x, y, z]) => { const J_ = window.__jogo; J_.mundo.definir(x, y, z, 7); J_.barra[0] = 0; J_.slot = 0; }, sorte);
     await esperar(p, 600);
+    await J(p, () => { window.__rnd = Math.random; Math.random = () => 0.001; });
     const s = await quebrarSegurando(p, c);
     ok(s !== null, `${nome}: quebrou a folha com a mão em ${s && s.toFixed(2)} s`);
     const viu = await ate(p, () => window.__jogo.drops.lista().some((d) => d.id === 1017), null, 4000);
+    await J(p, () => { if (window.__rnd) Math.random = window.__rnd; });
     ok(viu, `${nome}: a maçã caiu no chão`);
     await p.screenshot({ path: SAIDA + `/folhas-${nome}-maca-no-chao.png` });
     await recolher(p);
@@ -234,11 +239,10 @@ if (PARTES.includes('online')) {
   await esperar(bt, 2000);
   await J(a, () => window.__jogo.sala.enviar({ t: 'teste-dar', itens: { 7: 2 } }));
   ok(await ate(a, () => window.__jogo.mercado.qtd(7) === 2, null, 5000), 'online: a Ana tem 2 folhas');
-  // um lugar perto em que a folha dá maçã (o sorteio é fixo pela posição: o jogo e a sala tiram o mesmo)
+  // o extra é sorteado a cada quebra (1 em 200): o servidor de teste força a sorte durante esta quebra
   const perto = await J(a, () => { const j = window.__jogo.jog; return [Math.floor(j.pos.x), Math.floor(j.pos.z)]; });
-  const Y = 86; let alvo = null; // o mundo tem 96 de altura: o palco fica no céu, mas dentro dele
-  for (let r = 0; r < 80 && !alvo; r++) for (let dx = -r; dx <= r && !alvo; dx++) for (const dz of [-r, r]) { const X = perto[0] + dx, Z = perto[1] + dz; if (oQueCai(7, X, Y, Z, false, 0, true).some(([id]) => id === 1017)) { alvo = [X, Z]; break; } }
-  ok(!!alvo, `online: achou um lugar da sorte para a maçã (${alvo})`);
+  const Y = 86, alvo = [perto[0] + 6, perto[1] + 6]; // o mundo tem 96 de altura: o palco fica no céu, mas dentro dele
+  await J(a, () => window.__jogo.sala.enviar({ t: 'teste-sorte', v: 0.001 }));
   // palco só no aparelho (daRede: a sala não fica sabendo e não desfaz o chão de pedra no céu)
   const palcoLocal = ([X, Y, Z]) => { const m = window.__jogo.mundo; for (let dx = -4; dx <= 4; dx++) for (let dz = -3; dz <= 3; dz++) { m.definir(X + dx, Y - 1, Z + dz, 3, true); for (let dy = 0; dy <= 3; dy++) m.definir(X + dx, Y + dy, Z + dz, 0, true); } };
   // vai até lá primeiro e espera o pedaço do mundo carregar (em pedaço não carregado o definir não fica)
@@ -265,6 +269,7 @@ if (PARTES.includes('online')) {
   const s = await quebrarSegurando(a, c);
   ok(s !== null && await ate(bt, (c) => !window.__jogo.mundo.bloco(c.x + 2, c.y + 1, c.z), c, 6000), `online: quebrou a folha com a mão (${s && s.toFixed(2)} s) e ela sumiu para o Beto`);
   ok(await ate(bt, () => window.__jogo.drops.lista().some((d) => d.id === 1017), null, 6000), 'online: a maçã que caiu aparece para o Beto');
+  await J(a, () => window.__jogo.sala.enviar({ t: 'teste-sorte' }));
   await recolher(a); await esperar(a, 1500);
   ok(await qtd(a, 1017) === 1 && await qtd(a, 7) === 1, `online: a sala deu a maçã e não a folha (maçã ${await qtd(a, 1017)}, folhas ${await qtd(a, 7)})`);
   const r = await comer(a, true, 1017);

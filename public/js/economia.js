@@ -315,7 +315,7 @@ export function aplicar(e, op, a, ctx = {}) {
         // quebrou: o que cai vai para o chão (regras-chao.js); quem chamou põe no chão. A mochila só recebe quando
         // alguém pega. O que cai de um bloco que era comprado continua marcado (c = quantos são comprados).
         // A ferramenta só vale se estiver na mochila (senão o aparelho dizia ter picareta e tirava vidro inteiro)
-        r.cai = oQueCai(a.de, a.x, a.y, a.z, !!a.natural, (e.itens[a.mao | 0] | 0) > 0 ? a.mao | 0 : 0, !!op.fome).map(([id, n]) => [id, n, a.comprado ? n : 0]);
+        r.cai = oQueCai(a.de, a.x, a.y, a.z, !!a.natural, (e.itens[a.mao | 0] | 0) > 0 ? a.mao | 0 : 0, !!op.fome, ctx.sorte || Math.random).map(([id, n]) => [id, n, a.comprado ? n : 0]);
         // a ferramenta da mão gasta (planta e coisa de um toque não: DESGASTA_NAO)
         if (!DESGASTA_NAO.has(a.de | 0)) r.ferramenta = desgastar(e, a.mao | 0);
         // jogo clássico: minério do mundo tirado com a picareta certa dá experiência (xp-regras.js)
