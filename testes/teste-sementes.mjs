@@ -142,6 +142,7 @@ async function darPara(p, toque, bicho) {
       // o bicho anda à toa; se saiu do alcance, volta para 2 blocos na frente (o teste é de comer, não de andar)
       if (Math.hypot(v.x - j.pos.x, v.z - j.pos.z) > 2.6) { v.x = j.pos.x; v.z = j.pos.z - 2; v.y = j.pos.y; }
       // os outros bichos saem da frente (o toque pegava a galinha que já comeu: "Já está procurando um par")
+      if (J_.aldeoes) for (const q of J_.aldeoes.lista) if (Math.hypot(q.x - j.pos.x, q.z - j.pos.z) < 6) { q.x = j.pos.x - 12; q.z = j.pos.z + 12; } // morador na frente da mira (o toque conversa)
       for (const q of J_.bichos.lista) if (q !== v && Math.hypot(q.x - j.pos.x, q.z - j.pos.z) < 4) { q.x = j.pos.x + 5; q.z = j.pos.z + 3; }
       const dx = v.x - j.pos.x, dz = v.z - j.pos.z;
       j.yaw = Math.atan2(-dx, -dz); j.pitch = -Math.atan2(c.position.y - (v.y + v.e.alt * v.esc * 0.6), Math.hypot(dx, dz));
