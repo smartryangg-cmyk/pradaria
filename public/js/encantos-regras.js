@@ -8,7 +8,7 @@
 //   Inquebrável (todos): dura mais (ferramenta: nível + 1 vezes; armadura: um pouco menos)
 // O encanto fica guardado no mesmo número do desgaste (receitas.js e.desg): usos + BASE x máscara.
 // Assim ele anda junto com a coisa quando ela vai para o chão, para o baú ou para outra pessoa.
-import { FERRAMENTAS, DURA } from './receitas.js';
+import { FERRAMENTAS, DURA, materialDe } from './receitas.js';
 import { ARMADURA } from './armadura-regras.js';
 import { nivelDe, paraProximo } from './xp-regras.js';
 
@@ -25,9 +25,9 @@ export const ENCANTOS = [
 const IDX = Object.fromEntries(ENCANTOS.map((x, i) => [x.k, i]));
 export const ROMANO = ['', 'I', 'II', 'III', 'IV', 'V'];
 
-const ESPADA = { 1113: 1, 1114: 2, 1115: 3, 1116: 4 }; // receitas.js I.ESPADA_* -> material
-// quanto o material "aceita" encanto (madeira, pedra, ferro, diamante; couro, ferro, diamante na armadura)
-const ENC_FERRAMENTA = [0, 15, 5, 14, 10];
+const ESPADA = { 1113: 1, 1114: 2, 1115: 3, 1116: 4, 1022: 5 }; // receitas.js I.ESPADA_* -> material (5 = ouro)
+// quanto o material "aceita" encanto (madeira, pedra, ferro, diamante, ouro; couro, ferro, diamante na armadura)
+const ENC_FERRAMENTA = [0, 15, 5, 14, 10, 22];
 const ENC_ARMADURA = { 0: 15, 1: 9, 2: 10 }; // couro, ferro, diamante
 
 export function tipoEnc(id) {
@@ -38,7 +38,7 @@ export function tipoEnc(id) {
 }
 export function encantabilidade(id) {
   if (ESPADA[id]) return ENC_FERRAMENTA[ESPADA[id]];
-  if (FERRAMENTAS[id]) return ENC_FERRAMENTA[FERRAMENTAS[id][2]] || 1;
+  if (FERRAMENTAS[id]) return ENC_FERRAMENTA[materialDe(id)] || 1;
   if (ARMADURA[id]) return ENC_ARMADURA[Math.floor((id - 1117) / 4)] || 1;
   return 0;
 }

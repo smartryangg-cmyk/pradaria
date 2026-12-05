@@ -1,15 +1,17 @@
 // Quebrar como no clássico (jogo base): segura o botão (ou o dedo) e o bloco racha aos poucos até quebrar.
 // O tempo depende da dureza do material e do que está na mão:
-//   ferramenta certa: velocidade 2 (madeira), 4 (pedra), 6 (ferro), 8 (diamante); mão ou ferramenta errada: 1
+//   ferramenta certa: velocidade 2 (madeira), 4 (pedra), 6 (ferro), 8 (diamante), 12 (ouro); mão ou ferramenta errada: 1
 //   tempo = dureza x 1,5 / velocidade, se o bloco cai com o que está na mão
 //   tempo = dureza x 5 / velocidade, se precisa de picareta melhor (quebra devagar e não dá nada)
 // Soltou ou mirou em outro bloco: começa do zero (como no clássico). Dureza 0 quebra na hora (flores, tocha...).
 // Os números de dureza são os nossos, no jeito do clássico. Regras puras: o teste roda no node.
-import { FERRAMENTAS, tipoDoBloco, PRECISA_PICARETA, nivelPicareta } from './receitas.js';
+import { FERRAMENTAS, tipoDoBloco, PRECISA_PICARETA, nivelPicareta, materialDe, ESPADAS } from './receitas.js';
 import { bonusEficiencia } from './encantos-regras.js';
 
 export const ESTAGIOS = 10; // rachaduras: 10 desenhos, do risquinho ao bloco todo trincado
-const VEL = [1, 2, 4, 6, 8]; // por nível de ferramenta (0 = mão)
+// por material da ferramenta (receitas.js materialDe: 0 = mão, 1..4 = nível, 5 = ouro). O ouro é o mais rápido,
+// mas o que ele consegue tirar é o nível dele (o da madeira), não a velocidade
+const VEL = [1, 2, 4, 6, 8, 12];
 
 // dureza de cada bloco (quem não está aqui: 1; planta e coisa fina: 0)
 const DUREZA = {};
@@ -42,7 +44,6 @@ d(0, [11, 12, 13, 22, 32, 75, 76, 77, 78, 79, 129, 130, 201, 221, 222, 224, 243,
 
 export const durezaDe = (b, def = null) => (b in DUREZA ? DUREZA[b] : def && (def.planta || (def.forma && def.forma !== 'esteira' && def.forma !== 'bolo')) && !def.solido ? 0 : 1);
 // velocidade do que está na mão para este bloco
-const ESPADAS = new Set([1113, 1114, 1115, 1116]);
 const TESOURA = 1015;
 // tesoura (como no clássico): corta folhas e teia muito rápido e lã mais rápido que a mão
 const VEL_TESOURA = { 7: 15, 72: 15, 74: 15, 245: 15, 14: 5, 15: 5, 16: 5, 17: 5, 18: 5, 19: 5, 232: 5, 233: 5, 234: 5, 235: 5, 236: 5, 237: 5, 238: 5, 239: 5, 240: 5, 241: 5 };
@@ -51,7 +52,7 @@ export function velocidade(b, mao, efic = 0) {
   if (mao === TESOURA) return VEL_TESOURA[b] || 1;
   if (b === 245) return ESPADAS.has(mao) ? 15 : 1; // espada corta teia
   const f = FERRAMENTAS[mao];
-  return f && f[0] === tipoDoBloco(b) ? VEL[f[2]] + bonusEficiencia(efic) : 1;
+  return f && f[0] === tipoDoBloco(b) ? VEL[materialDe(mao)] + bonusEficiencia(efic) : 1;
 }
 // o bloco cai com o que está na mão? (pedra e minério precisam da picareta certa)
 export const cai = (b, mao) => b === 245 ? ESPADAS.has(mao) || mao === TESOURA : nivelPicareta(mao) >= (PRECISA_PICARETA[b] || 0);

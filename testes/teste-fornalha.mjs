@@ -86,7 +86,7 @@ if (PARTES.includes('pc')) {
   await J(p, () => window.__jogo.mercado.mexer({ t: 'pegar', id: 1001, n: 1 }, true)); await esperar(p, 300);
   ok(await quebrarAlvo(p, c, 3, 1001), 'quebrou pedra com a picareta de madeira');
   await pegarTudo(p, c);
-  ok(await qtd(p, 3) === 1, 'pegou a pedra');
+  ok(await qtd(p, 20) === 1 && !await qtd(p, 3), 'pegou o pedrisco (pedra quebrada vira pedrisco, como no clássico)');
   await quebrarAlvo(p, c, 66, 1001); await pegarTudo(p, c);
   ok(await qtd(p, 1100) === 1 && await qtd(p, 66) === 0, 'minério de carvão deu 1 carvão (item)');
   await quebrarAlvo(p, c, 67, 1001); await esperar(p, 600);
@@ -110,7 +110,7 @@ if (PARTES.includes('pc')) {
   await p.click('.receita[data-receita=fornalha]'); await esperar(p, 400);
   await p.click('#inv-saida'); await esperar(p, 400);
   await p.keyboard.press('Escape'); await esperar(p, 300);
-  ok(await qtd(p, 188) === 1 && await qtd(p, 20) === 0, 'criou a fornalha com 8 pedriscos');
+  ok(await qtd(p, 188) === 1 && await qtd(p, 20) === 1, 'criou a fornalha com 8 pedriscos (sobrou o da pedra quebrada)');
 
   // colocar a fornalha no chão
   await J(p, ([x, y, z]) => window.__jogo.mundo.definir(x, y + 1, z - 2, 0), c);
@@ -246,8 +246,8 @@ if (PARTES.includes('online')) {
   ok(await qtd(a, 3) === 0, 'online: pedra com a mão não deu nada');
   for (let k = 0; k < 3; k++) await quebrarPegar(3, 1001);
   await olharAlvo(a, cb); await esperar(a, 1500); // volta para perto da bancada
-  await J(a, () => window.__jogo.mercado.criar('picareta-pedra', true, 1)); await esperar(a, 800);
-  ok(await qtd(a, 1002) === 1, 'online: com 3 pedras criou a picareta de pedra (' + await qtd(a, 3) + ' pedras)');
+  await J(a, () => window.__jogo.mercado.criar('picareta-pedrisco', true, 1)); await esperar(a, 800);
+  ok(await qtd(a, 1002) === 1 && !await qtd(a, 20), 'online: as 3 pedras deram 3 pedriscos e criaram a picareta de pedra (' + await qtd(a, 20) + ' pedriscos)');
   // a fornalha de verdade: 8 pedregulhos na bancada
   for (let k = 0; k < 8; k++) await quebrarPegar(20, 1002);
   await olharAlvo(a, cb); await esperar(a, 1500);

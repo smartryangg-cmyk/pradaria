@@ -486,6 +486,23 @@ export function comIcone(nome, texto) {
   return (nome ? icone(nome, 'ic-svg ic-aviso') : '') + `<span>${esc(texto)}</span>`;
 }
 
+// desenha o ícone num canvas 2D (itens da mochila sem tile no atlas, como a maçã): canto (m, m), lado tam.
+// Devolve false se não houver esse ícone (ou o canvas não tiver Path2D).
+export function desenharIcone(ctx, nome, m, tam) {
+  const lista = ICONES[nome];
+  if (!lista || typeof Path2D === 'undefined') return false;
+  ctx.save();
+  ctx.translate(m, m); ctx.scale(tam / 24, tam / 24);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const p of lista) {
+    const path = new Path2D(p.d);
+    if (p.f) { ctx.fillStyle = p.f === 'c' ? T : p.f; ctx.fill(path); }
+    if (p.s) { ctx.strokeStyle = p.s === 'c' ? T : p.s; ctx.lineWidth = p.w || 1.6; ctx.stroke(path); }
+  }
+  ctx.restore();
+  return true;
+}
+
 // ---------- 3D: ícone desenhado num canvas, com borda branca para ler bem no céu ----------
 const cacheTex = new Map();
 export function texturaIcone(nome) {

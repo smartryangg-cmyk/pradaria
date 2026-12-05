@@ -9,6 +9,7 @@ export { M };
 import { DEFS_FORMAS, INVENTARIO_FORMAS } from './formas-defs.js';
 import { ESCADA_MAO, TOCHA } from './escada-mao.js';
 import { FOGO, ISQUEIRO } from './fogo-regras.js';
+import { desenharIcone } from './icones.js';
 import { LAVA, LAVA_CORRENTE, LAVA_CAINDO, OBSIDIANA } from './lava-regras.js';
 export { INVENTARIO_FORMAS };
 
@@ -163,12 +164,16 @@ export const ITEM = {
   TESOURA: 1015, // tosa a ovelha (1 a 3 lãs) e corta folhas, lã e teia rápido (receitas.js, quebra-regras.js)
   SEMENTES: 1018, // jogo clássico: caem do capim e do trigo; plantadas na Terra de plantar viram trigo crescendo
   BOLA_ARGILA: 1024, // jogo clássico: cai do barro (argila do fundo da água); 4 bolas fazem o barro de volta
+  PEDERNEIRA: 1016, // jogo clássico: o cascalho solta 1 vez em 10 (receitas.js); com a barra de ferro faz o isqueiro
+  MACA: 1017, // cai das folhas de árvore no jogo clássico (receitas.js); é comida (fome-regras.js)
   BALDE: 1009, // balde vazio: pega a água parada (fonte). Cheio, é a Água na mão; colocar a água devolve o balde
   // jogo clássico (receitas.js IDS): minérios, fornalha, ferramentas de ferro e diamante
   CARVAO: 1100, BARRA_FERRO: 1101, BARRA_OURO: 1102, DIAMANTE: 1103, CARNE_ASSADA: 1104,
   PICARETA_FERRO: 1105, MACHADO_FERRO: 1106, PA_FERRO: 1107, PICARETA_DIAMANTE: 1108, MACHADO_DIAMANTE: 1109, PA_DIAMANTE: 1110,
   // monstros da noite (monstros-regras.js)
   TEIA: 1111, CARNE_ESTRAGADA: 1112, ESPADA_MADEIRA: 1113, ESPADA_PEDRA: 1114, ESPADA_FERRO: 1115, ESPADA_DIAMANTE: 1116,
+  // ferramentas e espada de ouro (jogo clássico, receitas.js)
+  PICARETA_OURO: 1019, MACHADO_OURO: 1020, PA_OURO: 1021, ESPADA_OURO: 1022,
   // armadura (armadura-regras.js)
   CAPACETE_COURO: 1117, PEITORAL_COURO: 1118, CALCA_COURO: 1119, BOTAS_COURO: 1120,
   CAPACETE_FERRO: 1121, PEITORAL_FERRO: 1122, CALCA_FERRO: 1123, BOTAS_FERRO: 1124,
@@ -203,6 +208,11 @@ export const ITENS = {
   // sem tile livre no atlas: no chão aparece com a textura do barro (material 145, tile 84); na mochila, a bolinha da bola de neve
   // pintada da cor do barro (iconeBloco)
   [1024]: { nome: 'Bola de argila', tile: 84, material: 145, bola: { tile: 233, cor: '#b07850' } },
+  // pederneira: no 3D (caída no chão) usa o tile do cascalho; na mochila tem desenho próprio (lasca escura), sem tile novo
+  [1016]: { nome: 'Pederneira', tile: 30, desenho: desenharPederneira },
+  // maçã: o ícone da mochila é desenhado (icones.js 'maca'); o atlas não tem tile livre, então no chão ela
+  // aparece com o tile vermelho da fatia de melancia (232) até ganhar um tile próprio
+  [1017]: { nome: 'Maçã', tile: 232, desenho: 'maca' },
   [ITEM.CARVAO]: { nome: 'Carvão', tile: 173 },
   [ITEM.BARRA_FERRO]: { nome: 'Barra de ferro', tile: 174 },
   [ITEM.BARRA_OURO]: { nome: 'Barra de ouro', tile: 175 },
@@ -220,6 +230,11 @@ export const ITENS = {
   [ITEM.ESPADA_PEDRA]: { nome: 'Espada de pedra', tile: 185 },
   [ITEM.ESPADA_FERRO]: { nome: 'Espada de ferro', tile: 186 },
   [ITEM.ESPADA_DIAMANTE]: { nome: 'Espada de diamante', tile: 187 },
+  // ouro: o mesmo desenho das de ferro, com o metal pintado de ouro na hora (tinta; o atlas não tem tile livre)
+  [ITEM.PICARETA_OURO]: { nome: 'Picareta de ouro', tile: 178, tinta: 'ouro' },
+  [ITEM.MACHADO_OURO]: { nome: 'Machado de ouro', tile: 179, tinta: 'ouro' },
+  [ITEM.PA_OURO]: { nome: 'Pá de ouro', tile: 180, tinta: 'ouro' },
+  [ITEM.ESPADA_OURO]: { nome: 'Espada de ouro', tile: 186, tinta: 'ouro' },
   [ITEM.CAPACETE_COURO]: { nome: 'Capacete de couro', tile: 190 },
   [ITEM.PEITORAL_COURO]: { nome: 'Peitoral de couro', tile: 191 },
   [ITEM.CALCA_COURO]: { nome: 'Calça de couro', tile: 192 },
@@ -251,6 +266,18 @@ export const ITENS = {
   [ITEM.POCAO_CURA_FORTE]: { nome: 'Poção de cura II', tile: 139 },
   [ITEM.OLHO_CEU]: { nome: 'Olho-do-céu', tile: 254 },
 };
+// tintas: repintam o metal cinza de um tile de ferro (o cabo de madeira fica como está).
+// escuro/claro: as cores do ouro para a sombra e o brilho do ferro (as da barra de ouro);
+// mult: a mesma ideia para o 3D (itens no chão), que só pode multiplicar a cor do atlas
+export const TINTAS = {
+  ouro: { escuro: [168, 121, 15], claro: [255, 214, 70], mult: [1, 0.82, 0.3] },
+};
+// cor nova de um pixel [r,g,b] com a tinta (só o que é cinza muda)
+export function tingir(r, g, b, t) {
+  if (Math.max(r, g, b) - Math.min(r, g, b) > 30) return null; // colorido: cabo, guarda
+  const k = Math.max(0, Math.min(1.15, (0.3 * r + 0.59 * g + 0.11 * b - 147) / 79)); // 147 sombra, 226 brilho do ferro
+  return t.escuro.map((e, i) => Math.max(0, Math.min(255, Math.round(e + (t.claro[i] - e) * k))));
+}
 export const ehItem = (id) => id >= 1000;
 // nome de qualquer coisa que cabe na mão (bloco ou item)
 export const nomeDe = (id) => (ehItem(id) ? ITENS[id] && ITENS[id].nome : BLOCOS[id] && BLOCOS[id].nome) || '?';
@@ -923,6 +950,17 @@ export function uvTile(idx) {
   return [u0, v0, u1, v1];
 }
 
+// pederneira (1016): lasca de pedra escura com a ponta afiada e um brilho na quina
+function desenharPederneira(ctx, tam) {
+  const k = tam / 16;
+  const lasca = (pts, cor) => { ctx.fillStyle = cor; ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x * k, y * k) : ctx.moveTo(x * k, y * k))); ctx.closePath(); ctx.fill(); };
+  lasca([[3, 11], [6, 4], [11, 2], [13, 7], [11, 13], [6, 14]], '#2a2c30'); // contorno
+  lasca([[4, 11], [6.6, 5], [10.6, 3.2], [12, 7], [10.4, 12.2], [6.4, 13]], '#4a4e57'); // corpo
+  lasca([[6.6, 5], [10.6, 3.2], [9.4, 7.2], [7, 8.6]], '#7d8390'); // face lascada clara
+  lasca([[9.4, 7.2], [12, 7], [10.4, 12.2], [8.2, 10.4]], '#373a41'); // face na sombra
+  lasca([[8.6, 4.2], [10, 3.6], [8.8, 5.6]], '#c9ced6'); // brilho
+}
+
 // ícones feitos à mão (formas redondas): formas.js registra aqui ICONES_ESPECIAIS.fn(ctx, id, tam, atlas)
 export const ICONES_ESPECIAIS = { fn: null };
 
@@ -937,6 +975,8 @@ export function iconeBloco(atlasCanvas, id, tam = 40) {
   if (!id) return cv; // mão vazia
   if (ehItem(id)) {
     const it = ITENS[id];
+    if (it && typeof it.desenho === 'function') { it.desenho(ctx, tam); return cv; }
+    if (it && typeof it.desenho === 'string' && desenharIcone(ctx, it.desenho, tam * 0.08, tam * 0.84)) return cv;
     if (it) {
       // copia o tile 1:1 antes de aumentar (senão o navegador puxa pixels do tile vizinho do atlas)
       const t = document.createElement('canvas'); t.width = t.height = TILE;
@@ -948,6 +988,15 @@ export function iconeBloco(atlasCanvas, id, tam = 40) {
         tc.globalCompositeOperation = 'multiply'; tc.fillStyle = it.bola.cor; tc.fillRect(0, 0, TILE, TILE);
         tc.globalCompositeOperation = 'destination-in'; tc.drawImage(atlasCanvas, sx, sy, TILE, TILE, 0, 0, TILE, TILE);
         tc.globalCompositeOperation = 'source-over';
+      }
+      if (it.tinta && TINTAS[it.tinta]) {
+        const im = tc.getImageData(0, 0, TILE, TILE), d = im.data;
+        for (let i = 0; i < d.length; i += 4) {
+          if (!d[i + 3]) continue;
+          const c = tingir(d[i], d[i + 1], d[i + 2], TINTAS[it.tinta]);
+          if (c) { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; }
+        }
+        tc.putImageData(im, 0, 0);
       }
       ctx.drawImage(t, 0, 0, TILE, TILE, Math.round(tam * 0.08), Math.round(tam * 0.08), Math.round(tam * 0.84), Math.round(tam * 0.84));
     }
