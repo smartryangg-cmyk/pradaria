@@ -125,7 +125,8 @@ await bater(p, 2);
 conferir(await blocoEm(p, pos) === B.PEDRA, 'pedra ainda inteira depois de 2 toques com picareta');
 await bater(p, 1);
 await juntar(p);
-conferir(await blocoEm(p, pos) === 0 && await qtd(p, B.PEDRA) === 1, 'picareta de madeira quebra pedra em 3 toques');
+// no clássico a pedra quebrada dá pedregulho (20), como no original
+conferir(await blocoEm(p, pos) === 0 && await qtd(p, 20) === 1, 'picareta de madeira quebra pedra em 3 toques e dá pedregulho');
 // ferramenta na mão não coloca bloco
 pos = await alvo(p, B.PEDRA);
 await p.evaluate(() => window.__jogo.usar(null));
